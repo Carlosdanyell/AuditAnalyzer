@@ -142,7 +142,7 @@ export const ENGINE_EXCEPTIONS = [
   'I4c linha 000056-001',
   'I5 linha 000039-001',
   'E1 linha 000040-001',
-  'E3 linha 000042-001 [2/01]',
+  // 30/11/2026: E3 is Info (during the month the extraction may have other balance types), so it is no longer listed.
   'E4 linha 000043-001 [1/02]',
   'E4 linha 000050-001 [1/02]',
 ];
@@ -165,6 +165,7 @@ export const ENGINE_INFO = {
   I3a: ['000051-001', '000052-001'],
   I4a: ['000038-001', '000070-001'],
   I4b: ['000054-001', '000070-002'],
+  E3: ['000042-001'],
   E6: ['07/09/2026', '19/09/2026'],
   P3: ['000047', '000048', '000049'],
   P4: ['000010'],

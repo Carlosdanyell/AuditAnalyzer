@@ -63,6 +63,12 @@ function columnsBeforeV3(): Record<string, unknown> {
   return columns;
 }
 
+/** The default configuration as version 4 wrote it: E3 (balance type) as Alerta. */
+export function ct2ConfigV4(): Record<string, unknown> {
+  const c = ct2DefaultConfig();
+  return { ...c, schemaVersion: 4, tests: { ...c.tests, E3: { enabled: true, severity: 'warning' } } };
+}
+
 /** Tests added by version 4: those against the chart of accounts. */
 const V4_TESTS = /^C[1-5]$/;
 
@@ -70,7 +76,7 @@ const V4_TESTS = /^C[1-5]$/;
 function beforeV4(): Record<string, unknown> {
   const c: Record<string, unknown> = { ...ct2DefaultConfig() };
   delete c.chart;
-  c.tests = Object.fromEntries(Object.entries(ct2DefaultConfig().tests).filter(([code]) => !V4_TESTS.test(code)));
+  c.tests = Object.fromEntries(Object.entries(ct2ConfigV4().tests as object).filter(([code]) => !V4_TESTS.test(code)));
   return c;
 }
 

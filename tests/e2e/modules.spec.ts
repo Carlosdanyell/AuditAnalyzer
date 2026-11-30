@@ -94,6 +94,29 @@ test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o
   await expect(page.locator('input[type=file]')).toHaveCount(0);
 });
 
+test('zoom da interface no rodapé: reduz tudo, a página continua ocupando a janela e a escolha fica gravada', async ({ page }) => {
+  await page.goto('');
+  const zoom = page.getByRole('group', { name: 'Zoom da interface' });
+  await expect(zoom.getByLabel('Zoom', { exact: true })).toHaveValue('100');
+  await zoom.getByRole('button', { name: 'Diminuir o zoom' }).click();
+  await zoom.getByRole('button', { name: 'Diminuir o zoom' }).click();
+  await expect(zoom.getByLabel('Zoom', { exact: true })).toHaveValue('80');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
+  // The status bar stays at the bottom of the window (the heights tied to the window follow the zoom).
+  const bottom = async () => {
+    const box = (await page.locator('footer').boundingBox())!;
+    return Math.round(box.y + box.height);
+  };
+  const viewport = page.viewportSize()!.height;
+  await expect.poll(bottom).toBeGreaterThanOrEqual(viewport - 2);
+  expect(await idb(page, 'uiZoom')).toBe(80);
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true })).toHaveValue('80');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
+  await page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true }).selectOption('100');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('');
+});
+
 test('Integridade da CT2: lê, reconcilia, aplica os testes e mostra a base; oferece painel, tabelas e exportação', async ({ page, ct2Files }) => {
   await page.goto('');
   await chooseModule(page, CT2);
@@ -292,7 +315,8 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   await manual.click();
   await expect(page.getByRole('button', { name: 'Remover filtro Origem' })).toBeVisible();
   const documents = page.getByRole('button', { name: /^Documentos: [\d.]+$/ });
-  expect(numberIn(await documents.getAttribute('aria-label'))).toBe(manualCount);
+  // The counts of the selection come from the worker after the chip: wait for them.
+  await expect.poll(async () => numberIn(await documents.getAttribute('aria-label'))).toBe(manualCount);
   await documents.click();
   await expect(tables.getByRole('button', { name: 'Documentos' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(`${manualCount} linha(s)`, { exact: true })).toBeVisible();
@@ -322,6 +346,18 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   // Account and value look at the lines: the Lotes table ignores them and dims their chips.
   await tables.getByRole('button', { name: 'Lotes' }).click();
   await expect(page.getByText('não se aplica a esta tabela')).toHaveCount(2);
+
+  // A date typed key by key (30/11/2026): the browser reports the year as 0002, 0020, 0202 before 2026; the field keeps
+  // what is typed and the filter takes the complete date only.
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await filters.click();
+  const from = page.getByLabel('Período: de');
+  // Day and month equal: the order of the parts of the field follows the language of the browser.
+  await from.pressSequentially('05052026', { delay: 20 });
+  await expect(from).toHaveValue('2026-05-05');
+  await expect(page.getByRole('button', { name: 'Remover filtro Período' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remover filtro Período' }).click();
+  await expect(from).toHaveValue('');
 });
 
 test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o documento num painel por cima da tabela', async ({ page, ct2Files }) => {
@@ -461,7 +497,7 @@ test('configuração da CT2: aba própria, chave própria no computador e reproc
   await page.getByLabel('Ligar I5').uncheck();
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
   await expect(page.getByText('Configuração salva neste computador.')).toBeVisible();
-  expect(await idb(page, 'analyzerConfig:ct2Integrity')).toMatchObject({ schemaVersion: 4, tests: { I5: { enabled: false } } });
+  expect(await idb(page, 'analyzerConfig:ct2Integrity')).toMatchObject({ schemaVersion: 5, tests: { I5: { enabled: false } } });
   await expect(page.getByText('1 diferença(s) em relação ao padrão.')).toBeVisible();
   await page.getByRole('button', { name: 'Reprocessar com esta configuração' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Análise', exact: true })).toBeVisible({ timeout: 60_000 });
@@ -935,7 +971,33 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
   await bar.getByRole('button', { name: 'Limpar filtros' }).click();
   await expect(page.getByText('12 linha(s)', { exact: true })).toBeVisible();
+  // The date typed key by key keeps the year being typed (30/11/2026).
+  if ((await bar.getByRole('button', { name: /^Filtros/ }).getAttribute('aria-expanded')) !== 'true') await bar.getByRole('button', { name: /^Filtros/ }).click();
+  const existsFrom = bar.getByLabel('Início existência: de');
+  await existsFrom.pressSequentially('01012020', { delay: 20 });
+  await expect(existsFrom).toHaveValue('2020-01-01');
+  await expect(bar.getByRole('button', { name: 'Remover filtro Início existência' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Limpar filtros' }).click();
   await page.getByRole('button', { name: 'Plano de contas', exact: true }).click();
+
+  // The width of a column (30/11/2026): the border of the header is dragged; double click goes back to the automatic
+  // width; the arrows change it from the keyboard.
+  const handle = page.getByRole('separator', { name: 'Largura da coluna Conta', exact: true });
+  const header = page.getByRole('columnheader', { name: /^Conta/ }).first();
+  const before = (await header.boundingBox())!.width;
+  const grip = (await handle.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 120, grip.y + grip.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before + 120));
+  await expect(page.getByRole('button', { name: 'Larguras automáticas' })).toBeVisible();
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before + 104));
+  await handle.dblclick();
+  await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before));
+  await expect(page.getByRole('button', { name: 'Larguras automáticas' })).toHaveCount(0);
 
   // The download is on the Análise too.
   const fromAnalysis = page.waitForEvent('download');

@@ -10,7 +10,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { dayToInput, formatDay, inputToDay } from '../../../shared/format';
+import { DateInput, dayRange } from '../../../components/DateInput';
+import { formatDay } from '../../../shared/format';
 import { CHART_FLAG_LABELS, CHART_FLAGS, type ChartFlag, type ChartSummary, type ChartTableFilter } from '../../../shared/modules/chartOfAccounts';
 import { SearchBox } from '../../views/TablesView';
 import styles from './ChartScreens.module.css';
@@ -182,11 +183,7 @@ export function ChartFilterBar({ filter, onChange, summary, underLabel, lead, ot
     onChange(next);
   };
   const exists = filter.existsFrom ?? {};
-  const setExists = (from: string, to: string) => {
-    const f = from ? inputToDay(from) : null;
-    const t = to ? inputToDay(to) : null;
-    set('existsFrom', f === null && t === null ? undefined : { ...(f !== null && { from: f }), ...(t !== null && { to: t }) });
-  };
+  const setExists = (from: number | null | undefined, to: number | null | undefined) => set('existsFrom', dayRange(from, to));
   const levelValue = filter.noLevel ? 'none' : filter.level !== undefined ? String(filter.level) : '';
 
   return (
@@ -406,21 +403,11 @@ export function ChartFilterBar({ filter, onChange, summary, underLabel, lead, ot
               <div className={styles.pair}>
                 <label className={styles.filterField}>
                   Início existência: de
-                  <input
-                    type="date"
-                    className={ui.input}
-                    value={exists.from === undefined ? '' : dayToInput(exists.from)}
-                    onChange={(e) => setExists(e.target.value, exists.to === undefined ? '' : dayToInput(exists.to))}
-                  />
+                  <DateInput className={ui.input} value={exists.from} onCommit={(d) => setExists(d, exists.to)} />
                 </label>
                 <label className={styles.filterField}>
                   até
-                  <input
-                    type="date"
-                    className={ui.input}
-                    value={exists.to === undefined ? '' : dayToInput(exists.to)}
-                    onChange={(e) => setExists(exists.from === undefined ? '' : dayToInput(exists.from), e.target.value)}
-                  />
+                  <DateInput className={ui.input} value={exists.to} onCommit={(d) => setExists(exists.from, d)} />
                 </label>
               </div>
             </fieldset>

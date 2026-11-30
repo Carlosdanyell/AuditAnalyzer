@@ -7,9 +7,10 @@ import ct2IntegrityDefaults from './defaults/ct2-integrity.json' with { type: 'j
  * Configuration of the CT2 integrity module (docs/REGRAS_CT2_INTEGRIDADE.md, sections 2-6): how the extraction is
  * read, which tests run with which severity, and the defaults of the execution parameters. Versioned by
  * `schemaVersion` (version 1, of Phase 9, had only the reading; version 2 had the 20 columns of Phases 9-13 and the
- * tests I3 and I4 whole; version 3, of Phase 14, had no chart of accounts; all are migrated by `readCt2Config`).
+ * tests I3 and I4 whole; version 3, of Phase 14, had no chart of accounts; version 4 had E3 as Alerta by default; all are
+ * migrated by `readCt2Config`).
  */
-export const CT2_CONFIG_VERSION = 4;
+export const CT2_CONFIG_VERSION = 5;
 const text = z.string().trim().min(1);
 
 /** Logical fields of section 2, in the order of the specification. */
@@ -265,6 +266,16 @@ function withChartTests(tests: unknown): unknown {
   return out;
 }
 
+/**
+ * Versions 2-4 → 5 (30/11/2026): E3 (balance type other than the expected) is Info by default — during the month the
+ * extraction may have the expected type and others (pre-launches); only at the close is the expected type alone
+ * expected. A configuration with E3 at the old default (Alerta) takes the new one; Erro, chosen on purpose, is kept.
+ */
+function withInfoBalanceType(tests: unknown): unknown {
+  if (!isObject(tests) || !isObject(tests.E3) || tests.E3.severity !== 'warning') return tests;
+  return { ...tests, E3: { ...tests.E3, severity: ct2IntegrityDefaults.tests.E3.severity } };
+}
+
 /** Versions 1 and 2 → 3: the entity columns, with their defaults. */
 function withEntityColumns(columns: unknown): unknown {
   if (!isObject(columns)) return columns;
@@ -272,24 +283,28 @@ function withEntityColumns(columns: unknown): unknown {
 }
 
 /**
- * Validates a configuration (import, IndexedDB, worker, backup), migrating versions 1 to 3; errors in Portuguese by
- * field. Every migration adds the chart of accounts and its tests (version 4) with the defaults.
+ * Validates a configuration (import, IndexedDB, worker, backup), migrating versions 1 to 4; errors in Portuguese by
+ * field. Migrations from 1 to 3 add the chart of accounts and its tests (version 4) with the defaults; from 2 to 4, E3
+ * at the old default becomes Info (version 5).
  */
 export function readCt2Config(input: unknown): Ct2ConfigRead {
   let value = input;
   let migratedFrom: number | undefined;
   const { chart } = ct2IntegrityDefaults;
   if (isObject(input) && input.schemaVersion === 1) {
-    // Version 1 → 4: the entity columns, the tests, the parameters, the "Lcto Manual?" codes and the chart, with their defaults.
+    // Version 1 → 5: the entity columns, the tests, the parameters, the "Lcto Manual?" codes and the chart, with their defaults.
     const { tests, parameters, manualFlag } = ct2IntegrityDefaults;
     value = { ...input, schemaVersion: CT2_CONFIG_VERSION, columns: withEntityColumns(input.columns), tests, parameters, manualFlag, chart };
     migratedFrom = 1;
   } else if (isObject(input) && input.schemaVersion === 2) {
-    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, columns: withEntityColumns(input.columns), tests: withChartTests(migrateTestsV2(input.tests)), chart };
+    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, columns: withEntityColumns(input.columns), tests: withInfoBalanceType(withChartTests(migrateTestsV2(input.tests))), chart };
     migratedFrom = 2;
   } else if (isObject(input) && input.schemaVersion === 3) {
-    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withChartTests(input.tests), chart };
+    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withInfoBalanceType(withChartTests(input.tests)), chart };
     migratedFrom = 3;
+  } else if (isObject(input) && input.schemaVersion === 4) {
+    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withInfoBalanceType(input.tests) };
+    migratedFrom = 4;
   }
   const parsed = ct2IntegrityConfigSchema.safeParse(structuredClone(value));
   if (parsed.success) return { ok: true, config: parsed.data, ...(migratedFrom !== undefined && { migratedFrom }) };

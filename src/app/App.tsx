@@ -24,6 +24,7 @@ import { downloadBlob } from './download';
 import { Icon } from '../components/Icon';
 import { cx } from '../components/cx';
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStore';
+import { ZoomControl } from './ZoomControl';
 import { MODULES, availableModule, resolveInitialModule, suggestModule } from '../modules/registry';
 import type { AvailableModule } from '../modules/types';
 import { DEFAULT_MODULE_ID, type ModuleId } from '../shared/modules';
@@ -948,6 +949,7 @@ export function App() {
             <span>AuditAnalyzer {APP_VERSION_LABEL}</span>
             <span>Desenvolvido por Carlos Danyell</span>
           </span>
+          <ZoomControl />
           <button
             type="button"
             className={styles.themeToggle}

@@ -7,7 +7,7 @@ import { ct2ConfigV1, ct2ConfigV2, ct2ConfigV3 } from '../synthetic/ct2Fixtures'
 describe('CT2 integrity configuration', () => {
   it('has a valid default with the 26 columns of section 2, twelve of them mandatory', () => {
     const c = ct2DefaultConfig();
-    expect(c.schemaVersion).toBe(4);
+    expect(c.schemaVersion).toBe(5);
     expect(Object.keys(c.columns)).toEqual([...CT2_FIELDS]);
     expect(Object.entries(c.columns).filter(([, col]) => col.required).map(([f]) => f)).toEqual([
       'date', 'batch', 'subBatch', 'document', 'line', 'balanceType', 'currency', 'entryType', 'debitAccount', 'creditAccount', 'amount', 'history',
@@ -93,7 +93,7 @@ describe('CT2 integrity configuration', () => {
     expect(severity).toEqual({
       B1: 'error', B2: 'error', B3: 'error', B4: 'info', B5: 'warning',
       I1: 'error', I2: 'error', I3a: 'info', I3b: 'warning', I4a: 'info', I4b: 'info', I4c: 'warning', I5: 'warning',
-      E1: 'error', E2: 'info', E3: 'warning', E4: 'warning', E5: 'error', E6: 'info',
+      E1: 'error', E2: 'info', E3: 'info', E4: 'warning', E5: 'error', E6: 'info',
       C1: 'warning', C2: 'warning', C3: 'warning', C4: 'warning', C5: 'warning',
       P1: 'info', P2: 'info', P3: 'info', P4: 'info',
     });

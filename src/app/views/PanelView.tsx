@@ -11,7 +11,8 @@ import type {
   TableFilter,
   TableId,
 } from '../../shared/protocol';
-import { dayToInput, formatCents, formatDay, formatInteger, inputToDay, weekdayName } from '../../shared/format';
+import { DateInput } from '../../components/DateInput';
+import { formatCents, formatDay, formatInteger, inputToDay, weekdayName } from '../../shared/format';
 import { PHASES, SEGREGATION_PT, balanceText, type Phase } from '../../shared/segregation';
 import type { WorkerClient } from '../workerClient';
 import { ResultLevels } from '../../components/AnalysisResult';
@@ -64,12 +65,10 @@ export function PeriodFields({ data, onPeriod, bar = false }: { data: Pick<Panel
       </label>
       <label className={ui.field}>
         De
-        <input
+        <DateInput
           className={ui.input}
-          type="date"
-          value={dayToInput(data.period.startDay)}
-          onChange={(e) => {
-            const day = inputToDay(e.target.value);
+          value={data.period.startDay}
+          onCommit={(day) => {
             if (day !== null) {
               setCustom(true);
               onPeriod({ startDay: day, endDay: Math.max(day, data.period.endDay) });
@@ -79,12 +78,10 @@ export function PeriodFields({ data, onPeriod, bar = false }: { data: Pick<Panel
       </label>
       <label className={ui.field}>
         Até
-        <input
+        <DateInput
           className={ui.input}
-          type="date"
-          value={dayToInput(data.period.endDay)}
-          onChange={(e) => {
-            const day = inputToDay(e.target.value);
+          value={data.period.endDay}
+          onCommit={(day) => {
             if (day !== null) {
               setCustom(true);
               onPeriod({ startDay: Math.min(day, data.period.startDay), endDay: day });
@@ -241,12 +238,10 @@ export function PanelView({
           <PeriodFields data={data} onPeriod={onPeriod} />
           <label className={ui.field}>
             Data de corte (competência)
-            <input
+            <DateInput
               className={ui.input}
-              type="date"
-              value={dayToInput(data.cutoffDay)}
-              onChange={(e) => {
-                const day = inputToDay(e.target.value);
+              value={data.cutoffDay}
+              onCommit={(day) => {
                 if (day !== null) onCutoff(day);
               }}
             />

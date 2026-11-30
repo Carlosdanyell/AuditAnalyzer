@@ -150,7 +150,7 @@ export function findingReason(base: Ct2Ingested, a: Ct2Analysis, code: Ct2TestCo
       return `${formatInteger(lines)} linha(s); última numerada ${lineOrdinal(last) ?? shown(last)}`;
     }
     case 'E3':
-      return `Tipo de saldo ${shown(text('balanceType'))}; esperado ${p.expectedBalanceType}`;
+      return `Tipo de saldo ${shown(text('balanceType'))}; no fechamento, esperado ${p.expectedBalanceType}`;
     case 'E4':
       return `Moeda ${shown(text('currency'))}; esperada ${p.expectedCurrency}`;
     case 'E5':

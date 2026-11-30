@@ -48,7 +48,7 @@
   flex-direction: column;
   gap: 12px;
   width: min(640px, calc(100vw - 32px));
-  max-height: min(640px, 75vh);
+  max-height: min(640px, calc(75vh / var(--ui-zoom, 1)));
   padding: 14px 16px;
   overflow: auto;
   background: var(--surface);
