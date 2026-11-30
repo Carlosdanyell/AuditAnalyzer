@@ -19,7 +19,7 @@ describe('descriptor of the Plano de contas', () => {
     expect(getModule('chartOfAccounts')).toBe(m);
     expect(m).toMatchObject({ status: 'available', id: 'chartOfAccounts', title: 'Plano de contas', shortTitle: 'CT1', helpAnchor: 'chartOfAccounts', icon: 'accounts' });
     expect(m.accepts).toEqual({ extensions: ['.csv'], maxFiles: 1 });
-    expect(m.features).toEqual({ panel: true, findings: true, tables: true, justifications: false, export: false });
+    expect(m.features).toEqual({ overview: true, analysis: true, justifications: false, export: false });
     expect(m.progress.stages.map((s) => s.id)).toEqual(['fileCheck', 'rows', 'checks', 'transform']);
     expect(m.config.saved).toBe(false);
     expect(m.config.defaults()).toEqual(chartDefaultConfig());

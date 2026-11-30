@@ -1,7 +1,7 @@
 /**
- * Reconciliação of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), as the CT2 one: the verdict of the
+ * Leitura of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), as the CT2 one: the verdict of the
  * reading, the blocking errors and the alerts, each opened to list the accounts and the line of the file, and the file
- * as read (SHA-256, encoding, lines, headers). Totals and distributions are on the Painel. The card of the workbook comes first, with the button that downloads it
+ * as read (SHA-256, encoding, lines, headers). Totals and distributions are on the Visão geral. The card of the workbook comes first, with the button that downloads it
  * (only when nothing blocks).
  */
 import type { ReactNode } from 'react';
@@ -96,6 +96,7 @@ export function ChartReadingView({
   ];
   return (
     <div className={cx(styles.view, ui.stagger)}>
+      {workbook}
       {preview && (
         <p className={cx(ui.alert, ui.info)}>
           <Icon name="info" />
@@ -105,75 +106,73 @@ export function ChartReadingView({
       <RunStatus
         checks={data.checks}
         tiles={tiles}
-        okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha está pronta para baixar."
-        failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo; os Achados abrem cada conta."
-      />
-      {workbook}
-      <Alerts alerts={data.alerts} />
+        okText="arquivo lido por inteiro, nenhum erro bloqueante."
+        failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo; a Análise abre cada conta."
+      >
+        <Alerts alerts={data.alerts} />
 
-      <section className={ui.card}>
-        <div className={ui.cardHead}>
-          <h2 className={ui.cardTitle}>
-            <span className={ui.cardIcon}>
-              <Icon name="reconciliation" />
-            </span>
-            Erros bloqueantes e alertas
-          </h2>
-          {blocking > 0 && <span className={ui.muted}>Planilha não gerada: há erro bloqueante</span>}
-        </div>
-        <div className={styles.sides}>
-          <div>
-            <h3 className={styles.subTitle}>Erros bloqueantes (impedem a planilha)</h3>
-            <ul className={styles.board}>
-              {errors.map((i) => (
-                <IssueLine key={i.code} issue={i} />
-              ))}
-            </ul>
-            {errors.length < 7 && (
-              <p className={ui.muted}>As demais verificações dependem do cabeçalho da CT1 com todos os campos usados.</p>
-            )}
+        <section className={ui.card}>
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle}>
+              <span className={ui.cardIcon}>
+                <Icon name="reconciliation" />
+              </span>
+              Erros bloqueantes e alertas
+            </h2>
+            {blocking > 0 && <span className={ui.muted}>Planilha não gerada: há erro bloqueante</span>}
           </div>
-          <div>
-            <h3 className={styles.subTitle}>Alertas (não impedem; ficam registrados aqui)</h3>
-            <ul className={styles.board}>
-              {alerts.map((i) => (
-                <IssueLine key={i.code} issue={i} />
-              ))}
-            </ul>
+          <div className={styles.sides}>
+            <div>
+              <h3 className={styles.subTitle}>Erros bloqueantes (impedem a planilha)</h3>
+              <ul className={styles.board}>
+                {errors.map((i) => (
+                  <IssueLine key={i.code} issue={i} />
+                ))}
+              </ul>
+              {errors.length < 7 && <p className={ui.muted}>As demais verificações dependem do cabeçalho da CT1 com todos os campos usados.</p>}
+            </div>
+            <div>
+              <h3 className={styles.subTitle}>Alertas (não impedem; ficam registrados aqui)</h3>
+              <ul className={styles.board}>
+                {alerts.map((i) => (
+                  <IssueLine key={i.code} issue={i} />
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className={ui.card}>
-        <div className={ui.cardHead}>
-          <h2 className={ui.cardTitle}>
-            <span className={ui.cardIcon}>
-              <Icon name="hash" />
-            </span>
-            Arquivo lido
-          </h2>
-        </div>
-        <dl className={styles.facts}>
-          <dt>Nome e tamanho</dt>
-          <dd>
-            {f.name} · {formatBytes(f.size)}
-          </dd>
-          <dt>SHA-256</dt>
-          <dd className={styles.hash}>{f.sha256}</dd>
-          <dt>Codificação</dt>
-          <dd>{ENCODING_LABELS[f.encoding]}</dd>
-          <dt>Linhas</dt>
-          <dd>
-            {n(f.lines)} no arquivo, {n(f.blankLines)} em branco, {n(f.ignoredLines)} fora das tabelas
-          </dd>
-          <dt>Linha de controle</dt>
-          <dd>{f.controlTables.length > 0 ? f.controlTables.join(', ') : 'ausente'}</dd>
-          <dt>Cabeçalho CT1</dt>
-          <dd>{f.ct1HeaderLine !== null ? `linha ${n(f.ct1HeaderLine)}, ${n(f.ct1Columns)} colunas; ${n(f.ct1Records)} registros` : 'ausente'}</dd>
-          <dt>Cabeçalho CVD</dt>
-          <dd>{f.cvdHeaderLine !== null ? `linha ${n(f.cvdHeaderLine)}, ${n(f.cvdColumns)} colunas; ${n(f.cvdRecords)} registros` : 'ausente'}</dd>
-        </dl>
-      </section>
+        <section className={ui.card}>
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle}>
+              <span className={ui.cardIcon}>
+                <Icon name="hash" />
+              </span>
+              Arquivo lido
+            </h2>
+          </div>
+          <dl className={styles.facts}>
+            <dt>Nome e tamanho</dt>
+            <dd>
+              {f.name} · {formatBytes(f.size)}
+            </dd>
+            <dt>SHA-256</dt>
+            <dd className={styles.hash}>{f.sha256}</dd>
+            <dt>Codificação</dt>
+            <dd>{ENCODING_LABELS[f.encoding]}</dd>
+            <dt>Linhas</dt>
+            <dd>
+              {n(f.lines)} no arquivo, {n(f.blankLines)} em branco, {n(f.ignoredLines)} fora das tabelas
+            </dd>
+            <dt>Linha de controle</dt>
+            <dd>{f.controlTables.length > 0 ? f.controlTables.join(', ') : 'ausente'}</dd>
+            <dt>Cabeçalho CT1</dt>
+            <dd>{f.ct1HeaderLine !== null ? `linha ${n(f.ct1HeaderLine)}, ${n(f.ct1Columns)} colunas; ${n(f.ct1Records)} registros` : 'ausente'}</dd>
+            <dt>Cabeçalho CVD</dt>
+            <dd>{f.cvdHeaderLine !== null ? `linha ${n(f.cvdHeaderLine)}, ${n(f.cvdColumns)} colunas; ${n(f.cvdRecords)} registros` : 'ausente'}</dd>
+          </dl>
+        </section>
+      </RunStatus>
     </div>
   );
 }

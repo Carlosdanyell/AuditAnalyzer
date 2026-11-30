@@ -50,7 +50,7 @@ A primeira coluna dá o tipo do registro: `0` linha de controle (`0;CT1;CVD`), `
 pelo conteúdo (`CT1_FILIAL` ou `CVD_FILIAL` na segunda coluna), nunca pela posição da linha; os campos são lidos **pelo
 nome** do cabeçalho. Linhas em branco são ignoradas (e contadas).
 
-Ficam de fora, com aviso na Reconciliação (não bloqueiam): linhas de tipo desconhecido, registros antes do cabeçalho da
+Ficam de fora, com aviso na Leitura (não bloqueiam): linhas de tipo desconhecido, registros antes do cabeçalho da
 sua tabela e um segundo cabeçalho da mesma tabela. Registro com **menos** campos que o cabeçalho, ou com campos a mais
 preenchidos, também gera aviso (os campos são lidos pela posição do cabeçalho; campos vazios no fim são aceitos).
 
@@ -211,25 +211,24 @@ e sem autofiltro.
 1. **Arquivos:** área de arrastar e soltar, só `.csv`, um arquivo.
 2. **Processamento** no worker, com quatro etapas: conferência do arquivo (SHA-256 e decodificação), leitura, validação,
    transformação.
-3. **Visões como as da CT2 (30/11/2026)** — Reconciliação, Painel, Achados e Tabelas, com o painel lateral da conta;
-   indicadores-chave na faixa do topo:
-   - **Reconciliação:** veredito da leitura, erros bloqueantes e alertas (cada um abre a lista com linha e contas) e o
-     arquivo lido (SHA-256, codificação, linhas, cabeçalhos).
-   - **Painel:** indicadores (contas, sintéticas, analíticas, bloqueadas, ativas, com e sem conta referencial,
+3. **Visões da plataforma, como a CT2 e o Conciliador (30/11/2026)** — Leitura, Visão geral e Análise, com o painel
+   lateral da conta; indicadores-chave na faixa do topo:
+   - **Leitura:** veredito da leitura (recolhido numa linha verde quando tudo confere) com os erros bloqueantes e os
+     alertas (cada um abre a lista com linha e contas) e o arquivo lido (SHA-256, codificação, linhas, cabeçalhos).
+   - **Visão geral:** indicadores (contas, sintéticas, analíticas, bloqueadas, ativas, com e sem conta referencial,
      registros CVD, devedoras, credoras, descrição complementar), contas por nível e por natureza SPED (barras
-     sintéticas × analíticas) e os maiores grupos dos níveis 1 e 2. Cada número e cada barra abre a tabela com
+     sintéticas × analíticas) e os maiores grupos dos níveis 1 e 2. Cada número e cada barra abre a Análise com
      exatamente aquelas contas; a conta de um grupo abre o painel lateral.
-   - **Achados:** erros bloqueantes e alertas com ocorrência, um bloco por código com a contagem (abre a tabela de
-     ocorrências), "Ver as contas no plano" e as 8 primeiras ocorrências, cada uma abrindo a conta; as verificações sem
-     ocorrência ficam recolhidas.
-   - **Tabelas** (paginadas pelo worker, busca sem acento, ordenação, colunas): **Plano de contas** (as 22 colunas,
-     a linha do arquivo e os códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado,
-     repetido A05, órfão A04) e **Ocorrências** (toda ocorrência de E01–E07 e A01–A09). Filtros vindos do Painel e
-     dos Achados aparecem como etiquetas removíveis. Uma linha abre a conta.
-   - **Painel lateral da conta** (comando `chartAccount`): a estrutura da raiz até a conta (cada superior abre), as
-     colunas da planilha, a linha do arquivo, os registros CVD, os erros e alertas da conta e as contas logo abaixo,
-     com a contagem de todas; "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
-4. **Baixar a planilha:** na Reconciliação e no Painel, o cartão "Planilha Doc-01-Plano de Contas" com o botão
+   - **Análise:** o filtro **Teste** da barra lista as validações E01–E07 (Erro) e A01–A09 (Alerta) com o número de
+     ocorrências; escolhida uma, a tabela Ocorrências mostra exatamente as dela e a regra aparece numa linha. Tabelas
+     (paginadas pelo worker, busca sem acento, ordenação, colunas): **Plano de contas** (as 22 colunas, a linha do
+     arquivo e os códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado, repetido A05,
+     órfão A04) e **Ocorrências**. Filtros vindos da Visão geral aparecem como etiquetas removíveis. Uma linha abre a
+     conta.
+   - **Painel lateral da conta** (`DetailPane` comum; comando `chartAccount`): a estrutura da raiz até a conta (cada
+     superior abre), as colunas da planilha, a linha do arquivo, os registros CVD, os erros e alertas da conta e as
+     contas logo abaixo, com a contagem de todas; "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
+4. **Baixar a planilha:** na Leitura e na Visão geral, o cartão "Planilha Doc-01-Plano de Contas" com o botão
    **Baixar planilha** (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é
    gerada a cada clique (menos de um segundo). Com erro bloqueante o cartão não aparece; as telas continuam
    disponíveis para localizar o problema. O módulo não tem a visão Exportação (`features.export = false`).

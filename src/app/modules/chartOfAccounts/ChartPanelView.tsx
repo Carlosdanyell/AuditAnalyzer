@@ -1,5 +1,5 @@
 /**
- * Painel of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), in the manner of the CT2 Painel: the key
+ * Visão geral of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), in the manner of the CT2 one: the key
  * figures, the accounts by level and by SPED nature (synthetic × analytic) and the largest groups of the first two
  * levels. Every number opens the table with exactly those accounts; a group opens its account in the side panel.
  * Everything comes from the summary of the analysis (no query).
@@ -130,7 +130,17 @@ export function ChartPanelView({ summary: s, onOpenTable, onOpenAccount }: Props
                 open: accounts({ level: l.level }),
               })),
               ...(s.withoutLevel > 0
-                ? [{ key: 'none', label: 'Sem nível (E05/E06)', total: s.withoutLevel, synthetic: 0, analytic: 0, name: `Sem nível: ${n(s.withoutLevel)} contas`, open: accounts({ noLevel: true }) }]
+                ? [
+                    {
+                      key: 'none',
+                      label: 'Sem nível (E05/E06)',
+                      total: s.withoutLevel,
+                      synthetic: 0,
+                      analytic: 0,
+                      name: `Sem nível: ${n(s.withoutLevel)} contas`,
+                      open: accounts({ noLevel: true }),
+                    },
+                  ]
                 : []),
             ]}
           />
@@ -193,7 +203,12 @@ export function ChartPanelView({ summary: s, onOpenTable, onOpenAccount }: Props
                     <td className={styles.left}>{g.description}</td>
                     <td>{g.level}</td>
                     <td>
-                      <button type="button" className={ui.numLink} onClick={accounts({ under: g.index })} aria-label={`Contas da estrutura de ${g.account}: ${n(g.descendants + 1)}`}>
+                      <button
+                        type="button"
+                        className={ui.numLink}
+                        onClick={accounts({ under: g.index })}
+                        aria-label={`Contas da estrutura de ${g.account}: ${n(g.descendants + 1)}`}
+                      >
                         {n(g.descendants + 1)}
                       </button>
                     </td>

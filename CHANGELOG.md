@@ -9,18 +9,76 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   (tabelas CT1 + CVD; ANSI ou UTF-8; campos pelo nome do cabeçalho), valida (erros bloqueantes E01–E07, alertas
   A01–A09, cada um com a conta e a linha do arquivo) e gera a planilha "Doc-01-Plano de Contas": uma aba, contas
   sintéticas destacadas, descrição recuada pelo nível, estrutura de tópicos com o botão na linha sintética, códigos como
-  texto e datas sem fuso. Sem nenhum parâmetro: importar o CSV, conferir a análise e baixar a planilha pelo botão do
-  Resumo; com erro bloqueante ela não é gerada.
-- Telas como as da Integridade da CT2: Reconciliação, Painel (indicadores, contas por nível e por natureza SPED,
-  maiores grupos), Achados (erros e alertas com as contas), Tabelas (Plano de contas, Vínculos CVD, Ocorrências) e o
-  painel lateral da conta (estrutura, colunas, linha do arquivo, CVD, erros e alertas, contas abaixo). Cada número abre
-  a tabela com exatamente aquelas contas.
+  texto e datas sem fuso. Sem nenhum parâmetro: importar o CSV, conferir a análise e baixar a planilha; com erro
+  bloqueante ela não é gerada.
+- Visões da plataforma, como a CT2 e o Conciliador: Leitura, Visão geral (indicadores, contas por nível e por natureza
+  SPED, maiores grupos), Análise (as validações no filtro Teste; tabelas Plano de contas, Vínculos CVD e Ocorrências) e
+  o painel lateral da conta (estrutura, colunas, linha do arquivo, CVD, erros e alertas, contas abaixo). Cada número
+  abre a Análise com exatamente aquelas contas. Planilha pelo botão "Baixar planilha" da Leitura e da Visão geral.
   Conferido em 30/11/2026 com o arquivo real: números de controle, amostras e 0 divergências célula a célula com a
   planilha de referência.
   Regras em `docs/REGRAS_PLANO_DE_CONTAS.md`.
 - Gerador XLSX: fonte padrão da pasta, nível de tópicos por linha, `summaryBelow`, margens e o formato `@` embutido.
 - Sondagem da tela inicial reconhece exportações de tabelas do sistema (`0;CT1;CVD`).
 - Teste local de equivalência com a planilha de referência (`tests/local/chartOfAccounts.test.ts`).
+
+## [2.6.1] — 2026-11-26
+
+### Análise e Visão geral, segunda revisão (26/11/2026)
+- Análise: sem a coluna da esquerda nas três ferramentas. O teste virou um filtro da barra: o botão **Teste** abre a
+  lista agrupada por nível (Erro, Alerta, Conferir com aprovação, Informativo), com o número de linhas de cada um e os
+  sem ocorrência em "Mostrar sem ocorrência"; funciona pelo teclado. O teste escolhido aparece como etiqueta removível
+  e a regra numa linha abaixo da barra ("Tirar o filtro de teste" continua).
+- A tabela ocupa toda a largura e a altura que sobra na tela (cabeçalho fixo, rolagem por dentro); acima dela, no
+  máximo duas linhas: a barra de filtros e as abas com o número de linhas. Tabela mais estreita que a tela é alargada
+  pela coluna de texto mais larga. As fontes não mudaram.
+- CT2: "Parâmetros da execução" e "Reaplicar os testes" no botão **Parâmetros**, no fim da barra. CFGR700: o período
+  é um campo da barra; a sinalização sem tabela mostra o seu texto quando escolhida.
+- Detalhe da linha (documento da CT2, conta do Conciliador): painel lateral por cima da tabela em qualquer largura
+  (cerca de 60% da tela; a tela inteira no celular), fundo escurecido, foco preso; Esc, clique fora ou o botão de
+  fechar devolvem o foco à linha. A tabela não muda mais de tamanho.
+- Visão geral da CT2 na ordem de importância: **Resultado da análise** primeiro (documentos, lotes e dias
+  desbalanceados em destaque e os testes com ocorrência por nível, cada número abrindo a Análise filtrada por ele),
+  depois **Intervenção manual** (origens, lotes com intervenção, % do débito em linhas manuais), **Valores por
+  segmento**, os gráficos e a tabela de lotes; as linhas de histórico viraram uma nota de rodapé.
+- Visão geral do CFGR700: o **Resultado da análise** logo depois do período (sinalizações que exigem ação e exceções da
+  fase Postado em destaque, Informativo recolhido). Conciliador: os **achados por gravidade** abaixo das contas.
+- Sem mudança no worker, no motor ou na planilha. Contrato em `docs/MODULOS.md`; comportamentos em
+  `docs/INTERFACE.md`.
+
+### Corrigido
+- Painel do documento da CT2: a tabela "Por tipo de saldo e moeda" aparecia sem altura (vazia).
+
+## [2.6.0] — 2026-11-26
+
+### Fluxo das ferramentas: Leitura, Visão geral, Análise e Exportação (25/11/2026)
+- As três ferramentas têm as mesmas visões: **Leitura** (antes Reconciliação), **Visão geral** (antes Painel),
+  **Análise** (Achados e Tabelas juntos), **Justificativas** (CFGR700 e Conciliador) e **Exportação**.
+- Leitura: com tudo conferindo, uma linha verde com "Ver detalhes"; com falha, os detalhes abertos. O quadro de testes
+  da CT2 saiu da Leitura (está na Análise).
+- Visão geral: sem repetir a faixa de indicadores-chave (CFGR700: sem os cartões por categoria; CT2: lançamentos,
+  documentos e lotes só com filtro).
+- Análise: à esquerda, os testes (CT2), as sinalizações e os resultados da análise segregada (CFGR700) ou os códigos de
+  achado (Conciliador), em grupos Erro, Alerta, Conferir com aprovação e Informativo, cada um com o número de linhas
+  que abre; os sem ocorrência recolhidos. Clique ou filtro **Teste** filtram a tabela; a regra aparece numa linha. No
+  centro, as tabelas (CT2: Ocorrências, a antiga Exceções, primeiro); à direita, em tela larga, o documento (CT2) ou a
+  conta (Conciliador) da linha escolhida; em tela estreita, por cima.
+- Worker: comando `tests` (CT2) com as linhas de cada tabela por teste sob o filtro comum. Contrato em
+  `docs/MODULOS.md`; comportamentos em `docs/INTERFACE.md`.
+
+### Conciliador: perfil montado na tela e leitura de PDF
+- Configuração → Conciliador: o perfil de contas pode ser montado campo a campo (contas, verbas com sinal, conta de
+  líquido a pagar, verbas de baixa e classes de lote), além de importado e exportado em JSON. **Baixar modelo do
+  perfil** traz um exemplo sintético de cada tipo de conta.
+- A folha (GPER040) e o razão (CTBR400) também são lidos em **PDF**, com o mesmo resultado do TXT (regras 3.3 e 3.4 de
+  `docs/REGRAS_CONCILIADOR.md`). O PDF é lido pelo pdf.js (`pdfjs-dist`, Apache-2.0, licença em `public/licencas`),
+  carregado só quando um PDF é recebido e executado no worker do próprio app, sem rede e sem mudar a
+  Content-Security-Policy. Um PDF fora da grade do relatório para a leitura (V-1); o mesmo relatório em formatos
+  diferentes é conferido (V-3).
+- Configuração das provisões (Fase 16, etapa 1): contas de provisão no perfil e marcador de fim dos relatórios
+  GPER070/GPER090 (`provisionReports.endMarker`, opcional). Os relatórios de provisão são reconhecidos, mas a análise
+  das provisões (Padrão B) chega na Fase 16 (versão 2.7.0): a conta de provisão aparece como não analisada, com o
+  motivo.
 
 ## [2.5.0] — 2026-11-24
 
@@ -54,7 +112,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   Rastreabilidade), com "Confere" por conta quando a ponte fecha e a integração bate com a folha e o razão.
 - Contrato dos módulos: arquivos de qualquer extensão (`extensions: 'any'`), `notReady(config)`, avisos da configuração
   (`warnings`), sondagem de spool de texto, comando `account` e `ExportOptions.conc`.
-- Fora desta versão: provisões (Padrão B) e leitura de PDF (Fase 16, versão 2.6.0); razão em `.xlsx` não é lido.
+- Fora desta versão: provisões (Padrão B) e leitura de PDF (Fase 16); razão em `.xlsx` não é lido.
 
 ## [2.4.0] — 2026-11-18
 

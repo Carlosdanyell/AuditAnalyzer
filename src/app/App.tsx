@@ -79,7 +79,7 @@ export function App() {
   const [summary, setSummary] = useState<ModuleSummary | null>(null);
   const [error, setError] = useState<WorkerError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [view, setView] = useState<View>('reconciliation');
+  const [view, setView] = useState<View>('reading');
   const [scope, setScope] = useState(0);
   /** Changes with each new analysis (the workspace of the module starts its tables over). */
   const [analysisId, setAnalysisId] = useState(0);
@@ -291,7 +291,7 @@ export function App() {
             }
             setSummary(event.summary);
             setScope(isLogSummary(event.summary) ? Math.max(0, event.summary.scopes.length - 1) : 0);
-            setView('reconciliation');
+            setView('reading');
             setAnalysisId((n) => n + 1);
             setPhase('done');
             break;
@@ -529,6 +529,8 @@ export function App() {
   const currentView = VIEWS.find((v) => v.id === view)!;
   const blocking = reconciliation?.checks.filter((c) => c.severity === 'error' && !c.passed).length ?? 0;
   const inTool = screen === 'tool';
+  /** The Análise fills the screen: the table takes the height left (docs/INTERFACE.md, item 4a; 26/11/2026). */
+  const fill = inTool && done && view === 'analysis' && offered(current, view);
   const title = screen === 'home' ? 'Ferramentas' : screen === 'config' ? 'Configuração' : phase === 'running' ? 'Processamento' : done ? currentView.label : current.start.heading;
   const fileSummary = files.length === 0 ? null : `${files.length} arquivo(s) com ${formatBytes(files.reduce((sum, f) => sum + f.size, 0))}`;
   const status = phase === 'running' ? 'Processando…' : done ? 'Análise pronta' : files.length > 0 ? 'Arquivos carregados' : null;
@@ -541,7 +543,7 @@ export function App() {
   const notReady = current.notReady?.(configOf(current)) ?? null;
   const figures = done && reconciliation ? figuresOf(current)(reconciliation, summary, scope) : [];
   const suggestion = phase === 'select' ? suggestModule(current, files.map((f) => samples.get(fileKey(f))), configOf) : null;
-  const showScope = inTool && done && view !== 'reconciliation' && view !== 'export' && logSummary !== null && logSummary.scopes.length > 1;
+  const showScope = inTool && done && view !== 'reading' && view !== 'export' && logSummary !== null && logSummary.scopes.length > 1;
   const openSession = done || phase === 'running' || files.length > 0 ? { id: moduleId, label: done ? 'Análise aberta' : phase === 'running' ? 'Processando' : 'Arquivos carregados' } : null;
 
   return (
@@ -588,7 +590,7 @@ export function App() {
                     >
                       <Icon name={v.icon} />
                       {v.label}
-                      {v.id === 'reconciliation' && blocking > 0 && (
+                      {v.id === 'reading' && blocking > 0 && (
                         <span className={styles.railCount} title={`${blocking} verificação(ões) bloqueante(s)`}>
                           {blocking}
                         </span>
@@ -617,7 +619,7 @@ export function App() {
         </div>
       </aside>
 
-      <div className={styles.content}>
+      <div className={styles.content} data-fill={fill ? '' : undefined}>
         <header className={styles.topbar}>
           <div className={styles.heading} key={`${screen}-${phase}-${view}-${moduleId}`}>
             {screen !== 'home' && (
@@ -675,7 +677,7 @@ export function App() {
           </dl>
         )}
 
-        <main className={styles.main}>
+        <main className={styles.main} data-fill={fill ? '' : undefined}>
           {configNotice && (
             <p className={cx(ui.alert, ui.error)} role="alert">
               <Icon name="alert" />
@@ -914,7 +916,7 @@ export function App() {
               viewClassName={styles.view}
               client={client()}
               module={current}
-              view={offered(current, view) ? view : 'reconciliation'}
+              view={offered(current, view) ? view : 'reading'}
               onView={setView}
               reconciliation={reconciliation}
               summary={summary}

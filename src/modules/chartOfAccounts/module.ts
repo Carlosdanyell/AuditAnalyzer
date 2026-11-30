@@ -49,8 +49,8 @@ export const chartOfAccountsModule: AvailableModule<ChartConfig> = {
   // The worker refuses another extension and more than one file too (src/worker/modules/chartOfAccounts/ingest.ts).
   accepts: { extensions: ['.csv'], maxFiles: 1 },
   helpAnchor: 'chartOfAccounts',
-  // Views as the CT2; the workbook is downloaded from the Reconciliação and the Painel: no Exportação view, nothing to choose.
-  features: { panel: true, findings: true, tables: true, justifications: false, export: false },
+  // Views as the CT2; the workbook is downloaded from the Leitura and the Visão geral: no Exportação view, nothing to choose.
+  features: { overview: true, analysis: true, justifications: false, export: false },
   config: { defaults: chartDefaultConfig, read: readChartConfig, saved: false },
   // The probe reads a delimited export of the system as text (src/worker/ingest/probe.ts): it is this file when the
   // CT1 is among its tables.

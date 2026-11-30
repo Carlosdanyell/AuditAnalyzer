@@ -11,7 +11,7 @@ contábeis (por exemplo, conciliações) pelo mesmo contrato, sem mudar a casca 
 | `cfgr700` — Log de auditoria | Relatório CFGR700 (tabela CT2) | `docs/REGRAS_CFGR700.md` | em uso desde a 1.0.0 |
 | `ct2Integrity` — Integridade da CT2 | Extração da tabela CT2 (lançamentos) | `docs/REGRAS_CT2_INTEGRIDADE.md` | em uso desde a 2.1.0 (prévia na 2.0.0; conferida com extração real em 30/10/2026) |
 | `chartOfAccounts` — Plano de contas | CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD) | `docs/REGRAS_PLANO_DE_CONTAS.md` | em uso desde 30/11/2026 (conferido com o arquivo real; sem parâmetros, planilha baixada pelo Resumo) |
-| `reconciliation` — Conciliador | Relatórios de origem (folha GPER040) e razão analítico (CTBR400), no TXT do spool ou, o razão, em XML; perfil de contas importado na Configuração | `docs/REGRAS_CONCILIADOR.md` | prévia na 2.5.0 (Fase 15: folha de pagamento, Padrão A; provisões e PDF na Fase 16) |
+| `reconciliation` — Conciliador | Relatórios de origem (folha GPER040) e razão analítico (CTBR400), no TXT do spool ou, o razão, em XML; perfil de contas importado na Configuração | `docs/REGRAS_CONCILIADOR.md` | prévia desde a 2.5.0 (Fase 15: folha de pagamento, Padrão A); PDF da folha e do razão na 2.6.0; provisões na Fase 16 (2.7.0) |
 
 **Decisão (20/10/2026):** revoga a decisão de 26/09/2026 registrada na Fase 6 do roteiro ("a generalização saiu do
 escopo; outra área = ferramenta própria"). Novas análises entram como módulos desta plataforma, não como ferramentas
@@ -40,7 +40,7 @@ CFGR700 ler outras tabelas.
 | Leitura | ZIP com acesso aleatório, inflate, CRC32, SHA-256, sharedStrings, leitura da aba em fluxo (`.xlsx`, ou o XML Spreadsheet 2003 do sistema, puro ou em `.zip`, reconhecido pelo conteúdo), dicionário, colunas | `src/worker/ingest/`, `src/worker/store/` |
 | Exportação | gerador XLSX em fluxo, tema, mesclagens validadas, nomes definidos, formatação condicional, aba Rastreabilidade | `src/worker/export/` |
 | Utilitários | datas sem fuso, centavos, formatação pt-BR, hash da configuração | `src/shared/` |
-| Tela | Arquivos, Processamento (etapas), Reconciliação de leitura, tabelas virtualizadas, Exportação, Configuração, tema, ajuda, cópia de segurança | `src/app/`, `src/components/` |
+| Tela | Arquivos, Processamento (etapas), Leitura, Análise (filtro Teste, detalhe da linha: `AnalysisLayout`, `DetailPane`), resultado da análise na Visão geral (`AnalysisResult`), tabelas virtualizadas, Exportação, Configuração, tema, ajuda, cópia de segurança | `src/app/`, `src/components/` |
 
 ## 3. Contrato de um módulo
 
@@ -95,7 +95,7 @@ interface AvailableModule<C> {
   accepts: { extensions: readonly string[]; maxFiles: number }
          | { extensions: 'any'; hint: string; maxFiles: number };   // Fase 15: qualquer arquivo, decidido pelo conteúdo
   helpAnchor: string;                                   // public/ajuda.html#<anchor>
-  features: { panel; findings; tables; justifications; export: boolean };   // visões além da reconciliação (Fase 14: findings)
+  features: { overview; analysis; justifications; export: boolean };   // visões além da Leitura (revisão de 25/11/2026)
   config: { defaults(): C; read(input: unknown): ModuleConfigRead<C>; saved: boolean };   // read: ok com warnings? (Fase 15)
   notReady?(config: C): string | null;                  // Fase 15: o que falta na configuração para Analisar (dica), ou null
   detect(sheets: SheetSample[], config: C): 'match' | 'maybe' | 'no';   // Fase 9; nunca bloqueia
@@ -204,6 +204,54 @@ interface ModuleSession {                               // objeto novo a cada in
   - Guardas de tipo compartilhadas `isLogSummary` e `isLogReconciliation` (`src/shared/protocol.ts`): o código comum
     estreita o resumo e a reconciliação do CFGR700 pelo formato do objeto, nunca pelo id do módulo.
 
+- **Revisão do fluxo e do layout (decisões do usuário de 25/11/2026):** as três ferramentas têm as mesmas visões —
+  **Leitura · Visão geral · Análise · (Justificativas) · Exportação**. Mudanças do contrato:
+  - `View` (`src/app/modules/workspace.ts`) passa a `'reading' | 'overview' | 'analysis' | 'justifications' | 'export'`,
+    e `features` do descritor a `{ overview, analysis, justifications, export }` (`panel`, `findings` e `tables` saem:
+    Achados e Tabelas viraram a Análise). O trilho (`src/app/rail.ts`) segue `features`, nunca o id do módulo; a Leitura
+    é de todos.
+  - **Leitura:** `RunStatus` (`src/components/ReconciliationParts.tsx`) recebe o resto da tela como filhos: com todas as
+    verificações OK, uma linha verde ("Integridade confirmada · N/N verificações OK") que abre os detalhes ("Ver
+    detalhes"); com falha ou alerta, o veredito e os detalhes abertos, como antes.
+  - **Análise:** `AnalysisLayout` (`src/components/AnalysisLayout.tsx`) é comum: recebe a lista de testes do módulo
+    (`AnalysisTest`: chave, código, nome, nível Erro/Alerta/Conferir com aprovação/Informativo, número de linhas que o
+    clique abre, texto do número, regra), o selecionado e o que o clique faz; desenha a lista agrupada (os sem
+    ocorrência recolhidos), a tabela no centro e o detalhe à direita. `TestSelect` é o filtro **Teste** da barra e
+    `TestNote` a linha com a regra do teste escolhido. Cada módulo monta a sua lista com uma função pura
+    (`src/app/modules/<id>/analysisTests.ts`): CT2, os testes do quadro; CFGR700, as sinalizações e os resultados da
+    análise segregada do período; Conciliador, os códigos de achado do resumo.
+  - **Detalhe da linha:** `DetailPane` (`src/components/DetailPane.tsx`) é o diálogo do documento (CT2) e da conta
+    (Conciliador): ao lado da tabela em tela larga (`WIDE_QUERY`, 1360 px; diálogo não modal) e por cima em tela estreita
+    (modal, foco preso); nos dois, o foco vai ao botão de fechar, Esc fecha e o foco volta a quem abriu.
+  - **Comando `tests`** (opcional, só a CT2; `ModuleSession.tests(filter)`, resposta `tests` com `Ct2TestsData`): os
+    testes do quadro com, sob o filtro comum, as ocorrências e as linhas de cada tabela que os lista
+    (`Ct2TestEntry.tables`: Ocorrências e a tabela do nível), a regra (`CT2_RULES`) e os documentos mistos. É o que a
+    lista e o filtro Teste mostram; um módulo que não o oferece recebe "não oferecido" do despacho. O CFGR700 e o
+    Conciliador montam a lista com o que já recebem (`panel` e o resumo).
+  - A tabela "Exceções" da CT2 aparece na tela como **Ocorrências** (o id `ct2Exceptions` e a planilha não mudam).
+
+- **Segunda revisão do fluxo (decisões do usuário de 26/11/2026):** a Análise não tem mais coluna à esquerda e o detalhe
+  da linha abre por cima. Mudanças do contrato (nenhuma no worker, no motor ou na planilha):
+  - **Análise:** `AnalysisLayout` passa a ser só o contêiner que ocupa a tela (`top`: um aviso; filhos: a barra e a
+    tabela). O teste é um filtro da barra: `TestFilter` (substitui a lista e `TestSelect`) recebe os `AnalysisTest`, o
+    escolhido e o que a escolha faz, e desenha o botão "Teste", a lista agrupada por nível (`testGroups`, puro; os sem
+    ocorrência atrás de "Mostrar sem ocorrência") e, escolhido, o chip "Remover filtro Teste"; `TestNote` continua a
+    linha da regra. `WIDE_QUERY`, `NARROW_QUERY` e `useMedia` saem.
+  - **Tabela na tela inteira:** `TablesView` ganha `fill` (a altura que sobra; o shell marca a Análise com
+    `data-fill` em `App.tsx` e deixa de limitar a largura a 1400 px), `lead` (primeiros controles da barra: Teste,
+    período), `note` (entre a barra e as abas), `tableTools` (controles da tabela ao lado das abas) e `panelChip`
+    (esconde o chip do filtro do painel do CFGR700 quando o do teste já o nomeia). `stretchColumns` (puro) alarga a
+    coluna de texto mais larga quando a tabela é mais estreita que a tela. Sem `fill` (Justificativas), nada muda.
+  - **Detalhe da linha:** `DetailPane` é sempre modal (painel lateral por cima, `DetailPane.module.css`); saem
+    `docked` e `classes` (o módulo passa só `bodyClassName`).
+  - **Visão geral:** `ResultLevels` (`src/components/AnalysisResult.tsx`) desenha o resultado da análise de qualquer
+    módulo a partir dos mesmos `AnalysisTest` (com `onOpen`, ou `null` para um resultado sem tabela). CT2:
+    `ct2AnalysisResult` (puro, em `analysisTests.ts`) separa B1, B2 e B3 e diz, para cada teste, a tabela que o
+    número abre (a do nível do teste quando ela o lista; Ocorrências nos demais) — o número é o total dela sob o mesmo
+    filtro (`tests/unit/ct2Tests.test.ts`). `Ct2OverviewView` ganha `onOpenTest(key, table)`; `PeriodFields` ganha
+    `bar` (o período numa linha, na barra da Análise do CFGR700) e perde `compact`; `Ct2Parameters` vira o botão
+    "Parâmetros" da barra com o seu painel (sai `compact`); `Ct2FilterBar` troca `extra` por `lead` e `tools`.
+
 - **Plano de contas (25/11/2026):** `MODULE_IDS` ganha `chartOfAccounts` (descritor em `src/modules/chartOfAccounts/`,
   configuração em `src/config/chartOfAccountsSchema.ts` e `src/config/defaults/chart-of-accounts.json`, `saved: false`,
   sem tela de Configuração; worker em `src/worker/modules/chartOfAccounts/`). Mudanças do contrato, opcionais para os
@@ -212,9 +260,10 @@ interface ModuleSession {                               // objeto novo a cada in
     `isChartSummary`);
   - `probe`: um texto que é exportação de tabelas do sistema (`0;CT1;CVD`, ou cabeçalho `n;<TABELA>_FILIAL;…`,
     `src/shared/tableExport.ts`) vira uma amostra `text`, como o spool;
-  - visões Painel, Achados e Tabelas como as da CT2 e sem a visão Exportação (`features.export = false`): a área de
-    trabalho pede a exportação (comando `export`) pelo botão da Reconciliação e do Painel; a sessão recusa exportar
-    com erro bloqueante mesmo com `confirmFailures`;
+  - `features = { overview: true, analysis: true, justifications: false, export: false }` (visões da revisão do fluxo:
+    Leitura, Visão geral e Análise, com `TestFilter` montado por `chartAnalysisTests` e o detalhe no `DetailPane`); sem
+    a visão Exportação, a área de trabalho pede a exportação (comando `export`) pelo botão da Leitura e da Visão geral;
+    a sessão recusa exportar com erro bloqueante mesmo com `confirmFailures`;
   - tabelas `chartAccounts`, `chartCvd` e `chartIssues` em `AnyTableId`, com o filtro do módulo em
     `AnyTableFilter.chart` (`ChartTableFilter`); comando `chartAccount` (opcional, só este módulo) com o detalhe de uma
     conta para o painel lateral (`ChartAccountDetail`), resposta de mesmo nome;
@@ -230,8 +279,8 @@ interface ModuleSession {                               // objeto novo a cada in
   link para a ajuda e "Abrir"); o cartão abre o espaço de trabalho do módulo. O acento do cartão vem do descritor
   (`accent`, uma das cores da plataforma, nunca vermelho), sem comparar ids de módulo. A última usada (chave `lastModule` do store `config`, gravada ao clicar em Analisar) e
   a análise aberta são marcadas na linha. Voltar às Ferramentas mantém a análise; abrir outro módulo a encerra.
-- No espaço de trabalho o fluxo é o mesmo para todos: Arquivos → Processamento → Reconciliação → (visões que o módulo
-  oferece). A trilha no topo mostra "Ferramentas › módulo | arquivos"; o trilho à esquerda mostra só as visões
+- No espaço de trabalho o fluxo é o mesmo para todos: Arquivos → Processamento → Leitura → (visões que o módulo
+  oferece: Visão geral, Análise, Justificativas, Exportação). A trilha no topo mostra "Ferramentas › módulo | arquivos"; o trilho à esquerda mostra só as visões
   oferecidas. Com a análise pronta, a faixa de indicadores-chave vem da função do módulo achada pelo descritor em
   `figuresOf` (`src/app/moduleViews.tsx`; contrato `KeyFigures` em `src/app/modules/workspace.ts`).
 - **Uma ferramenta nova na tela** precisa de: código curto (`shortTitle`, 2 a 8 maiúsculas, algarismos ou hífen, para

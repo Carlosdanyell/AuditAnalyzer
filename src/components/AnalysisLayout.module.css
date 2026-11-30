@@ -1,0 +1,361 @@
+/* The Análise (second flow revision of 26/11/2026): the bar, the rule of the chosen test and the table, full width. */
+
+.layout {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+/* ── The Teste filter: a button like "Filtros"; once chosen, a chip ── */
+
+.test {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.testControl {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 140ms var(--ease);
+}
+
+.testControl:hover {
+  border-color: var(--accent);
+}
+
+.testButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.testButton:focus-visible,
+.testRemove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.testButton > svg:first-child {
+  flex: none;
+  color: var(--text-subtle);
+}
+
+.testCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.chevron {
+  flex: none;
+  color: var(--text-subtle);
+  transition: transform 160ms var(--ease);
+}
+
+.testButton[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Chosen: the chip of the other filters (accent on a soft tint), with its remove button. */
+.testChosen {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.testChosen .testButton {
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  color: var(--accent);
+  font-size: 12.5px;
+}
+
+.testChosen .testButton > svg:first-child {
+  color: inherit;
+}
+
+.testWord {
+  flex: none;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.testValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 34ch;
+}
+
+.testRemove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.testRemove:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* The list, under the button. */
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(560px, 70vh);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: pop-in 140ms var(--ease);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.optionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.groupCount {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--surface-muted);
+}
+
+.option:focus {
+  outline: none;
+}
+
+.option:focus-visible,
+.option:focus {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* The chosen test: a soft tint and a rule on its left (the focus ring shows where the keyboard is). */
+.optionOn,
+.optionOn:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.optionOn:focus {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 2px var(--ring);
+}
+
+.optionAll {
+  font-weight: 600;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.optionCount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.optionOn .optionCount {
+  color: var(--accent);
+}
+
+.optionQuiet {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.optionQuiet:hover {
+  background: none;
+}
+
+.quietToggle {
+  align-self: flex-start;
+  margin: 2px 14px 10px;
+  font-size: 12.5px;
+}
+
+.code {
+  flex: none;
+  min-width: 3ch;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.levelDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-subtle);
+}
+
+.levelDot[data-level='error'] {
+  background: var(--error);
+}
+
+.levelDot[data-level='warning'] {
+  background: var(--warn);
+}
+
+.levelDot[data-level='approval'] {
+  background: var(--accent);
+}
+
+/* ── The rule of the chosen test, in one line under the bar ── */
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 4px 3px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.note strong {
+  flex: none;
+  font-weight: 600;
+}
+
+.noteText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .note {
+    flex-wrap: wrap;
+  }
+
+  .noteText {
+    flex-basis: 100%;
+    order: 3;
+    padding-bottom: 6px;
+    white-space: normal;
+  }
+
+  /* A phone: the list rises from the bottom of the screen, whatever the place of the button. */
+  .popover {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    max-height: 72vh;
+  }
+
+  .testValue {
+    max-width: 22ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover,
+  .chevron {
+    animation: none;
+    transition: none;
+  }
+}

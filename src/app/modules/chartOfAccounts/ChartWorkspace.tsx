@@ -1,9 +1,10 @@
 /**
- * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), in the manner of the
- * CT2: Reconciliação (the reading and its validations), Painel (key figures, accounts by level and by SPED nature,
- * largest groups), Achados (errors and alerts with their accounts), Tabelas (Plano de contas, Vínculos CVD,
- * Ocorrências) and the side panel of an account. The workbook is downloaded from the Reconciliação and the Painel by
- * a button, whenever the user wants; no parameters and no Exportação view (a conversion and formatting of the file).
+ * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), with the views of
+ * the platform as the CT2 and the Conciliador (flow revision of 25/11/2026): Leitura (the reading and its validations),
+ * Visão geral (key figures, accounts by level and by SPED nature, largest groups) and Análise (the validations as the
+ * Teste filter over the tables Plano de contas, Vínculos CVD and Ocorrências), and the side panel of an account. The
+ * workbook is downloaded from the Leitura and the Visão geral by a button, whenever the user wants; no parameters and
+ * no Exportação view (a conversion and formatting of the file).
  * A blocking error leaves the button out. Nothing of the analysis is kept on this computer.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -17,16 +18,18 @@ import {
   CHART_TABLES,
   isChartReconciliation,
   isChartSummary,
+  type ChartCode,
   type ChartSummary,
   type ChartTableFilter,
   type ChartTableId,
 } from '../../../shared/modules/chartOfAccounts';
 import { downloadBlob } from '../../download';
 import type { WorkerClient } from '../../workerClient';
+import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
 import { ChartAccountDialog } from './ChartAccountPanel';
-import { ChartFindingsView } from './ChartFindingsView';
+import { chartAnalysisTests } from './analysisTests';
 import { ChartPanelView } from './ChartPanelView';
 import { ChartReadingView } from './ChartReadingView';
 import styles from './ChartScreens.module.css';
@@ -102,7 +105,16 @@ function filterParts(f: ChartTableFilter, summary: ChartSummary | null, underLab
   return parts;
 }
 
-export function ChartWorkspace({ viewClassName, client, module, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
+export function ChartWorkspace({
+  viewClassName,
+  client,
+  module,
+  view,
+  onView,
+  reconciliation: anyReconciliation,
+  summary: anySummary,
+  analysisId,
+}: WorkspaceProps) {
   const [request, setRequest] = useState<TableRequest>({ table: 'chartAccounts', filter: {} });
   const [underLabel, setUnderLabel] = useState<string | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
@@ -120,7 +132,7 @@ export function ChartWorkspace({ viewClassName, client, module, view, onView, re
       setOpened(null);
       if (chart.under !== undefined) setUnderLabel(label ?? summary?.groups.find((g) => g.index === chart.under)?.account ?? null);
       setRequest({ table, filter: { chart } });
-      onView('tables');
+      onView('analysis');
     },
     [onView, summary],
   );
@@ -147,7 +159,7 @@ export function ChartWorkspace({ viewClassName, client, module, view, onView, re
   );
 
   function content() {
-    if (summary && view === 'panel') {
+    if (summary && view === 'overview') {
       return (
         <div className={cx(styles.view, ui.stagger)}>
           {card}
@@ -155,47 +167,67 @@ export function ChartWorkspace({ viewClassName, client, module, view, onView, re
         </div>
       );
     }
-    if (view === 'findings') {
-      return <ChartFindingsView client={client} data={reconciliation} analysisId={analysisId} onOpenTable={(t, f) => openTable(t, f)} onOpenAccount={setOpened} />;
-    }
-    if (view === 'tables') {
+    if (view === 'analysis') {
       const own = request.filter.chart ?? {};
-      const parts = filterParts(own, summary, underLabel);
+      // The code chosen in the Teste filter is shown by the filter itself; the chips name the rest.
+      const selectedKey = request.table === 'chartIssues' && own.code ? own.code : null;
+      const parts = filterParts(own, summary, underLabel).filter((p) => !(selectedKey && p.key === 'code'));
+      const tests = chartAnalysisTests(reconciliation);
+      const select = (key: string | null) =>
+        setRequest((before) => ({
+          table: 'chartIssues',
+          filter: { ...(key !== null && { chart: { code: key as ChartCode } }), ...(before.filter.search && { search: before.filter.search }) },
+        }));
       const drop = (key: keyof ChartTableFilter) => {
         const next = { ...own };
         delete next[key];
         setRequest({ ...request, filter: { ...request.filter, chart: next } });
       };
       return (
-        <TablesView
-          client={client}
-          scope={0}
-          request={request}
-          onRequest={(r) => setRequest(r.table !== request.table ? { ...r, filter: r.filter.search ? { search: r.filter.search } : {} } : r)}
-          tabs={CHART_TABLES}
-          originFilters={false}
-          summary={parts.length > 0 ? `filtrado por ${parts.map((p) => p.label).join(', ')}` : null}
-          emptyHint="Mude a busca ou tire um dos filtros."
-          onRowClick={(_row, record) => record !== null && setOpened(record)}
-          toolbar={parts.map((p) => (
-            <span key={p.key} className={styles.chip}>
-              <Icon name="filter" size={13} />
-              {p.label}
-              <button type="button" aria-label={`Remover o filtro ${p.label}`} onClick={() => drop(p.key)}>
-                <Icon name="x" size={13} strokeWidth={2.4} />
-              </button>
-            </span>
-          ))}
-        />
+        <AnalysisLayout
+          top={
+            blocking ? (
+              <p className={cx(ui.alert, ui.error)}>
+                <Icon name="xCircle" />
+                <span>Há erro bloqueante: a planilha não é gerada. Escolha o erro no filtro Teste para ver a conta e a linha de cada ocorrência.</span>
+              </p>
+            ) : null
+          }
+        >
+          <TablesView
+            fill
+            client={client}
+            scope={0}
+            request={request}
+            onRequest={(r) => setRequest(r.table !== request.table ? { ...r, filter: r.filter.search ? { search: r.filter.search } : {} } : r)}
+            tabs={CHART_TABLES}
+            originFilters={false}
+            summary={parts.length > 0 ? `filtrado por ${parts.map((p) => p.label).join(', ')}` : null}
+            emptyHint="Mude a busca, o teste ou tire um dos filtros."
+            onRowClick={(_row, record) => record !== null && setOpened(record)}
+            lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
+            note={<TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />}
+            toolbar={parts.map((p) => (
+              <span key={p.key} className={styles.chip}>
+                <Icon name="filter" size={13} />
+                {p.label}
+                <button type="button" aria-label={`Remover o filtro ${p.label}`} onClick={() => drop(p.key)}>
+                  <Icon name="x" size={13} strokeWidth={2.4} />
+                </button>
+              </span>
+            ))}
+          />
+        </AnalysisLayout>
       );
     }
     return (
       <>
         <ChartReadingView data={reconciliation} preview={module.preview} workbook={card} />
-        {view !== 'reconciliation' && !summary && <p className={ui.muted}>Análise sem resumo.</p>}
+        {view !== 'reading' && !summary && <p className={ui.muted}>Análise sem resumo.</p>}
         {blocking && (
           <p className={ui.muted}>
-            {formatInteger(reconciliation.issues.filter((i) => i.severity === 'error').reduce((s, i) => s + i.count, 0))} ocorrência(s) de erro bloqueante: veja os Achados.
+            {formatInteger(reconciliation.issues.filter((i) => i.severity === 'error').reduce((s, i) => s + i.count, 0))} ocorrência(s) de erro bloqueante: veja
+            a Análise.
           </p>
         )}
       </>
