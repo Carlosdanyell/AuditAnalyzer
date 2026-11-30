@@ -98,7 +98,7 @@
           <li><a href="#rec-planilha">A planilha exportada</a></li>
           <li><a href="#rec-limites">Limites</a></li>
         </ol>
-        <p class="group">Plano de contas (prévia)</p>
+        <p class="group">Plano de contas</p>
         <ol>
           <li><a href="#pc-para-que-serve">Para que serve</a></li>
           <li><a href="#pc-arquivo">O arquivo</a></li>
@@ -123,7 +123,7 @@
               <tr><td><a href="#cfgr700">Log de auditoria (CFGR700)</a></td><td>Relatório CFGR700 do Protheus (tabela CT2), em <code>.xlsx</code></td><td>Disponível</td></tr>
               <tr><td><a href="#ct2">Integridade da CT2</a></td><td>Extração da tabela CT2 (lançamentos), em <code>.xlsx</code> ou no XML gerado pelo Protheus (também em <code>.zip</code>)</td><td>Disponível</td></tr>
               <tr><td><a href="#reconciliation">Conciliador</a></td><td>Folha de pagamento (GPER040, TXT) e razão analítico (CTBR400, TXT ou XML) do Protheus, com o perfil de contas importado na Configuração</td><td>Prévia</td></tr>
-              <tr><td><a href="#chartOfAccounts">Plano de contas</a></td><td>CSV do plano de contas exportado do Protheus (tabelas CT1 e CVD)</td><td>Prévia</td></tr>
+              <tr><td><a href="#chartOfAccounts">Plano de contas</a></td><td>CSV do plano de contas exportado do Protheus (tabelas CT1 e CVD)</td><td>Disponível</td></tr>
             </tbody>
           </table>
           <ul>
@@ -495,7 +495,7 @@
         </div>
 
         <div id="chartOfAccounts">
-        <p class="group">Plano de contas (prévia)</p>
+        <p class="group">Plano de contas</p>
         <section id="pc-para-que-serve">
           <h2>1. Para que serve</h2>
           <p>
@@ -511,7 +511,8 @@
             <li>Um único <code>.csv</code> por análise, separado por ponto e vírgula, em ANSI (windows-1252) ou UTF-8; a codificação é detectada e mostrada no Resumo, com o SHA-256 do arquivo.</li>
             <li>A primeira coluna diz o tipo da linha: <code>0</code> controle (<code>0;CT1;CVD</code>), <code>1</code> CT1, <code>2</code> CVD. Os cabeçalhos são achados pelo conteúdo (CT1_FILIAL ou CVD_FILIAL na segunda coluna) e os campos, pelo nome: a ordem das colunas pode mudar entre versões do Protheus.</li>
             <li>O <strong>nível</strong> é a profundidade na cadeia de contas superiores (CT1_CTASUP), não o tamanho do código: <code>90001001</code> abaixo de <code>9 → 900 → 90001</code> é nível 4.</li>
-            <li>O período (MM.AAAA) é opcional e informado na <strong>Exportação</strong>, porque o CSV não traz data-base.</li>
+            <li><strong>Nada a configurar:</strong> carregue o CSV e clique em Analisar. Sem erro bloqueante, a planilha é gerada e baixada ao fim da leitura; o Resumo mostra "Planilha pronta e baixada" e o botão <strong>Baixar novamente</strong>.</li>
+            <li>O período (MM.AAAA) é opcional: para tê-lo no nome da aba e do arquivo, gere de novo na <strong>Exportação</strong> (o CSV não traz data-base).</li>
           </ul>
         </section>
 
@@ -536,7 +537,6 @@
         <section id="pc-limites">
           <h2>5. Limites</h2>
           <ul>
-            <li>Nesta prévia falta a conferência da planilha gerada com a planilha de referência a partir do arquivo real.</li>
             <li>Os textos dos códigos (tipo, natureza, situação, Sim/Não e natureza SPED) vêm da configuração padrão do módulo; não há tela de Configuração para ele.</li>
             <li><strong>Nova análise</strong> descarta os dados lidos; troque o arquivo da lista e analise de novo. Nada do plano fica salvo no navegador.</li>
           </ul>

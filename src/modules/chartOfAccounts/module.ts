@@ -2,7 +2,9 @@
  * Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md): reads the CSV of the chart of accounts exported by the Protheus
  * (tables CT1 + CVD), validates it (E01–E07 block, A01–A09 warn) and generates the workbook "Doc-01-Plano de Contas",
  * with the hierarchy grouped by level. Runs with the versioned configuration (domains of the coded fields), without a
- * Configuração screen. In preview until the equivalence with the reference workbook is checked with the real file.
+ * Configuração screen: import the CSV and the workbook is ready (generated and downloaded at the end of the analysis).
+ * Out of preview since the check with the real file on 30/11/2026: control figures, samples and the reference workbook
+ * cell by cell, with no divergence.
  */
 import { chartDefaultConfig, readChartConfig, type ChartConfig } from '../../config/chartOfAccountsSchema';
 import { CHART_STAGES } from '../../shared/modules/chartOfAccounts';
@@ -28,19 +30,18 @@ export const chartOfAccountsModule: AvailableModule<ChartConfig> = {
   highlights: ['Nível pela cadeia de contas superiores', 'Vínculo com o plano referencial (ECD)', 'Erro bloqueante impede a planilha'],
   accent: 'steel',
   brandSubtitle: 'Plano de contas · Protheus',
-  preview:
-    'Prévia: o módulo lê, valida e gera a planilha do plano de contas; falta conferir a planilha gerada com a planilha de referência a partir do arquivo real (teste de equivalência, seção 9.4 das regras).',
+  preview: null,
   start: {
     heading: 'Plano de contas (CT1 + CVD)',
     headingDescription: 'CSV do plano de contas exportado do Protheus',
     uploadTitle: 'Carregue o plano de contas',
     uploadDescription:
-      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), separado por ponto e vírgula, em ANSI (windows-1252) ou UTF-8. Um arquivo por análise; o período (MM.AAAA) é informado na Exportação.',
+      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), como sai do sistema. Clique em Analisar: sem erro bloqueante, a planilha é gerada e baixada ao fim da leitura, sem nada a configurar.',
     dropTitle: 'Arraste o CSV do plano de contas aqui',
     guide: [
       { title: 'Carregue', text: 'o CSV do plano de contas (CT1 + CVD), como o Protheus o exporta.' },
       { title: 'Confira', text: 'os totais, a distribuição por nível e por natureza SPED, os erros bloqueantes e os alertas, com a conta e a linha de cada um.' },
-      { title: 'Gere', text: 'a planilha Doc-01-Plano de Contas, liberada só sem erro bloqueante, com o período no nome da aba e do arquivo.' },
+      { title: 'Receba', text: 'a planilha Doc-01-Plano de Contas, baixada ao fim da leitura quando não há erro bloqueante.' },
     ],
   },
   progress: { stages: CHART_STAGES.map((id: Stage & keyof typeof LABELS) => ({ id, label: LABELS[id] })), perFile: 2 },

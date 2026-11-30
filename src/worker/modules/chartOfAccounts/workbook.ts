@@ -42,8 +42,8 @@ function cellSpec(kind: ChartColumnKind, cls: RowClass, indent: number, blocked:
   if (kind === 'date') spec.numFmt = 'dd/mm/yyyy';
   if (kind === 'center' || kind === 'date') spec.align = { h: 'center', v: 'center' };
   if (kind === 'textCenter') spec.align = { h: 'center' };
-  // Excel shows an indent only with the text aligned left (with the general alignment it is ignored).
-  if (kind === 'indent' && indent > 0) spec.align = { h: 'left', indent };
+  // Indent with the general alignment, as in the reference workbook (checked cell by cell with the real file).
+  if (kind === 'indent' && indent > 0) spec.align = { indent };
   return spec;
 }
 

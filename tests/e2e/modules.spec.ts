@@ -59,15 +59,15 @@ async function analyzeEngine(page: Page, files: { engine: string }) {
   return nav;
 }
 
-test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o Conciliador e o Plano de contas em prévia', async ({ page }) => {
+test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o Conciliador em prévia', async ({ page }) => {
   await page.goto('');
   await expect(page.getByRole('heading', { level: 1, name: 'Ferramentas' })).toBeVisible();
   await expect(page.getByRole('button', { name: CFGR700, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CT2, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CONC, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CHART, exact: true })).toBeEnabled();
-  // The Conciliador (Phase 15) and the Plano de contas are in preview.
-  await expect(page.getByText('Prévia', { exact: true })).toHaveCount(2);
+  // Only the Conciliador is in preview (Phase 15).
+  await expect(page.getByText('Prévia', { exact: true })).toHaveCount(1);
   const manuals = page.getByRole('link', { name: 'Manual desta análise' });
   await expect(manuals).toHaveCount(4);
   await expect(manuals.nth(0)).toHaveAttribute('href', /ajuda\.html#cfgr700$/);
@@ -626,16 +626,27 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, painel por conta, p
   await expect(page.getByText(/^Planilha gerada em/)).toBeVisible();
 });
 
-test('Plano de contas: lê o CSV, mostra o resumo com erros e alertas e gera a planilha com o período; erro bloqueante impede', async ({ page }, testInfo) => {
+test('Plano de contas: importa o CSV e a planilha sai pronta; resumo com erros e alertas; período opcional; erro bloqueante impede', async ({ page }, testInfo) => {
   const csv = testInfo.outputPath('plano-sintetico.csv');
   writeFileSync(csv, encodeWindows1252(chartCsv()));
   await page.goto('');
   await chooseModule(page, CHART);
-  await expect(page.getByText(/^Prévia: o módulo lê/)).toBeVisible();
+  await expect(page.getByText(/^Prévia/)).toHaveCount(0);
   await page.locator('input[type=file]').first().setInputFiles([csv]);
+  // Nothing to configure: the workbook is downloaded at the end of the analysis.
+  const ready = page.waitForEvent('download', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
+  const automatic = await ready;
+  expect(automatic.suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
+  const autoPath = testInfo.outputPath('automatica.xlsx');
+  await automatic.saveAs(autoPath);
+  expect(readWorkbookData(new Uint8Array(readFileSync(autoPath))).sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
+  await expect(page.getByText(/^Planilha pronta e baixada/)).toBeVisible();
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar novamente' }).click();
+  expect((await again).suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
   for (const absent of ['Painel', 'Achados', 'Tabelas', 'Justificativas']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
   await expect(page.getByText('Integridade confirmada, com 5 alerta(s)')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Distribuição por nível' })).toBeVisible();
@@ -646,7 +657,7 @@ test('Plano de contas: lê o CSV, mostra o resumo com erros e alertas e gera a p
   await expect(page.getByText('ANSI (windows-1252)')).toBeVisible();
 
   // Exportação: Portuguese only; an invalid period disables the button; a valid one names the sheet and the file.
-  await page.getByRole('button', { name: 'Gerar planilha' }).first().click();
+  await page.getByRole('button', { name: 'Exportar planilha' }).click();
   await expect(page.getByText('Idioma da planilha')).toHaveCount(0);
   const period = page.getByLabel(/Período/);
   await period.fill('13.2026');
@@ -671,7 +682,8 @@ test('Plano de contas: lê o CSV, mostra o resumo com erros e alertas e gera a p
   await page.getByRole('button', { name: 'Analisar' }).click();
   await expect(page.getByText('1 verificação(ões) bloqueante(s) falhou(aram)')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('cell', { name: '11103 · 119' })).toBeVisible();
-  await expect(page.getByText('Gerar planilha: indisponível com erro bloqueante')).toBeVisible();
+  await expect(page.getByText('Planilha não gerada: há erro bloqueante')).toBeVisible();
+  await expect(page.getByText(/^Planilha pronta/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Exportar planilha' }).click();
   await expect(page.getByText(/^A planilha não é gerada com erro bloqueante/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Gerar planilha/ })).toBeDisabled();

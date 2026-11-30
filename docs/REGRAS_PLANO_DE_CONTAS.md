@@ -1,8 +1,9 @@
 # Regras do módulo Plano de contas (`chartOfAccounts`)
 
 > Recebe o CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD), valida a integridade do arquivo e gera a
-> planilha no padrão da aba **"Doc-01-Plano de Contas"**. Situação: **prévia** desde 25/11/2026, até a conferência com o
-> arquivo real (seção 9.4). Números de referência reais e arquivos reais ficam em `local/plano-de-contas/` (fora do git).
+> planilha no padrão da aba **"Doc-01-Plano de Contas"**, sem nada a configurar: importar o CSV e a planilha sai pronta.
+> Situação: **em uso** desde 30/11/2026, conferido com o arquivo real (seção 9). Números de referência reais e arquivos
+> reais ficam em `local/plano-de-contas/` (fora do git).
 
 Código: `src/worker/modules/chartOfAccounts/` (parse, validate, transform, layout, workbook, ingest, index),
 `src/modules/chartOfAccounts/module.ts` (descritor), `src/app/modules/chartOfAccounts/` (telas),
@@ -149,7 +150,7 @@ gerada). Exemplo: `9 → 900 → 90001 → 90001001` dá níveis 1 a 4, embora `
 
 | Item | Valor |
 |---|---|
-| Arquivo | `Plano_de_Contas_{nome do CSV sem extensão}[_{MM.AAAA}].xlsx` |
+| Arquivo | `Plano_de_Contas_{nome do CSV sem extensão}[_{MM.AAAA}].xlsx`; se o nome do CSV já começa com `Plano_de_Contas_`, o prefixo não se repete |
 | Aba (única) | `Doc-01-Plano de Contas {MM.AAAA}` com período; `Doc-01-Plano de Contas` sem |
 | Fonte padrão | Aptos 10 |
 
@@ -182,14 +183,14 @@ grupo = nível − 1 (até 7, limite do Excel; acima disso, aviso), `outlineLeve
 |---|---|---|
 | A, F, G, S, T | `@` | padrão |
 | U | `@` | centralizado (horizontal) |
-| B | Geral | **à esquerda com recuo = nível − 1** nas contas de nível ≥ 2; padrão no nível 1 |
+| B | Geral | padrão, com **recuo = nível − 1** |
 | H, V | Geral | padrão |
 | C, D, E, I, L, M–Q | Geral | centralizado h/v |
 | J, K, R | `dd/mm/yyyy` | centralizado h/v |
 
-**Decisão D-2 (25/11/2026):** o Excel (e o LibreOffice) só mostra o recuo com o alinhamento horizontal à esquerda; com
-"Geral" o recuo é gravado mas não aparece. Por isso a coluna B usa "esquerda + recuo" nas contas de nível ≥ 2. Se a
-planilha de referência tiver outro alinhamento, o teste de equivalência (9.4) aponta "alinhamento" na coluna B.
+**Decisão D-2 (30/11/2026):** o recuo é gravado com o alinhamento horizontal "Geral", como na planilha de referência
+(conferida célula a célula com o arquivo real). A versão de 25/11 usava "esquerda + recuo" e divergia da referência em
+todas as contas de nível ≥ 2.
 
 Códigos (A, F, G, S, T, U) são gravados como texto; o nível, como número.
 
@@ -212,8 +213,10 @@ e sem autofiltro.
    totais (contas, CVD, sintéticas, analíticas, devedoras, credoras, ativas, bloqueadas, datas de bloqueio, descrição
    complementar, conta referencial), distribuição por nível (com sintéticas e analíticas) e por natureza SPED, e o
    arquivo lido (SHA-256, codificação, linhas, cabeçalhos). Indicadores-chave na faixa do topo.
-4. **Exportação:** campo "Período (MM.AAAA, opcional)", só português; "Gerar planilha" desabilitado com erro bloqueante
-   ou período inválido; download direto.
+4. **Planilha pronta, sem configurar nada:** sem erro bloqueante, a planilha é gerada e baixada assim que a análise
+   termina (uma vez por análise), sem período; o Resumo mostra "Planilha pronta e baixada" e o botão "Baixar
+   novamente". A **Exportação** continua para quem quiser o período (MM.AAAA, opcional) no nome da aba e do arquivo;
+   só português; "Gerar planilha" desabilitado com erro bloqueante ou período inválido.
 5. **Nova análise** encerra o worker e descarta os dados lidos (a lista de arquivos fica; troque o arquivo e analise).
 
 ## 8. Testes
@@ -239,6 +242,13 @@ referência em `PLANO_XLSX_REF` ou no golden; pula sem o CSV. As falhas citam s�
 - **9.4 Equivalência** (`tests/support/chartEquivalence.ts`): valores das 22 colunas em todas as linhas; por célula
   negrito, cor da fonte, preenchimento, formato de número, alinhamento horizontal e recuo; agrupamento e altura de cada
   linha; larguras. Diferença aceita: data no formato embutido 14 na referência × `dd/mm/yyyy` no módulo.
+
+**Conferência de 30/11/2026 com o arquivo real** (CSV e planilha de referência do usuário, em `local/`): todos os
+números de controle da 9.2 e as sete amostras da 9.3 batem; a equivalência da 9.4 dá **0 divergências** em todas as
+linhas e colunas (valores, negrito, cor da fonte, preenchimento, formato de número, alinhamento, recuo, agrupamento,
+alturas e larguras), também com o arquivo baixado pela tela no navegador (0,3 s do clique em Analisar ao download, sem
+requisição de rede). Diferença conhecida fora do comparador: a referência ajusta a impressão a uma página inteira; o
+módulo, à largura de uma página (6.5).
 
 ## 10. Fora de escopo
 

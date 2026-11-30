@@ -1,15 +1,20 @@
 /**
- * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7): the Resumo (on the
- * view Reconciliação) and the Exportação, with the optional period MM.AAAA that names the sheet and the file. "Gerar
- * planilha" stays disabled while a blocking error is there, with no way to confirm it. Nothing of the analysis is kept
- * on this computer: "Nova análise" ends the worker and with it the data read.
+ * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7): import the CSV and
+ * the workbook is ready. When nothing blocks, the workbook is generated and downloaded as soon as the analysis is on
+ * screen (once per analysis), with a button on the Resumo to download it again; nothing to configure. A blocking
+ * error leaves the workbook out, with the account and the line of each error. The Exportação keeps the optional
+ * period MM.AAAA, which names the sheet and the file. Nothing of the analysis is kept on this computer: "Nova análise"
+ * ends the worker and with it the data read.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
+import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatInteger } from '../../../shared/format';
+import { formatBytes, formatInteger } from '../../../shared/format';
 import { isChartPeriod, isChartReconciliation, isChartSummary } from '../../../shared/modules/chartOfAccounts';
+import { downloadBlob } from '../../download';
 import { ExportView, type ExportContent } from '../../views/ExportView';
+import type { WorkerClient } from '../../workerClient';
 import type { WorkspaceProps } from '../workspace';
 import { ChartSummaryView } from './ChartSummaryView';
 import styles from './ChartScreens.module.css';
@@ -19,7 +24,7 @@ export function chartExportContent(period: string | null): ExportContent {
   const suffix = period ? ` ${period}` : '';
   return {
     intro:
-      'A planilha é gerada neste computador e salva pelo navegador, no padrão da aba Doc-01-Plano de Contas: uma linha por conta, na ordem do arquivo, com as contas sintéticas destacadas e a estrutura agrupada por nível.',
+      'A planilha já foi gerada e baixada ao fim da leitura. Aqui ela pode ser gerada de novo com o período (opcional) no nome da aba e do arquivo: uma linha por conta, na ordem do arquivo, com as contas sintéticas destacadas e a estrutura agrupada por nível.',
     facts: (
       <>
         <li>
@@ -46,16 +51,95 @@ export function chartExportContent(period: string | null): ExportContent {
   };
 }
 
-export function ChartWorkspace({ viewClassName, client, module, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
+type Delivery =
+  | { kind: 'running' }
+  | { kind: 'done'; blob: Blob; fileName: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'blocked' };
+
+const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
+
+/** Generates the workbook without a period (the worker refuses it while a blocking error is there). */
+async function generate(client: WorkerClient): Promise<Delivery> {
+  try {
+    const answer = await client.query({ type: 'export', options: { scope: 0, language: 'pt', confirmFailures: false, generatedAt: nowText(), chart: { period: null } } });
+    if (answer.type === 'exportBlocked') return { kind: 'blocked' };
+    return { kind: 'done', blob: answer.blob, fileName: answer.fileName };
+  } catch (e) {
+    return { kind: 'error', message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+function WorkbookCard({ delivery, onDownload, onRetry }: { delivery: Delivery; onDownload: () => void; onRetry: () => void }) {
+  if (delivery.kind === 'blocked') return null;
+  if (delivery.kind === 'running') {
+    return (
+      <p className={cx(ui.alert, ui.info)} role="status">
+        <span className={ui.spinner} />
+        <span>Gerando a planilha…</span>
+      </p>
+    );
+  }
+  if (delivery.kind === 'error') {
+    return (
+      <div className={cx(ui.alert, ui.error, styles.next)} role="alert">
+        <Icon name="xCircle" />
+        <span>Não foi possível gerar a planilha: {delivery.message}</span>
+        <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} onClick={onRetry}>
+          Tentar de novo
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={cx(ui.alert, ui.ok, styles.next)} role="status">
+      <Icon name="checkCircle" />
+      <span>
+        Planilha pronta e baixada: <strong>{delivery.fileName}</strong> ({formatBytes(delivery.blob.size)}). Se o navegador perguntar onde salvar, escolha a
+        pasta.
+      </span>
+      <button type="button" className={cx(ui.btn, ui.primary, ui.sm)} onClick={onDownload}>
+        <Icon name="download" size={15} />
+        Baixar novamente
+      </button>
+    </div>
+  );
+}
+
+export function ChartWorkspace({ viewClassName, client, module, view, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
   const [period, setPeriod] = useState('');
+  const [delivery, setDelivery] = useState<Delivery>({ kind: 'running' });
+  /** The analysis whose workbook was already generated (once per analysis, also under StrictMode). */
+  const delivered = useRef<number | null>(null);
 
-  // A new analysis starts without a period.
-  useEffect(() => setPeriod(''), [analysisId]);
-
-  if (!isChartReconciliation(anyReconciliation)) return null;
-  const reconciliation = anyReconciliation;
+  const reconciliation = isChartReconciliation(anyReconciliation) ? anyReconciliation : null;
   const summary = anySummary && isChartSummary(anySummary) ? anySummary : null;
-  const blocking = reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed);
+  const blocking = reconciliation ? reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed) : [];
+  const ready = reconciliation !== null && summary !== null && blocking.length === 0;
+
+  const run = useCallback(
+    (download: boolean) => {
+      setDelivery({ kind: 'running' });
+      void generate(client).then((d) => {
+        setDelivery(d);
+        if (download && d.kind === 'done') downloadBlob(d.blob, d.fileName);
+      });
+    },
+    [client],
+  );
+
+  // A new analysis: no period, and the workbook generated and downloaded right away when nothing blocks.
+  useEffect(() => {
+    setPeriod('');
+    if (delivered.current === analysisId) return;
+    delivered.current = analysisId;
+    if (ready) run(true);
+    else setDelivery({ kind: 'blocked' });
+    // Only a new analysis triggers the automatic export.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysisId]);
+
+  if (!reconciliation) return null;
   const typed = period.trim();
   const periodValid = typed === '' || isChartPeriod(typed);
 
@@ -102,7 +186,14 @@ export function ChartWorkspace({ viewClassName, client, module, view, onView, re
           }
         />
       ) : (
-        <ChartSummaryView data={reconciliation} summary={summary} preview={module.preview} onExport={() => onView('export')} />
+        <ChartSummaryView
+          data={reconciliation}
+          summary={summary}
+          preview={module.preview}
+          workbook={
+            <WorkbookCard delivery={delivery} onDownload={() => delivery.kind === 'done' && downloadBlob(delivery.blob, delivery.fileName)} onRetry={() => run(true)} />
+          }
+        />
       )}
     </div>
   );

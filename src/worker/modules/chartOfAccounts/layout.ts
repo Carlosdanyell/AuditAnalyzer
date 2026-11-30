@@ -78,9 +78,15 @@ export function chartSheetName(period: string | null): string {
   return period ? `Doc-01-Plano de Contas ${period}` : 'Doc-01-Plano de Contas';
 }
 
-/** Name of the file (6.1): Plano_de_Contas_{name of the CSV without extension}[_{MM.AAAA}].xlsx. */
+const FILE_PREFIX = 'Plano_de_Contas_';
+
+/**
+ * Name of the file (6.1): Plano_de_Contas_{name of the CSV without extension}[_{MM.AAAA}].xlsx; a CSV whose name
+ * already starts with the prefix keeps its name (no "Plano_de_Contas_Plano_de_Contas_…").
+ */
 export function chartFileName(sourceName: string, period: string | null): string {
   const dot = sourceName.lastIndexOf('.');
   const base = dot > 0 ? sourceName.slice(0, dot) : sourceName;
-  return `Plano_de_Contas_${base}${period ? `_${period}` : ''}.xlsx`;
+  const named = base.toLowerCase().startsWith(FILE_PREFIX.toLowerCase()) ? base : `${FILE_PREFIX}${base}`;
+  return `${named}${period ? `_${period}` : ''}.xlsx`;
 }

@@ -29,6 +29,9 @@ describe('chart of accounts: names of the file and of the sheet', () => {
   it('adds the period when informed', () => {
     expect(chartFileName('Plano.csv', '11.2026')).toBe('Plano_de_Contas_Plano_11.2026.xlsx');
     expect(chartFileName('plano.de.contas.CSV', null)).toBe('Plano_de_Contas_plano.de.contas.xlsx');
+    // The prefix is not repeated when the CSV already has it.
+    expect(chartFileName('Plano_de_Contas_Empresa.csv', null)).toBe('Plano_de_Contas_Empresa.xlsx');
+    expect(chartFileName('plano_de_contas_empresa.csv', '11.2026')).toBe('plano_de_contas_empresa_11.2026.xlsx');
     expect(chartSheetName('11.2026')).toBe('Doc-01-Plano de Contas 11.2026');
     expect(chartSheetName(null)).toBe('Doc-01-Plano de Contas');
     expect(chartSheetName('11.2026').length).toBeLessThanOrEqual(31);
@@ -92,8 +95,7 @@ describe('chart of accounts: workbook', async () => {
       '11101001', 'CAIXA GERAL', 5, 'Analítica', 'Devedora', '11101', '0000000001', '01 - Ativo', 'Ativa', null, null,
       '7', 'Sim', 'Não', 'Não', 'Não', 'Não', 37622, '1.01.01.01.01', '1.01.01.01', '006', null,
     ]);
-    // The indent needs the text aligned left to show in Excel.
-    expect(cell(sheet, `B${r}`)!.style).toMatchObject({ indent: 4, horizontal: 'left', bold: false, fill: null });
+    expect(cell(sheet, `B${r}`)!.style).toMatchObject({ indent: 4, horizontal: null, bold: false, fill: null });
     for (const l of LETTERS) expect(cell(sheet, `${l}${r}`)!.style.fill).toBeNull();
   });
 
@@ -109,7 +111,7 @@ describe('chart of accounts: workbook', async () => {
     for (const l of ['A', 'F', 'G', 'S', 'T']) expect(style(l), l).toMatchObject({ numFmt: '@', horizontal: null });
     expect(style('U')).toMatchObject({ numFmt: '@', horizontal: 'center', vertical: null });
     for (const l of ['H', 'V']) expect(style(l), l).toMatchObject({ numFmt: 'General', horizontal: null });
-    expect(style('B')).toMatchObject({ numFmt: 'General', horizontal: 'left', indent: 4 });
+    expect(style('B')).toMatchObject({ numFmt: 'General', horizontal: null, indent: 4 });
     expect(cell(sheet, `B${rowOf('1')}`)!.style).toMatchObject({ horizontal: null, indent: 0 });
     for (const l of ['C', 'D', 'E', 'I', 'L', 'M', 'N', 'O', 'P', 'Q']) expect(style(l), l).toMatchObject({ numFmt: 'General', horizontal: 'center', vertical: 'center' });
     for (const l of ['J', 'K', 'R']) expect(style(l), l).toMatchObject({ numFmt: 'dd/mm/yyyy', horizontal: 'center', vertical: 'center' });

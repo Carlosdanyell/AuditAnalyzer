@@ -23,7 +23,7 @@ describe('descriptor of the Plano de contas', () => {
     expect(m.progress.stages.map((s) => s.id)).toEqual(['fileCheck', 'rows', 'checks', 'transform']);
     expect(m.config.saved).toBe(false);
     expect(m.config.defaults()).toEqual(chartDefaultConfig());
-    expect(m.preview).toMatch(/^Prévia/);
+    expect(m.preview).toBeNull();
   });
 
   it('validates the period MM.AAAA', () => {

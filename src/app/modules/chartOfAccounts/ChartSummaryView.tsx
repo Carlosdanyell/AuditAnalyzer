@@ -2,8 +2,10 @@
  * Resumo of the Plano de contas before the download (docs/REGRAS_PLANO_DE_CONTAS.md, section 7, item 3): the verdict,
  * the totals (CT1 accounts, CVD records, synthetic, analytic, blocked), the distribution by level and by SPED nature,
  * the blocking errors and the alerts, each opened to list the accounts and the line of the file, and the file as read
- * (SHA-256, encoding, lines, headers).
+ * (SHA-256, encoding, lines, headers). The card of the workbook comes first: generated and downloaded by itself when
+ * nothing blocks (the workspace runs the export), with a button to download it again.
  */
+import type { ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Alerts, RunStatus, type StatusTile } from '../../../components/ReconciliationParts';
 import { cx } from '../../../components/cx';
@@ -76,12 +78,13 @@ export function ChartSummaryView({
   data,
   summary,
   preview,
-  onExport,
+  workbook,
 }: {
   data: ChartReconciliation;
   summary: ChartSummary | null;
   preview: string | null;
-  onExport: () => void;
+  /** The card of the generated workbook (state of the automatic export). */
+  workbook: ReactNode;
 }) {
   const f = data.file;
   const errors = data.issues.filter((i) => i.severity === 'error');
@@ -105,9 +108,10 @@ export function ChartSummaryView({
       <RunStatus
         checks={data.checks}
         tiles={tiles}
-        okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha pode ser gerada na Exportação."
+        okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha é gerada e baixada ao fim da leitura."
         failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo."
       />
+      {workbook}
       <Alerts alerts={data.alerts} />
 
       <section className={ui.card}>
@@ -118,16 +122,7 @@ export function ChartSummaryView({
             </span>
             Erros bloqueantes e alertas
           </h2>
-          <div className={styles.next}>
-            {blocking === 0 ? (
-              <button type="button" className={cx(ui.btn, ui.primary, ui.sm)} onClick={onExport}>
-                <Icon name="download" size={15} />
-                Gerar planilha
-              </button>
-            ) : (
-              <span className={ui.muted}>Gerar planilha: indisponível com erro bloqueante</span>
-            )}
-          </div>
+          {blocking > 0 && <span className={ui.muted}>Planilha não gerada: há erro bloqueante</span>}
         </div>
         <div className={styles.sides}>
           <div>

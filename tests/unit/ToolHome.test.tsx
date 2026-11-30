@@ -17,10 +17,10 @@ describe('tool cards', () => {
     expect(html).toContain('Relatório CFGR700 da CT2 · .xlsx');
     expect(html).toMatch(/<button[^>]*aria-label="Conciliador"/);
     expect(html).toMatch(/<button[^>]*aria-label="Plano de contas"/);
-    // The Conciliador (Phase 15) and the Plano de contas are in preview; a tool in preview gets the mark.
-    expect(html.match(/>Prévia</g)).toHaveLength(2);
+    // Only the Conciliador is in preview (Phase 15); a tool in preview gets the mark.
+    expect(html.match(/>Prévia</g)).toHaveLength(1);
     const inPreview = render({ modules: MODULES.map((m) => (m.status === 'available' && m.id === 'ct2Integrity' ? { ...m, preview: 'Prévia: em conferência.' } : m)) });
-    expect(inPreview.match(/>Prévia</g)).toHaveLength(3);
+    expect(inPreview.match(/>Prévia</g)).toHaveLength(2);
   });
 
   it('shows each tool as a card with its own icon and what it does best', () => {
