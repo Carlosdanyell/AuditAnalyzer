@@ -99,8 +99,8 @@ describe('CT2 analysis: the synthetic cases of section 11', async () => {
     expect(test(analysis, 'B4').detail).toBe('5 compensados pelo documento vizinho, 1 sem compensação');
   });
 
-  it('marks the Info tests of a line without listing them as exceptions (I3a, I4a, I4b)', () => {
-    for (const code of ['I3a', 'I4a', 'I4b'] as const) {
+  it('marks the Info tests of a line without listing them as exceptions (I3a, I4a, I4b, E3)', () => {
+    for (const code of ['I3a', 'I4a', 'I4b', 'E3'] as const) {
       const lines: string[] = [];
       for (let pos = 0; pos < base.order.length; pos++) {
         if (!hasMark(analysis.marks.line, pos, code)) continue;

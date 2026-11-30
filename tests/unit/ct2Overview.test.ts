@@ -58,17 +58,17 @@ describe('CT2 Phase 14: origin, findings and reasons', async () => {
   it('lists the findings by group (Erro, Alerta, approval, info), then by test and level order', () => {
     const codes = Array.from({ length: analysis.findings.count }, (_, n) => findingAt(analysis, n));
     const sequence = codes.map((f) => f.code).filter((c, n, all) => n === 0 || all[n - 1] !== c);
-    expect(sequence).toEqual(['B1', 'B2', 'B3', 'I1', 'I2', 'E1', 'B5', 'I3b', 'I4c', 'I5', 'E3', 'E4', 'I4a', 'B4', 'I3a', 'I4b', 'E2', 'E6', 'P3', 'P4']);
-    expect(analysis.findings.groupCounts).toEqual({ exception: 28, approval: 2, info: 18 });
+    expect(sequence).toEqual(['B1', 'B2', 'B3', 'I1', 'I2', 'E1', 'B5', 'I3b', 'I4c', 'I5', 'E4', 'I4a', 'B4', 'I3a', 'I4b', 'E2', 'E3', 'E6', 'P3', 'P4']);
+    expect(analysis.findings.groupCounts).toEqual({ exception: 27, approval: 2, info: 19 });
     expect(codes.slice(0, analysis.exceptions.count).every((f) => f.group === 'exception')).toBe(true);
-    expect(analysis.exceptions.count).toBe(28);
+    expect(analysis.exceptions.count).toBe(27);
   });
 
   it('turns an approval test into an exception when its severity is raised', async () => {
     const config = ct2DefaultConfig();
     config.tests.I4a.severity = 'warning';
     const raised = analyzeCt2(base, config, holidays);
-    expect(raised.findings.groupCounts).toEqual({ exception: 30, approval: 0, info: 18 });
+    expect(raised.findings.groupCounts).toEqual({ exception: 29, approval: 0, info: 19 });
     expect(ct2SummaryAnalysis(raised).approval.occurrences).toBe(0);
   });
 
@@ -100,7 +100,7 @@ describe('CT2 Phase 14: origin, findings and reasons', async () => {
 
   it('adds the composition to the summary', () => {
     expect(ct2SummaryAnalysis(analysis)).toMatchObject({
-      exceptions: 28,
+      exceptions: 27,
       // Two history continuation lines (documents 33 and 34).
       entries: 1048,
       historyLines: 2,
@@ -189,7 +189,7 @@ describe('CT2 Phase 14: overview, board and tables under the common filter', asy
       days: 9,
       interventionBatches: analysis.blocks.batches - 3,
       unbalancedDocuments: 6,
-      exceptions: { error: 19, warning: 9 },
+      exceptions: { error: 19, warning: 8 },
       approval: { occurrences: 2, mixedDocuments: 1 },
     });
     expect(o.counts.origins.mixed).toEqual({ documents: 1, lines: 2 });

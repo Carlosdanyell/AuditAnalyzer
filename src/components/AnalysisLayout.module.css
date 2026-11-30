@@ -143,7 +143,7 @@
   display: flex;
   flex-direction: column;
   width: min(460px, calc(100vw - 32px));
-  max-height: min(560px, 70vh);
+  max-height: min(560px, calc(70vh / var(--ui-zoom, 1)));
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -344,7 +344,7 @@
     bottom: 12px;
     left: 12px;
     width: auto;
-    max-height: 72vh;
+    max-height: calc(72vh / var(--ui-zoom, 1));
   }
 
   .testValue {

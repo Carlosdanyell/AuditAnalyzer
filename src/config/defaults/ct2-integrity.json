@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "table": "CT2",
   "reading": {
     "headerSearchRows": 30
@@ -56,7 +56,7 @@
     "I5": { "enabled": true, "severity": "warning" },
     "E1": { "enabled": true, "severity": "error" },
     "E2": { "enabled": true, "severity": "info" },
-    "E3": { "enabled": true, "severity": "warning" },
+    "E3": { "enabled": true, "severity": "info" },
     "E4": { "enabled": true, "severity": "warning" },
     "E5": { "enabled": true, "severity": "error" },
     "E6": { "enabled": true, "severity": "info" },

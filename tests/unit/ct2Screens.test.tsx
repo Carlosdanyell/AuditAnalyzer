@@ -10,9 +10,10 @@ import type { AvailableModule } from '../../src/modules/types';
 import { railViews } from '../../src/app/rail';
 import { Ct2DocumentDetailView, currency1Differs, documentTitle } from '../../src/app/modules/ct2Integrity/Ct2DocumentPanel';
 import { DEBIT_UNAVAILABLE, dayColumns, manualShare, routineBars, valueSegment } from '../../src/app/modules/ct2Integrity/charts';
-import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, commonOf, filterChips, isEmptyFilter, isLineLevel, ownOf, periodFrom, toggleOrigin, withFilter, withoutFilter } from '../../src/app/modules/ct2Integrity/filters';
+import { dateDraftCommit, dayRange } from '../../src/components/DateInput';
+import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, commonOf, filterChips, isEmptyFilter, isLineLevel, ownOf, toggleOrigin, withFilter, withoutFilter } from '../../src/app/modules/ct2Integrity/filters';
 import { MIXED_KEY, ct2AnalysisResult, ct2AnalysisTests, ct2TestTarget } from '../../src/app/modules/ct2Integrity/analysisTests';
-import { stretchColumns } from '../../src/app/views/TablesView';
+import { COLUMN_MAX, COLUMN_MIN, clampWidth, stretchColumns } from '../../src/app/views/TablesView';
 import { TestFilter, TestNote, testGroups, testName } from '../../src/components/AnalysisLayout';
 import { DetailPane } from '../../src/components/DetailPane';
 import type { Ct2Severity, Ct2TestCode } from '../../src/config/ct2IntegritySchema';
@@ -80,9 +81,13 @@ describe('common filter of the CT2 screens', () => {
   });
 
   it('reads the fields of the filter panel: dates, account and pt-BR amounts in cents', () => {
-    expect(periodFrom('2026-09-01', '2026-09-30')).toEqual({ from: day('01/09/2026'), to: day('30/09/2026') });
-    expect(periodFrom('', '2026-09-30')).toEqual({ to: day('30/09/2026') });
-    expect(periodFrom('', '')).toBeUndefined();
+    expect(dayRange(day('01/09/2026'), day('30/09/2026'))).toEqual({ from: day('01/09/2026'), to: day('30/09/2026') });
+    expect(dayRange(null, day('30/09/2026'))).toEqual({ to: day('30/09/2026') });
+    expect(dayRange(undefined, null)).toBeUndefined();
+    // The year typed digit by digit: the browser reports 0002, 0020, 0202 before 2026; none of those is handed over.
+    for (const draft of ['0002-09-15', '0020-09-15', '0202-09-15']) expect(dateDraftCommit(draft)).toBeUndefined();
+    expect(dateDraftCommit('2026-09-15')).toBe(day('15/09/2026'));
+    expect(dateDraftCommit('')).toBeNull();
     expect(accountFrom('  211 ', true)).toEqual({ code: '211', prefix: true });
     expect(accountFrom('   ', false)).toBeUndefined();
     expect(amountFrom('1.234,56', '')).toEqual({ amount: { min: 123_456 }, error: null });
@@ -304,6 +309,14 @@ describe('detail of a row and the table on the whole screen (26/11/2026)', () =>
       { type: 'money' as const, width: 100 },
     ];
     expect(stretchColumns(numbers, 301).map((c) => c.width)).toEqual([150, 151]);
+    // A column sized by the user keeps its width (30/11/2026): the room goes to the widest text column left free, or
+    // is shared by the free ones; with all of them sized, it stays empty.
+    const sized = cols.map((c) => (c.id === 'c' ? { ...c, width: 100, fixed: true } : c));
+    expect(stretchColumns(sized, 1000).map((c) => c.width)).toEqual([80, 820, 100]);
+    expect(stretchColumns([{ ...numbers[0]!, fixed: true }, numbers[1]!], 301).map((c) => c.width)).toEqual([100, 201]);
+    const all = cols.map((c) => ({ ...c, fixed: true }));
+    expect(stretchColumns(all, 1000)).toBe(all);
+    expect([clampWidth(10), clampWidth(5000), clampWidth(120.4)]).toEqual([COLUMN_MIN, COLUMN_MAX, 120]);
   });
 });
 

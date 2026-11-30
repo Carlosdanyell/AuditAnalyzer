@@ -4,6 +4,24 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+### Correções
+- **Campos de data dos filtros** (Período e Dia da CT2, Início existência do Plano de contas, período e data de corte
+  do CFGR700): o navegador informa o ano dígito a dígito (0002, 0020, 0202…) e o campo era apagado ou voltava à data
+  anterior enquanto o ano era digitado. Agora o campo guarda o que é digitado e só aplica a data completa.
+
+### Integridade da CT2
+- **E3 (tipo de saldo diferente do esperado) passa a Info** por padrão: durante o mês a extração pode ter o tipo 1 e
+  outros (pré-lançamentos); no fechamento se espera só o tipo 1. As linhas ficam no grupo Informativo, fora das
+  exceções e da aba Excecoes; o motivo diz "no fechamento, esperado 1". A severidade continua editável.
+- Configuração na versão 5: a salva com o E3 no padrão antigo (Alerta) é migrada para Info; Erro é mantido.
+
+### Interface
+- **Largura das colunas** ajustável em todas as tabelas, como no browse do sistema: arrastar a borda do cabeçalho,
+  setas pelo teclado, duplo clique para a largura automática e "Larguras automáticas" para desfazer todas (nesta
+  sessão; a planilha não muda).
+- **Zoom da interface** na barra de status (70% a 125%), lembrado neste computador: para telas pequenas, sem depender
+  do zoom do navegador.
+
 ## [2.7.1] — 2026-11-30
 
 ### Plano de contas: filtros, detalhe da conta e aba Integridade

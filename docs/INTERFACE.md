@@ -32,7 +32,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 - Thread principal abaixo de 150 MB e sem travar: nada de processamento pesado na tela.
 - Nenhum dado do log em `localStorage`, `sessionStorage`, Cache Storage ou service worker. IndexedDB só para
   configuração e justificativas (as preferências de tema claro/escuro e da última análise usada ficam no mesmo store
-  `config`, chaves `uiTheme` e `lastModule`, e a densidade das tabelas, chave `uiTableDensity`; as chaves da configuração estão em `docs/ARQUITETURA.md`, seção 6).
+  `config`, chaves `uiTheme` e `lastModule`, a densidade das tabelas, chave `uiTableDensity`, e o zoom da interface, chave `uiZoom`; as chaves da configuração estão em `docs/ARQUITETURA.md`, seção 6).
 - Textos em português; fontes do próprio app (`src/assets/fonts`, SIL OFL): Sora nos títulos, Geist no texto e
   Geist Mono nos números e códigos, com `Aptos, "Segoe UI", system-ui` de reserva; nada é baixado de fora.
 - Aviso permanente: "Os arquivos são processados neste computador e não são enviados para nenhum servidor."
@@ -230,7 +230,12 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    algarismos tabulares; separadores leves e zebra discreta; uma linha de resumo acima da tabela com "N linha(s)" e,
    na CT2, os filtros em vigor ("filtrado por …", a busca); o grupo "Densidade das linhas" (Confortável | Compacta,
    lembrada no computador, chave `uiTableDensity`); o botão **"Colunas"** (lista para mostrar ou ocultar colunas na
-   tela, nesta sessão; Esc fecha; a exportação não muda); texto longo (histórico) cortado, inteiro ao passar o mouse e
+   tela, nesta sessão; Esc fecha; a exportação não muda); **largura das colunas** (30/11/2026, como no browse do
+   sistema): a borda direita de cada cabeçalho (`role="separator"`, "Largura da coluna …") é arrastada para alargar ou
+   estreitar a coluna (48 a 1.200 px), as setas ← → ajustam pelo teclado (16 px; 64 px com Shift) e o duplo clique
+   volta à largura automática; a coluna ajustada não é mais esticada para preencher a tela; "Larguras automáticas"
+   desfaz todas as da tabela; as larguras valem por tabela, nesta sessão (não são gravadas; a exportação não muda);
+   texto longo (histórico) cortado, inteiro ao passar o mouse e
    com o foco na linha; estado vazio "Nenhuma linha com esses filtros." com a dica do módulo. A tabela "Tipo de
    saldo" (`segregation`) tem uma linha por evento; o filtro do painel mostra também fase, operação, exceção,
    informativo ou marcação, e "Remover filtro do painel" tira todos eles. Integridade da CT2: Ocorrências, Documentos
@@ -289,6 +294,15 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 9. **Tema** — claro (padrão) e escuro, trocados na barra de status (`src/app/themeStore.ts`: `<html data-theme>`,
    preferência no IndexedDB). Cores só por tokens de `src/app/global.css`; os dois temas devem continuar legíveis.
    Animações apenas com `transform`/`opacity` e desligadas com `prefers-reduced-motion`.
+   **Zoom da interface** (30/11/2026): na barra de status, ao lado do tema, − nível + (70% a 125%, padrão 100%), para
+   telas pequenas sem depender do zoom do navegador. Aplicado como CSS `zoom` no `<html>` (`src/app/zoomStore.ts`,
+   preferência no IndexedDB, chave `uiZoom`); toda altura ligada à janela (`vh`, `dvh`) é escrita como
+   `calc(Nvh / var(--ui-zoom, 1))`, senão sobra uma faixa vazia embaixo com zoom menor que 100%; distâncias do ponteiro
+   (arraste de coluna) são divididas pelo zoom (`currentZoom`).
+   **Campos de data dos filtros** (30/11/2026, `src/components/DateInput.tsx`): o campo de data do navegador informa o
+   ano dígito a dígito (0002, 0020, 0202, 2026); o campo guarda o que é digitado e só aplica ao filtro a data completa
+   dentro do intervalo lido pelo app (ou o campo vazio); ao sair com uma data fora do intervalo, volta à do filtro.
+   Nunca ligar um `type="date"` direto ao filtro.
 9a. **Conciliador** (Fase 15, etapa 5; `src/app/modules/reconciliation/`, regras na seção 9 de
    `docs/REGRAS_CONCILIADOR.md`) — trilho com Leitura, Visão geral, Análise, Justificativas e Exportação (25/11/2026).
    Indicadores-chave (sete): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração (F1c),

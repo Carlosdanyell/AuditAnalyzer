@@ -230,7 +230,7 @@ a alteração de um lançamento automático deve ter documento de aprovação.
 |---|---|---|---|
 | E1 | Linha | Erro | chave da linha igual à da linha anterior na Base ordenada (duplicidade; a 2ª e seguintes são exceção) |
 | E2 | Documento | Info | lacuna na numeração: ordinal da última linha ≠ quantidade de linhas do documento |
-| E3 | Linha | Alerta | tipo de saldo ≠ esperado (parâmetro) |
+| E3 | Linha | Info | tipo de saldo ≠ esperado (parâmetro); Info desde 30/11/2026: durante o mês a extração pode ter o tipo esperado e outros (pré-lançamentos); só no fechamento se espera apenas o tipo 1 |
 | E4 | Linha | Alerta | moeda ≠ esperada (parâmetro) |
 | E5 | Linha | Erro | data fora do período informado (parâmetros data inicial e final) |
 | E6 | Dia | Info | dia não útil (sábado, domingo ou feriado da configuração da plataforma) |
@@ -601,6 +601,10 @@ código, chave.
 Exportação com invariante bloqueante falhando: mesma regra do CFGR700 (confirmação explícita registrada no Resumo e
 na Rastreabilidade).
 
+**Versão da configuração (30/11/2026):** `schemaVersion` 5: E3 passa a **Info** por padrão. Ao migrar das versões 2, 3
+e 4, o E3 com a severidade do padrão antigo (Alerta) passa a Info; Erro, escolhido de propósito, é mantido; o resto não
+muda. As cópias de segurança antigas são restauradas pela mesma migração.
+
 **Versão da configuração (18/11/2026):** `schemaVersion` 4: os testes C1–C5 (ligados, Alerta) e o bloco `chart`
 (títulos das colunas do plano, aliases e valores Sim/Não) entram com os padrões ao migrar das versões 1, 2 e 3; o
 resto é mantido. As cópias de segurança antigas são restauradas pela mesma migração.
@@ -789,6 +793,15 @@ Situação em 20/10/2026 (decisões na seção 13):
 
 ## 13. Decisões registradas
 
+- 30/11/2026 — Tipo de saldo (E3) informativo, pedido do usuário: "durante o mês pode ter os dois tipos e não
+  necessariamente é um erro, mas ao finalizar é esperado só o tipo 1; se houver outro, deveria vir como informação".
+  - **Severidade padrão do E3: Info** (era Alerta). As linhas com outro tipo de saldo continuam marcadas na coluna do
+    teste, contadas no Resumo e listadas no grupo **Informativo** da Análise; não são exceção nem entram na aba
+    Excecoes. A severidade continua editável na Configuração (quem quiser tratá-lo como exceção no fechamento sobe para
+    Alerta ou Erro).
+  - Motivo do achado: "Tipo de saldo X; no fechamento, esperado 1" (tela e planilha).
+  - O segmento (tipo de saldo + moeda) continua separando o balanceamento; nada muda em B1–B3.
+  - Configuração na versão 5 (seção 8, "Versão da configuração").
 - 25/11/2026 — Filtros de período, conta e valor (passada visual antes de publicar a 2.5.0), pedido do usuário
   ("opções aprimoradas de filtros"): nenhuma regra contábil muda; os filtros só escolhem o que a tela mostra.
   - **Período** de/até ao lado do Dia (o clique numa coluna do gráfico continua criando o Dia).

@@ -281,9 +281,12 @@ describe('CT2 workpaper: configuration, language, limits and determinism', () =>
   });
 
   it('continues the exceptions on other sheets above the row limit, still tied out', async () => {
-    // Three lines with five exceptions each (I1, I2, I5, E3, E4) and 5 data rows per sheet: three sheets of exceptions.
+    // Three lines with five exceptions each (I1, I2, I5, E3 raised to Alerta, E4) and 5 data rows per sheet: three sheets
+    // of exceptions.
     const bad = (k: number) => ct2Line({ document: `00090${k}`, entryType: 'XYZ', amount: 0, amountCurrency1: 0, history: ' ', balanceType: '9', currency: '07' });
-    const { book, analysis } = await build({ files: [{ rows: [bad(1), bad(2), bad(3)] }], sheetRows: 6 });
+    const config = ct2DefaultConfig();
+    config.tests.E3.severity = 'warning';
+    const { book, analysis } = await build({ files: [{ rows: [bad(1), bad(2), bad(3)] }], sheetRows: 6, config });
     expect(analysis.exceptions.count).toBe(15);
     expect([...book.sheets.keys()].filter((x) => x.startsWith('Excecoes'))).toEqual(['Excecoes', 'Excecoes (2)', 'Excecoes (3)']);
     for (const sheet of ['Excecoes', 'Excecoes (2)', 'Excecoes (3)']) expect(column(book, sheet, 'Confirmada na origem?')).toEqual(['Sim', 'Sim', 'Sim', 'Sim', 'Sim']);

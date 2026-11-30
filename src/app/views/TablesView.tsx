@@ -5,6 +5,7 @@ import { formatCents, formatDateTime, formatDay, formatInteger } from '../../sha
 import { SEGREGATION_PT, balanceText } from '../../shared/segregation';
 import type { WorkerClient } from '../workerClient';
 import { loadDensity, saveDensity, type TableDensity } from '../densityStore';
+import { currentZoom } from '../zoomStore';
 import { Icon } from '../../components/Icon';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
@@ -56,6 +57,20 @@ const LONG_TEXT = 200;
 
 /** The density read once per session, so a table opened later starts with it (no jump). */
 let densityCache: TableDensity | null = null;
+
+/** Limits of a column width set by the user (px). */
+export const COLUMN_MIN = 48;
+export const COLUMN_MAX = 1200;
+/** Step of the arrows on the handle of a column (with Shift, four times). */
+const COLUMN_STEP = 16;
+/**
+ * Widths set by the user by dragging the border of a header (30/11/2026, like the browse of the ERP), by table and
+ * column: kept for the session, so they survive a change of view; never stored (a screen choice, like the hidden
+ * columns).
+ */
+const widthCache: Record<string, Record<string, number>> = {};
+
+export const clampWidth = (width: number) => Math.min(COLUMN_MAX, Math.max(COLUMN_MIN, Math.round(width)));
 
 /**
  * Search box with its own text, sent after a short pause. `value` is the search of the request: when it changes from
@@ -171,6 +186,8 @@ export function TablesView({
   const [density, setDensity] = useState<TableDensity>(densityCache ?? 'comfortable');
   /** Columns hidden by the user, by table (this session only). */
   const [hidden, setHidden] = useState<Record<string, string[]>>({});
+  /** Widths set by the user, by table (this session only). */
+  const [widths, setWidths] = useState<Record<string, Record<string, number>>>(() => ({ ...widthCache }));
   const pages = useRef(new Map<number, Cell[][]>());
   const documentPages = useRef(new Map<number, (number | null)[]>());
   const requested = useRef(new Set<number>());
@@ -274,11 +291,31 @@ export function TablesView({
   }, []);
 
   const hiddenHere = useMemo(() => new Set(hidden[request.table] ?? []), [hidden, request.table]);
-  /** The columns shown, with their index in the rows of the worker; the room left goes to the widest text column. */
+  const widthsHere = widths[request.table] ?? {};
+  const setWidth = (column: string, width: number | null) => {
+    const { [column]: _old, ...rest } = widths[request.table] ?? {};
+    void _old;
+    const table = width === null ? rest : { ...rest, [column]: clampWidth(width) };
+    widthCache[request.table] = table;
+    setWidths({ ...widths, [request.table]: table });
+  };
+  const resetWidths = () => {
+    delete widthCache[request.table];
+    const { [request.table]: _drop, ...rest } = widths;
+    void _drop;
+    setWidths(rest);
+  };
+  /**
+   * The columns shown, with their index in the rows of the worker and the width set by the user; the room left goes to
+   * the widest text column the user did not size.
+   */
   const shown = stretchColumns(
-    columns.map((c, at) => ({ ...c, at })).filter((c) => !hiddenHere.has(c.id)),
+    columns
+      .map((c, at) => ({ ...c, at, ...(widthsHere[c.id] !== undefined && { width: widthsHere[c.id]!, fixed: true }) }))
+      .filter((c) => !hiddenHere.has(c.id)),
     room,
   );
+  const sized = Object.keys(widthsHere).some((id) => columns.some((c) => c.id === id));
   const setHiddenHere = (ids: string[]) => setHidden({ ...hidden, [request.table]: ids });
   const width = shown.reduce((w, c) => w + c.width, 0);
   const setFilter = (filter: AnyTableFilter) => onRequest({ ...request, filter });
@@ -360,6 +397,12 @@ export function TablesView({
   );
   const viewTools = (
     <span className={styles.viewTools}>
+      {sized && (
+        <button type="button" className={cx(ui.btn, ui.ghost, ui.sm)} onClick={resetWidths} title="Volta todas as colunas desta tabela à largura automática">
+          <Icon name="refresh" size={15} />
+          Larguras automáticas
+        </button>
+      )}
       {columns.length > 1 && <ColumnChooser columns={columns} hidden={hiddenHere} onChange={setHiddenHere} />}
       <span className={cx(ui.segmented, styles.density)} role="group" aria-label="Densidade das linhas">
         {(['comfortable', 'compact'] as const).map((d) => (
@@ -425,21 +468,21 @@ export function TablesView({
           {shown.map((c) => {
             const active = request.sort?.column === c.id;
             return (
-              <button
+              <div
                 key={c.id}
-                type="button"
                 role="columnheader"
                 aria-sort={active ? (request.sort!.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-                className={`${styles.th} ${c.type === 'text' ? '' : styles.num}`}
+                className={styles.thCell}
                 style={{ width: c.width }}
-                onClick={() => toggleSort(c.id)}
-                title={`${c.header} — clique para ordenar`}
               >
-                <span className={styles.thLabel}>{c.header}</span>
-                <span className={cx(styles.sortIcon, active && styles.sortActive)} aria-hidden="true">
-                  <Icon name={active && request.sort!.direction === 'desc' ? 'arrowDown' : 'arrowUp'} size={12} strokeWidth={2.4} />
-                </span>
-              </button>
+                <button type="button" className={cx(styles.th, c.type !== 'text' && styles.num)} onClick={() => toggleSort(c.id)} title={`${c.header} — clique para ordenar`}>
+                  <span className={styles.thLabel}>{c.header}</span>
+                  <span className={cx(styles.sortIcon, active && styles.sortActive)} aria-hidden="true">
+                    <Icon name={active && request.sort!.direction === 'desc' ? 'arrowDown' : 'arrowUp'} size={12} strokeWidth={2.4} />
+                  </span>
+                </button>
+                <ColumnResizer header={c.header} width={c.width} onWidth={(w) => setWidth(c.id, w)} />
+              </div>
             );
           })}
         </div>
@@ -497,17 +540,78 @@ export function TablesView({
  * The columns of a table narrower than its grid, widened to fill it (pure): the room left goes to the widest text
  * column (the history, usually), or is shared by all when there is none. The widths of the worker are the minimum.
  */
-export function stretchColumns<C extends { type: ColumnSpec['type']; width: number }>(columns: C[], room: number): C[] {
+export function stretchColumns<C extends { type: ColumnSpec['type']; width: number; fixed?: boolean }>(columns: C[], room: number): C[] {
   const width = columns.reduce((w, c) => w + c.width, 0);
   const extra = Math.floor(room) - width;
-  if (columns.length === 0 || extra <= 0) return columns;
+  // A column sized by the user keeps its width; with all of them sized, the room stays empty.
+  const free = columns.flatMap((c, i) => (c.fixed ? [] : [i]));
+  if (free.length === 0 || extra <= 0) return columns;
   let target = -1;
-  columns.forEach((c, i) => {
+  for (const i of free) {
+    const c = columns[i]!;
     if (c.type === 'text' && (target < 0 || c.width > columns[target]!.width)) target = i;
-  });
+  }
   if (target >= 0) return columns.map((c, i) => (i === target ? { ...c, width: c.width + extra } : c));
-  const each = Math.floor(extra / columns.length);
-  return columns.map((c, i) => ({ ...c, width: c.width + each + (i === columns.length - 1 ? extra - each * columns.length : 0) }));
+  const each = Math.floor(extra / free.length);
+  const last = free[free.length - 1]!;
+  return columns.map((c, i) => (c.fixed ? c : { ...c, width: c.width + each + (i === last ? extra - each * free.length : 0) }));
+}
+
+/**
+ * The border of a header, dragged to change the width of the column (30/11/2026). Double click: back to the automatic
+ * width. With the keyboard, the arrows change it by 16 px (64 px with Shift).
+ */
+function ColumnResizer({ header, width, onWidth }: { header: string; width: number; onWidth: (width: number | null) => void }) {
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  const [active, setActive] = useState(false);
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Largura da coluna ${header}`}
+      aria-valuenow={Math.round(width)}
+      aria-valuemin={COLUMN_MIN}
+      aria-valuemax={COLUMN_MAX}
+      tabIndex={0}
+      title="Arraste para ajustar a largura; duplo clique volta à largura automática"
+      className={cx(styles.resizer, active && styles.resizing)}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, width };
+        setActive(true);
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current) return;
+        // The pointer moves in screen pixels; the width is in CSS pixels (the zoom of the interface).
+        onWidth(drag.current.width + (e.clientX - drag.current.x) / currentZoom());
+      }}
+      onPointerUp={(e) => {
+        if (!drag.current) return;
+        drag.current = null;
+        setActive(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setActive(false);
+      }}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onWidth(null);
+      }}
+      onKeyDown={(e) => {
+        const step = (e.shiftKey ? 4 : 1) * COLUMN_STEP;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          onWidth(width + (e.key === 'ArrowRight' ? step : -step));
+        }
+      }}
+    />
+  );
 }
 
 /** "Colunas": a list of the columns of the table to show or hide (this session only; the export is not affected). */

@@ -3,7 +3,7 @@
  * removing a filter, the chips of the filter bar and whether each one applies to the table on screen. The state lives in
  * Ct2Workspace; the worker evaluates the filter (src/worker/modules/ct2Integrity/filter.ts).
  */
-import { formatCents, formatDay, inputToDay } from '../../../shared/format';
+import { formatCents, formatDay } from '../../../shared/format';
 import { centsFromBrText } from '../../../shared/money';
 import { CT2_FILTER_APPLIES, CT2_ORIGINS, CT2_ORIGIN_LABEL, type Ct2Filter, type Ct2Origin, type Ct2TableFilter, type Ct2TableId } from '../../../shared/modules/ct2Integrity';
 
@@ -64,14 +64,6 @@ export const activeFilters = (filter: Ct2Filter) => CT2_FILTER_KEYS.filter((k) =
  * batch- and day-level findings leave the counts (docs/REGRAS_CT2_INTEGRIDADE.md, section 9).
  */
 export const isLineLevel = (filter: Ct2Filter) => filter.origins !== undefined || filter.routine !== undefined || filter.account !== undefined || filter.amount !== undefined;
-
-/** Period from two date fields (aaaa-mm-dd); undefined when both are empty. */
-export function periodFrom(fromInput: string, toInput: string): Ct2Filter['dates'] {
-  const from = fromInput ? inputToDay(fromInput) : null;
-  const to = toInput ? inputToDay(toInput) : null;
-  if (from === null && to === null) return undefined;
-  return { ...(from !== null && { from }), ...(to !== null && { to }) };
-}
 
 /** Account from its field: the code trimmed; undefined when empty. */
 export function accountFrom(text: string, prefix: boolean): Ct2Filter['account'] {

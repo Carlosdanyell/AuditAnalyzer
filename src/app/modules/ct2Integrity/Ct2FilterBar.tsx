@@ -11,10 +11,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { dayToInput, formatCents, inputToDay } from '../../../shared/format';
+import { DateInput, dayRange } from '../../../components/DateInput';
+import { formatCents } from '../../../shared/format';
 import { CT2_ORIGINS, CT2_ORIGIN_LABEL, type Ct2Filter, type Ct2TableId } from '../../../shared/modules/ct2Integrity';
 import { SearchBox } from '../../views/TablesView';
-import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, filterChips, isEmptyFilter, periodFrom, toggleOrigin, withFilter, withoutFilter } from './filters';
+import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, filterChips, isEmptyFilter, toggleOrigin, withFilter, withoutFilter } from './filters';
 import styles from './Ct2Screens.module.css';
 
 interface Props {
@@ -98,7 +99,6 @@ export function Ct2FilterBar({ filter, onChange, segments, routines, table, sear
     onChange(next);
   };
   const set = (key: keyof Drafts) => (e: React.ChangeEvent<HTMLInputElement>) => setDrafts({ ...drafts, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  const dates = { from: filter.dates?.from === undefined ? '' : dayToInput(filter.dates.from), to: filter.dates?.to === undefined ? '' : dayToInput(filter.dates.to) };
 
   return (
     <section className={styles.filterBar} aria-label="Filtros">
@@ -174,24 +174,16 @@ export function Ct2FilterBar({ filter, onChange, segments, routines, table, sear
               <div className={styles.pair}>
                 <label className={styles.filterField}>
                   Período: de
-                  <input type="date" className={ui.input} value={dates.from} onChange={(e) => onChange(withFilter(filter, 'dates', periodFrom(e.target.value, dates.to)))} />
+                  <DateInput className={ui.input} value={filter.dates?.from} onCommit={(d) => onChange(withFilter(filter, 'dates', dayRange(d, filter.dates?.to)))} />
                 </label>
                 <label className={styles.filterField}>
                   até
-                  <input type="date" className={ui.input} value={dates.to} onChange={(e) => onChange(withFilter(filter, 'dates', periodFrom(dates.from, e.target.value)))} />
+                  <DateInput className={ui.input} value={filter.dates?.to} onCommit={(d) => onChange(withFilter(filter, 'dates', dayRange(filter.dates?.from, d)))} />
                 </label>
               </div>
               <label className={styles.filterField}>
                 Dia
-                <input
-                  type="date"
-                  className={ui.input}
-                  value={filter.day === undefined ? '' : dayToInput(filter.day)}
-                  onChange={(e) => {
-                    const day = e.target.value ? inputToDay(e.target.value) : null;
-                    onChange(withFilter(filter, 'day', day ?? undefined));
-                  }}
-                />
+                <DateInput className={ui.input} value={filter.day} onCommit={(d) => onChange(withFilter(filter, 'day', d ?? undefined))} />
               </label>
             </fieldset>
 

@@ -144,7 +144,7 @@
   flex-direction: column;
   gap: 8px;
   width: min(300px, calc(100vw - 32px));
-  max-height: min(420px, 60vh);
+  max-height: min(420px, calc(60vh / var(--ui-zoom, 1)));
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -186,7 +186,7 @@
 
 .grid {
   position: relative;
-  height: max(440px, calc(100vh - 290px));
+  height: max(440px, calc(calc(100vh / var(--ui-zoom, 1)) - 290px));
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -209,9 +209,18 @@
   border-bottom: 1px solid var(--border-strong);
 }
 
-.th {
+/* A header cell: the sort button and, on its right border, the handle that sizes the column (30/11/2026). */
+.thCell {
   position: relative;
   flex: none;
+  display: flex;
+  min-width: 0;
+}
+
+.th {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -279,6 +288,46 @@
 
 .th:hover .sortIcon {
   opacity: 0.45;
+}
+
+/* The handle: 9 px to grab, a hairline at rest, the accent while hovered, focused or dragged. */
+.resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 2;
+  width: 9px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 4px;
+  width: 1px;
+  background: var(--border-strong);
+  transition:
+    background-color 120ms,
+    top 120ms,
+    bottom 120ms;
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizing::after {
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  background: var(--accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
 }
 
 .sortActive,
@@ -486,7 +535,7 @@
 @media (max-width: 1023.98px), (max-height: 559.98px) {
   .fill .grid {
     flex: none;
-    height: max(360px, calc(100dvh - 96px));
+    height: max(360px, calc(calc(100dvh / var(--ui-zoom, 1)) - 96px));
   }
 }
 

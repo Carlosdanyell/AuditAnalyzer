@@ -31,7 +31,7 @@ describe('CT2 panel', async () => {
     ]);
     expect(all.totals).toEqual({ days: 9, batches: all.indicators.reduce((n, r) => n + r.batches, 0), documents: 40, lines: 1050, unbalancedDocuments: 6 });
     // Phase 14: I3 and I4 (two Alertas) became two I3b and two I4c (four Alertas); I4a is Info.
-    expect(all.exceptions).toEqual({ error: 19, warning: 9 });
+    expect(all.exceptions).toEqual({ error: 19, warning: 8 });
   });
 
   it('ties out the levels (matrix) and gives the board of the engine, each test with its table', () => {

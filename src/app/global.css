@@ -32,6 +32,8 @@
  * kept for a few marks only: the active view and the blocking checks. Series colors follow the panel categories.
  */
 :root {
+  /* Zoom of the interface (zoomStore.ts): the heights tied to the window are divided by it. */
+  --ui-zoom: 1;
   --font: 'Geist', Aptos, 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Sora', 'Geist', Aptos, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono', Consolas, 'Cascadia Mono', ui-monospace, monospace;
