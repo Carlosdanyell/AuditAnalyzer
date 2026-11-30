@@ -1,8 +1,7 @@
 /**
- * Resumo of the Plano de contas before the download (docs/REGRAS_PLANO_DE_CONTAS.md, section 7, item 3): the verdict,
- * the totals (CT1 accounts, CVD records, synthetic, analytic, blocked), the distribution by level and by SPED nature,
- * the blocking errors and the alerts, each opened to list the accounts and the line of the file, and the file as read
- * (SHA-256, encoding, lines, headers). The card of the workbook comes first, with the button that downloads it
+ * Reconciliação of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), as the CT2 one: the verdict of the
+ * reading, the blocking errors and the alerts, each opened to list the accounts and the line of the file, and the file
+ * as read (SHA-256, encoding, lines, headers). Totals and distributions are on the Painel. The card of the workbook comes first, with the button that downloads it
  * (only when nothing blocks).
  */
 import type { ReactNode } from 'react';
@@ -11,7 +10,7 @@ import { Alerts, RunStatus, type StatusTile } from '../../../components/Reconcil
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
 import { formatBytes, formatElapsed, formatInteger } from '../../../shared/format';
-import type { ChartIssue, ChartReconciliation, ChartSummary } from '../../../shared/modules/chartOfAccounts';
+import type { ChartIssue, ChartReconciliation } from '../../../shared/modules/chartOfAccounts';
 import styles from './ChartScreens.module.css';
 
 const n = formatInteger;
@@ -74,14 +73,12 @@ function IssueLine({ issue }: { issue: ChartIssue }) {
   );
 }
 
-export function ChartSummaryView({
+export function ChartReadingView({
   data,
-  summary,
   preview,
   workbook,
 }: {
   data: ChartReconciliation;
-  summary: ChartSummary | null;
   preview: string | null;
   /** The card of the workbook with its download button (null with a blocking error). */
   workbook: ReactNode;
@@ -109,7 +106,7 @@ export function ChartSummaryView({
         checks={data.checks}
         tiles={tiles}
         okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha está pronta para baixar."
-        failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo."
+        failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo; os Achados abrem cada conta."
       />
       {workbook}
       <Alerts alerts={data.alerts} />
@@ -146,112 +143,6 @@ export function ChartSummaryView({
           </div>
         </div>
       </section>
-
-      {summary && (
-        <section className={ui.card}>
-          <div className={ui.cardHead}>
-            <h2 className={ui.cardTitle}>
-              <span className={ui.cardIcon}>
-                <Icon name="panel" />
-              </span>
-              Totais
-            </h2>
-          </div>
-          <dl className={styles.totals}>
-            {(
-              [
-                ['Contas (CT1)', summary.accounts],
-                ['Registros CVD', summary.cvdRecords],
-                ['Sintéticas', summary.synthetic],
-                ['Analíticas', summary.analytic],
-                ...(summary.otherClass > 0 ? ([['Tipo fora do domínio', summary.otherClass]] as const) : []),
-                ['Devedoras', summary.debit],
-                ['Credoras', summary.credit],
-                ['Ativas', summary.active],
-                ['Bloqueadas', summary.blocked],
-                ['Com bloqueio início', summary.withBlockStart],
-                ['Com bloqueio fim', summary.withBlockEnd],
-                ['Com descrição complementar', summary.withComplement],
-                ['Com conta referencial', summary.withReference],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{n(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-
-      {summary && (
-        <div className={styles.sides}>
-          <section className={ui.card}>
-            <div className={ui.cardHead}>
-              <h2 className={ui.cardTitle}>
-                <span className={ui.cardIcon}>
-                  <Icon name="layers" />
-                </span>
-                Distribuição por nível
-              </h2>
-            </div>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th>Nível</th>
-                  <th>Contas</th>
-                  <th>Sintéticas</th>
-                  <th>Analíticas</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.levels.map((l) => (
-                  <tr key={l.level}>
-                    <td>{l.level}</td>
-                    <td>{n(l.total)}</td>
-                    <td>{n(l.synthetic)}</td>
-                    <td>{n(l.analytic)}</td>
-                  </tr>
-                ))}
-                {summary.withoutLevel > 0 && (
-                  <tr>
-                    <td>sem nível (E05/E06)</td>
-                    <td>{n(summary.withoutLevel)}</td>
-                    <td />
-                    <td />
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </section>
-          <section className={ui.card}>
-            <div className={ui.cardHead}>
-              <h2 className={ui.cardTitle}>
-                <span className={ui.cardIcon}>
-                  <Icon name="table" />
-                </span>
-                Distribuição por natureza SPED
-              </h2>
-            </div>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th className={styles.left}>Natureza SPED</th>
-                  <th>Contas</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.sped.map((s) => (
-                  <tr key={s.code}>
-                    <td className={styles.left}>{s.label}</td>
-                    <td>{n(s.count)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </div>
-      )}
 
       <section className={ui.card}>
         <div className={ui.cardHead}>

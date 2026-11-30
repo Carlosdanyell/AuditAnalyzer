@@ -36,6 +36,29 @@ export const CHART_CODE_LABELS: Record<ChartCode, string> = {
   A09: 'Um único código de plano referencial',
 };
 
+/** What an occurrence of each validation is (Achados, Ocorrências): the rule of section 4 as the specification words it. */
+export const CHART_CODE_FINDINGS: Record<ChartCode, string> = {
+  E01: 'Arquivo sem cabeçalho CT1',
+  E02: 'Campo da CT1 ausente no cabeçalho',
+  E03: 'CT1_CONTA vazio',
+  E04: 'CT1_CONTA duplicado',
+  E05: 'Conta superior inexistente no CT1',
+  E06: 'Ciclo na hierarquia',
+  E07: 'Data fora de AAAAMMDD ou inexistente',
+  A01: 'Cabeçalho CVD ausente',
+  A02: 'Conta analítica sem vínculo CVD',
+  A03: 'Conta sintética com vínculo CVD',
+  A04: 'Registro CVD de conta inexistente no CT1 (órfão)',
+  A05: 'Mais de um registro CVD para a mesma conta',
+  A06: 'Conta filha antes da conta superior no arquivo',
+  A07: 'Código fora do domínio',
+  A08: 'Conta sintética com código reduzido',
+  A09: 'Mais de um código de plano referencial',
+};
+
+/** Validations whose occurrences name no account of the CT1 (the file, the header or an orphan CVD record). */
+export const CHART_CODES_WITHOUT_ACCOUNTS: readonly ChartCode[] = ['E01', 'E02', 'A01', 'A04'];
+
 /** One occurrence of a validation: the line of the file (null for the file as a whole), the accounts and what was found. */
 export interface ChartOccurrence {
   line: number | null;
@@ -101,6 +124,20 @@ export interface ChartSpedCount {
   code: string;
   label: string;
   count: number;
+  synthetic: number;
+  analytic: number;
+}
+
+/** A synthetic account and the accounts below it (Painel, "Maiores grupos"). */
+export interface ChartGroup {
+  /** Index of the CT1 record (row of the workbook − 5). */
+  index: number;
+  account: string;
+  description: string;
+  level: number;
+  /** Accounts below it, at any depth, and the analytic ones among them. */
+  descendants: number;
+  analytic: number;
 }
 
 /** Totals and distributions of the screen (section 7, item 3). */
@@ -125,8 +162,79 @@ export interface ChartSummary {
   /** Accounts without a level (cycle or missing superior account: E05, E06). */
   withoutLevel: number;
   sped: ChartSpedCount[];
+  /** Synthetic accounts of level 1 and 2 with the most analytic accounts below them (up to 12). */
+  groups: ChartGroup[];
   /** Blocking validations failed: the workbook cannot be generated. */
   blocking: number;
+}
+
+// ── Tables, filters and the side panel of an account (Painel, Achados, Tabelas) ──
+
+export type ChartTableId = 'chartAccounts' | 'chartCvd' | 'chartIssues';
+
+export const CHART_TABLES: { id: ChartTableId; label: string }[] = [
+  { id: 'chartAccounts', label: 'Plano de contas' },
+  { id: 'chartCvd', label: 'Vínculos CVD' },
+  { id: 'chartIssues', label: 'Ocorrências' },
+];
+
+export type ChartKind = 'synthetic' | 'analytic' | 'other';
+
+/**
+ * Filter of a table of the Plano de contas (inside `chart` of the table filter, so it never collides with the fields of
+ * the other modules). A table opened from a number of the Painel or of Achados has exactly that number of rows.
+ */
+export interface ChartTableFilter {
+  level?: number;
+  /** Accounts without a level (E05, E06). */
+  noLevel?: boolean;
+  kind?: ChartKind;
+  /** CT1_NTSPED as written ('' = empty). */
+  sped?: string;
+  blocked?: boolean;
+  /** Accounts with (true) or without (false) a referential account. */
+  linked?: boolean;
+  /** The account (index of the CT1 record) and every account below it. */
+  under?: number;
+  /** Ocorrências: one validation; Plano de contas: the accounts named by its occurrences. */
+  code?: ChartCode;
+  /** Ocorrências: one severity. */
+  severity?: 'error' | 'warning';
+  /** Vínculos CVD: how the record is used. */
+  cvdUse?: ChartCvdUse;
+}
+
+/** How a CVD record is used: the link of its account, an extra record of it (A05) or an orphan (A04). */
+export type ChartCvdUse = 'used' | 'repeated' | 'orphan';
+
+export const CHART_CVD_USE_LABELS: Record<ChartCvdUse, string> = { used: 'Vínculo usado', repeated: 'Repetido (A05)', orphan: 'Órfão (A04)' };
+
+/** An account as the side panel shows it: the row of the workbook plus where it is in the file and in the tree. */
+export interface ChartAccountDetail {
+  index: number;
+  line: number;
+  account: string;
+  description: string;
+  complement: string;
+  level: number | null;
+  type: string;
+  balance: string;
+  parent: string;
+  reduced: string;
+  sped: string;
+  situation: string;
+  blocked: boolean;
+  blockStart: number | null;
+  blockEnd: number | null;
+  existsFrom: number | null;
+  dc: string;
+  controls: { label: string; value: string }[];
+  /** From the root to the account (the account last); empty when the chain is broken. */
+  path: { index: number; account: string; description: string }[];
+  children: { index: number; account: string; description: string; type: string }[];
+  descendants: { total: number; synthetic: number; analytic: number };
+  cvd: { line: number; refAccount: string; refParent: string; planCode: string; use: ChartCvdUse }[];
+  occurrences: { code: ChartCode; severity: 'error' | 'warning'; label: string; line: number | null; text: string }[];
 }
 
 export function isChartReconciliation(r: { module?: unknown } | object): r is ChartReconciliation {

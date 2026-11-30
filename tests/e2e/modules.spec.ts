@@ -626,7 +626,7 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, painel por conta, p
   await expect(page.getByText(/^Planilha gerada em/)).toBeVisible();
 });
 
-test('Plano de contas: importa o CSV, mostra a análise e baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {
+test('Plano de contas: telas como a CT2 (Reconciliação, Painel, Achados, Tabelas, painel lateral); baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {
   const csv = testInfo.outputPath('plano-sintetico.csv');
   writeFileSync(csv, encodeWindows1252(chartCsv()));
   await page.goto('');
@@ -638,18 +638,43 @@ test('Plano de contas: importa o CSV, mostra a análise e baixa a planilha quand
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
-  // One screen: the analysis. No other view, no Exportação, nothing to configure.
-  for (const absent of ['Painel', 'Achados', 'Tabelas', 'Justificativas', 'Exportação']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
+  // The views of the CT2, without Exportação: nothing to configure.
+  for (const offered of ['Reconciliação', 'Painel', 'Achados', 'Tabelas']) await expect(nav.getByRole('button', { name: offered })).toBeVisible();
+  for (const absent of ['Justificativas', 'Exportação']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exportar planilha' })).toHaveCount(0);
+  // Reconciliação: the reading and its validations.
   await expect(page.getByText('Integridade confirmada, com 5 alerta(s)')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Distribuição por nível' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Distribuição por natureza SPED' })).toBeVisible();
   await page.getByText('Conta analítica com vínculo CVD').click();
   await expect(page.getByRole('cell', { name: '90001001', exact: true })).toBeVisible();
   await expect(page.getByText('ANSI (windows-1252)')).toBeVisible();
   // Nothing is downloaded before the user asks.
   expect(downloads).toBe(0);
-  await expect(page.locator('input:not([type=file])')).toHaveCount(0);
+
+  // Painel: a bar opens the table with exactly those accounts.
+  await nav.getByRole('button', { name: 'Painel' }).click();
+  await expect(page.getByRole('heading', { name: 'Contas por nível' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nível 4: 9 contas' }).click();
+  await expect(page.getByText('9 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('nível 4', { exact: true })).toBeVisible();
+
+  // Achados: an occurrence opens its account in the side panel; the panel opens the structure in the table.
+  await nav.getByRole('button', { name: 'Achados' }).click();
+  await expect(page.getByRole('heading', { name: /A02 Conta analítica sem vínculo CVD/ })).toBeVisible();
+  await page.getByRole('button', { name: /linha 41 · 90001001/ }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('heading', { name: /90001001/ })).toBeVisible();
+  await expect(panel.getByText('Sem registro CVD para esta conta.')).toBeVisible();
+  await panel.getByRole('button', { name: '9', exact: true }).click();
+  await expect(panel.getByRole('heading', { name: /CONTAS TRANSITÓRIAS/ })).toBeVisible();
+  await panel.getByRole('button', { name: 'Ver a estrutura na tabela' }).click();
+  await expect(page.getByText('4 linha(s)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ocorrências', exact: true }).click();
+  await expect(page.getByText('6 linha(s)', { exact: true })).toBeVisible();
+  // Search without accents: the orphan CVD record (A04).
+  await page.getByPlaceholder(/Buscar/).fill('orfao');
+  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+
+  await nav.getByRole('button', { name: 'Reconciliação' }).click();
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar planilha' }).click();

@@ -6,8 +6,9 @@
  */
 import type { ChartConfig } from '../../../config/chartOfAccountsSchema';
 import { INVALID_TIME, parseCompactDate } from '../../../shared/dates';
-import type { ChartLevelCount, ChartSpedCount, ChartSummary } from '../../../shared/modules/chartOfAccounts';
+import type { ChartGroup, ChartLevelCount, ChartSpedCount, ChartSummary } from '../../../shared/modules/chartOfAccounts';
 import type { ChartParsed } from './parse';
+import { buildTree, descendantsOf, type ChartTree } from './tree';
 import type { AccountKind, ChartValidation } from './validate';
 
 /** A row of the sheet Doc-01-Plano de Contas: the 22 columns of section 5.1 plus what styles it. */
@@ -105,8 +106,11 @@ export function transformChart(parsed: ChartParsed, validation: ChartValidation,
   });
 }
 
+/** Synthetic accounts of the first two levels shown under "Maiores grupos" of the Painel. */
+const GROUPS = 12;
+
 /** Totals and distributions of the screen. `rows` follows `parsed.ct1`. */
-export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, validation: ChartValidation, config: ChartConfig): ChartSummary {
+export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, validation: ChartValidation, config: ChartConfig, tree: ChartTree = buildTree(parsed)): ChartSummary {
   const balanceKind = new Map(config.domains.balance.map((d) => [d.code, d.kind]));
   const levels = new Map<number, ChartLevelCount>();
   const sped = new Map<string, ChartSpedCount>();
@@ -129,6 +133,7 @@ export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, vali
     levels: [],
     withoutLevel: 0,
     sped: [],
+    groups: [],
     blocking: validation.blocking,
   };
   rows.forEach((r, i) => {
@@ -153,12 +158,22 @@ export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, vali
       levels.set(r.level, l);
     }
     const code = parsed.ct1[i]!.fields.CT1_NTSPED;
-    const entry = sped.get(code) ?? { code, label: code === '' ? '(vazio)' : r.sped, count: 0 };
+    const entry = sped.get(code) ?? { code, label: code === '' ? '(vazio)' : r.sped, count: 0, synthetic: 0, analytic: 0 };
     entry.count++;
+    if (r.kind === 'synthetic') entry.synthetic++;
+    if (r.kind === 'analytic') entry.analytic++;
     sped.set(code, entry);
   });
   s.levels = [...levels.values()].sort((a, b) => a.level - b.level);
   s.withoutLevel = withoutLevel;
   s.sped = [...sped.values()].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+  // The largest groups: synthetic accounts of level 1 or 2 by the analytic accounts below them (ties: order of the file).
+  const groups: ChartGroup[] = [];
+  rows.forEach((r, i) => {
+    if (r.kind !== 'synthetic' || r.level === null || r.level > 2 || tree.firstIndex.get(r.account) !== i) return;
+    const below = descendantsOf(tree, i);
+    groups.push({ index: i, account: r.account, description: r.description, level: r.level, descendants: below.length, analytic: below.filter((d) => rows[d]!.kind === 'analytic').length });
+  });
+  s.groups = groups.sort((a, b) => b.analytic - a.analytic || a.index - b.index).slice(0, GROUPS);
   return s;
 }

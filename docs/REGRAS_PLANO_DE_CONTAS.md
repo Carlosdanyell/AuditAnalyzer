@@ -211,14 +211,28 @@ e sem autofiltro.
 1. **Arquivos:** área de arrastar e soltar, só `.csv`, um arquivo.
 2. **Processamento** no worker, com quatro etapas: conferência do arquivo (SHA-256 e decodificação), leitura, validação,
    transformação.
-3. **Resumo** (visão Reconciliação): veredito, erros bloqueantes e alertas (cada um abre a lista com linha e contas),
-   totais (contas, CVD, sintéticas, analíticas, devedoras, credoras, ativas, bloqueadas, datas de bloqueio, descrição
-   complementar, conta referencial), distribuição por nível (com sintéticas e analíticas) e por natureza SPED, e o
-   arquivo lido (SHA-256, codificação, linhas, cabeçalhos). Indicadores-chave na faixa do topo.
-4. **Baixar a planilha:** no topo do Resumo, o cartão "Planilha Doc-01-Plano de Contas" com o botão **Baixar planilha**
-   (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é gerada a cada clique
-   (menos de um segundo). Com erro bloqueante o cartão não aparece. O módulo não tem a visão Exportação
-   (`features.export = false`).
+3. **Visões como as da CT2 (30/11/2026)** — Reconciliação, Painel, Achados e Tabelas, com o painel lateral da conta;
+   indicadores-chave na faixa do topo:
+   - **Reconciliação:** veredito da leitura, erros bloqueantes e alertas (cada um abre a lista com linha e contas) e o
+     arquivo lido (SHA-256, codificação, linhas, cabeçalhos).
+   - **Painel:** indicadores (contas, sintéticas, analíticas, bloqueadas, ativas, com e sem conta referencial,
+     registros CVD, devedoras, credoras, descrição complementar), contas por nível e por natureza SPED (barras
+     sintéticas × analíticas) e os maiores grupos dos níveis 1 e 2. Cada número e cada barra abre a tabela com
+     exatamente aquelas contas; a conta de um grupo abre o painel lateral.
+   - **Achados:** erros bloqueantes e alertas com ocorrência, um bloco por código com a contagem (abre a tabela de
+     ocorrências), "Ver as contas no plano" e as 8 primeiras ocorrências, cada uma abrindo a conta; as verificações sem
+     ocorrência ficam recolhidas.
+   - **Tabelas** (paginadas pelo worker, busca sem acento, ordenação, colunas): **Plano de contas** (as 22 colunas,
+     a linha do arquivo e os códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado,
+     repetido A05, órfão A04) e **Ocorrências** (toda ocorrência de E01–E07 e A01–A09). Filtros vindos do Painel e
+     dos Achados aparecem como etiquetas removíveis. Uma linha abre a conta.
+   - **Painel lateral da conta** (comando `chartAccount`): a estrutura da raiz até a conta (cada superior abre), as
+     colunas da planilha, a linha do arquivo, os registros CVD, os erros e alertas da conta e as contas logo abaixo,
+     com a contagem de todas; "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
+4. **Baixar a planilha:** na Reconciliação e no Painel, o cartão "Planilha Doc-01-Plano de Contas" com o botão
+   **Baixar planilha** (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é
+   gerada a cada clique (menos de um segundo). Com erro bloqueante o cartão não aparece; as telas continuam
+   disponíveis para localizar o problema. O módulo não tem a visão Exportação (`features.export = false`).
 5. **Nova análise** encerra o worker e descarta os dados lidos (a lista de arquivos fica; troque o arquivo e analise).
 
 ## 8. Testes
@@ -228,7 +242,8 @@ e sem autofiltro.
   código reduzido com zeros, `–`, `Ç` e `º`, cadeia `9 → 900 → 90001 → 90001001`, cabeçalho com colunas extras e em
   ordem própria; variantes para E01–E07 e A01, A05–A07.
 - Unidade: `chartOfAccountsParse`, `Validate`, `Transform`, `Workbook` (planilha relida célula a célula com
-  `tests/support/xlsxStyles.ts`, determinismo byte a byte, comparador de equivalência) e `Module` (despacho do worker,
+  `tests/support/xlsxStyles.ts`, determinismo byte a byte, comparador de equivalência), `Tables` (tabelas, filtros,
+  busca, painel lateral, maiores grupos), `Screens` (telas em HTML estático) e `Module` (despacho do worker,
   sondagem, exportação, bloqueio). Ponta a ponta: `tests/e2e/modules.spec.ts` (Plano de contas), com a guarda de rede.
 
 ## 9. Conferência com o arquivo real (só na máquina do desenvolvedor)

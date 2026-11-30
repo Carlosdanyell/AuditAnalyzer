@@ -10,6 +10,7 @@ import type { ChartConfig } from '../../../config/chartOfAccountsSchema';
 import { formatInteger } from '../../../shared/format';
 import {
   CHART_MAX_OCCURRENCES,
+  type ChartCvdUse,
   type ChartFileCard,
   type ChartIssue,
   type ChartReconciliation,
@@ -20,15 +21,26 @@ import { IngestError } from '../../ingest/errors';
 import type { IngestInput, IngestOptions } from '../../ingest/pipeline';
 import { ProgressReporter } from '../../ingest/progress';
 import { CHART_MAX_OUTLINE } from './layout';
-import { Utf8Check, parseChartBlob, type ChartParsed, type IgnoredReason } from './parse';
+import { Utf8Check, parseChartBlob, type ChartParsed, type CvdRecord, type IgnoredReason } from './parse';
+import { buildTree, type ChartTree } from './tree';
 import { chartSummary, transformChart, type PlanRow } from './transform';
 import { validateChart } from './validate';
 
 export interface ChartIngested {
   reconciliation: ChartReconciliation;
   summary: ChartSummary;
-  /** The rows of the workbook; null when a blocking validation failed (the workbook is not generated). */
-  rows: PlanRow[] | null;
+  /** The rows of the workbook, one per CT1 record (also with a blocking error: the screens show them). */
+  rows: PlanRow[];
+  /** No blocking validation failed: the workbook can be generated. */
+  exportable: boolean;
+  /** Line of the file and CT1_NTSPED (as written) of each CT1 record. */
+  lines: number[];
+  spedCodes: string[];
+  tree: ChartTree;
+  /** Every CVD record (when the CVD is usable, A01) and how it is used. */
+  cvd: { record: CvdRecord; use: ChartCvdUse }[];
+  /** Every occurrence of every validation (the reconciliation carries the first ones of each). */
+  issues: ChartIssue[];
   sourceName: string;
 }
 
@@ -134,7 +146,16 @@ export async function ingestChart(inputs: IngestInput[], config: ChartConfig, po
   // 4. Transformation: the rows of the workbook and the summary.
   progress.begin('transform', undefined, 1, 'steps', 'Montando as linhas da planilha');
   const rows = transformChart(parsed, validation, config);
-  const summary = chartSummary(rows, parsed, validation, config);
+  const tree = buildTree(parsed);
+  const summary = chartSummary(rows, parsed, validation, config, tree);
+  const usable = !validation.issues.some((i) => i.code === 'A01' && i.count > 0);
+  const cvd = usable
+    ? parsed.cvd.map((record) => {
+        const used = validation.cvdOf.get(record.fields.CVD_CONTA);
+        const use: ChartCvdUse = !tree.firstIndex.has(record.fields.CVD_CONTA) ? 'orphan' : used === record ? 'used' : 'repeated';
+        return { record, use };
+      })
+    : [];
   progress.update(1);
   progress.closeStage();
 
@@ -163,5 +184,16 @@ export async function ingestChart(inputs: IngestInput[], config: ChartConfig, po
     alerts: readingAlerts(parsed, deepest),
     totalMs: Math.round(now() - started),
   };
-  return { reconciliation, summary, rows: validation.blocking === 0 ? rows : null, sourceName: input.name };
+  return {
+    reconciliation,
+    summary,
+    rows,
+    exportable: validation.blocking === 0,
+    lines: parsed.ct1.map((r) => r.line),
+    spedCodes: parsed.ct1.map((r) => r.fields.CT1_NTSPED),
+    tree,
+    cvd,
+    issues: validation.issues,
+    sourceName: input.name,
+  };
 }

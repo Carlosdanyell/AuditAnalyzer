@@ -1,35 +1,44 @@
 /**
- * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7): one screen, the
- * Resumo, with the button that downloads the workbook whenever the user wants. No parameters and no Exportação view:
- * the workbook is a conversion and formatting of the file. A blocking error leaves the button out, with the account and
- * the line of each error. Nothing of the analysis is kept on this computer: "Nova análise" ends the worker and with it
- * the data read; the workbook is generated again at each download (well under a second).
+ * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), in the manner of the
+ * CT2: Reconciliação (the reading and its validations), Painel (key figures, accounts by level and by SPED nature,
+ * largest groups), Achados (errors and alerts with their accounts), Tabelas (Plano de contas, Vínculos CVD,
+ * Ocorrências) and the side panel of an account. The workbook is downloaded from the Reconciliação and the Painel by
+ * a button, whenever the user wants; no parameters and no Exportação view (a conversion and formatting of the file).
+ * A blocking error leaves the button out. Nothing of the analysis is kept on this computer.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatBytes } from '../../../shared/format';
-import { isChartReconciliation, isChartSummary } from '../../../shared/modules/chartOfAccounts';
+import { formatBytes, formatInteger } from '../../../shared/format';
+import {
+  CHART_CODE_FINDINGS,
+  CHART_CVD_USE_LABELS,
+  CHART_TABLES,
+  isChartReconciliation,
+  isChartSummary,
+  type ChartSummary,
+  type ChartTableFilter,
+  type ChartTableId,
+} from '../../../shared/modules/chartOfAccounts';
 import { downloadBlob } from '../../download';
+import type { WorkerClient } from '../../workerClient';
+import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
-import { ChartSummaryView } from './ChartSummaryView';
+import { ChartAccountDialog } from './ChartAccountPanel';
+import { ChartFindingsView } from './ChartFindingsView';
+import { ChartPanelView } from './ChartPanelView';
+import { ChartReadingView } from './ChartReadingView';
 import styles from './ChartScreens.module.css';
 
 type Download = { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; fileName: string; size: number } | { kind: 'error'; message: string };
 
 const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
 
-export function ChartWorkspace({ viewClassName, client, module, view, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
+/** The card with the button that downloads the workbook (generated again at each click, in well under a second). */
+function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
   const [download, setDownload] = useState<Download>({ kind: 'idle' });
-
-  // A new analysis starts without a download.
   useEffect(() => setDownload({ kind: 'idle' }), [analysisId]);
-
-  if (!isChartReconciliation(anyReconciliation)) return null;
-  const reconciliation = anyReconciliation;
-  const summary = anySummary && isChartSummary(anySummary) ? anySummary : null;
-  const blocking = reconciliation.checks.some((c) => c.severity === 'error' && !c.passed);
 
   async function run() {
     setDownload({ kind: 'running' });
@@ -46,40 +55,150 @@ export function ChartWorkspace({ viewClassName, client, module, view, reconcilia
     }
   }
 
-  const card =
-    blocking || !summary ? null : (
-      <section className={ui.card} aria-labelledby="chart-download">
-        <div className={styles.download}>
-          <span className={styles.downloadIcon} aria-hidden="true">
-            <Icon name="sheet" size={24} />
-          </span>
-          <div className={styles.downloadText}>
-            <h2 id="chart-download" className={ui.cardTitle}>
-              Planilha Doc-01-Plano de Contas
-            </h2>
-            {download.kind === 'done' ? (
-              <p className={ui.sub} role="status">
-                Baixada: <strong>{download.fileName}</strong> ({formatBytes(download.size)}). Se o navegador perguntar onde salvar, escolha a pasta.
-              </p>
-            ) : download.kind === 'error' ? (
-              <p className={styles.fieldError} role="alert">
-                Não foi possível gerar a planilha: {download.message}
-              </p>
-            ) : (
-              <p className={ui.sub}>Pronta para baixar: uma linha por conta, com a hierarquia agrupada por nível. Gerada neste computador.</p>
-            )}
-          </div>
-          <button type="button" className={cx(ui.btn, ui.primary)} onClick={() => void run()} disabled={download.kind === 'running'}>
-            {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name="download" size={16} />}
-            {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixar novamente' : 'Baixar planilha'}
-          </button>
+  return (
+    <section className={ui.card} aria-labelledby="chart-download">
+      <div className={styles.download}>
+        <span className={styles.downloadIcon} aria-hidden="true">
+          <Icon name="sheet" size={24} />
+        </span>
+        <div className={styles.downloadText}>
+          <h2 id="chart-download" className={ui.cardTitle}>
+            Planilha Doc-01-Plano de Contas
+          </h2>
+          {download.kind === 'done' ? (
+            <p className={ui.sub} role="status">
+              Baixada: <strong>{download.fileName}</strong> ({formatBytes(download.size)}). Se o navegador perguntar onde salvar, escolha a pasta.
+            </p>
+          ) : download.kind === 'error' ? (
+            <p className={styles.fieldError} role="alert">
+              Não foi possível gerar a planilha: {download.message}
+            </p>
+          ) : (
+            <p className={ui.sub}>Pronta para baixar: uma linha por conta, com a hierarquia agrupada por nível. Gerada neste computador.</p>
+          )}
         </div>
-      </section>
-    );
+        <button type="button" className={cx(ui.btn, ui.primary)} onClick={() => void run()} disabled={download.kind === 'running'}>
+          {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name="download" size={16} />}
+          {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixar novamente' : 'Baixar planilha'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Text of each part of a table filter, for its chip. */
+function filterParts(f: ChartTableFilter, summary: ChartSummary | null, underLabel: string | null): { key: keyof ChartTableFilter; label: string }[] {
+  const parts: { key: keyof ChartTableFilter; label: string }[] = [];
+  if (f.level !== undefined) parts.push({ key: 'level', label: `nível ${f.level}` });
+  if (f.noLevel) parts.push({ key: 'noLevel', label: 'sem nível' });
+  if (f.kind) parts.push({ key: 'kind', label: { synthetic: 'sintéticas', analytic: 'analíticas', other: 'tipo fora do domínio' }[f.kind] });
+  if (f.sped !== undefined) parts.push({ key: 'sped', label: summary?.sped.find((s) => s.code === f.sped)?.label ?? `natureza SPED ${f.sped || '(vazio)'}` });
+  if (f.blocked !== undefined) parts.push({ key: 'blocked', label: f.blocked ? 'bloqueadas' : 'ativas' });
+  if (f.linked !== undefined) parts.push({ key: 'linked', label: f.linked ? 'com conta referencial' : 'sem conta referencial' });
+  if (f.under !== undefined) parts.push({ key: 'under', label: `estrutura da conta ${underLabel ?? ''}`.trim() });
+  if (f.code) parts.push({ key: 'code', label: `${f.code} · ${CHART_CODE_FINDINGS[f.code]}` });
+  if (f.severity) parts.push({ key: 'severity', label: f.severity === 'error' ? 'erros' : 'alertas' });
+  if (f.cvdUse) parts.push({ key: 'cvdUse', label: CHART_CVD_USE_LABELS[f.cvdUse] });
+  return parts;
+}
+
+export function ChartWorkspace({ viewClassName, client, module, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
+  const [request, setRequest] = useState<TableRequest>({ table: 'chartAccounts', filter: {} });
+  const [underLabel, setUnderLabel] = useState<string | null>(null);
+  const [opened, setOpened] = useState<number | null>(null);
+
+  // A new analysis starts the tables and the side panel over.
+  useEffect(() => {
+    setRequest({ table: 'chartAccounts', filter: {} });
+    setOpened(null);
+  }, [analysisId]);
+
+  const summary = anySummary && isChartSummary(anySummary) ? anySummary : null;
+
+  const openTable = useCallback(
+    (table: ChartTableId, chart: ChartTableFilter, label?: string) => {
+      setOpened(null);
+      if (chart.under !== undefined) setUnderLabel(label ?? summary?.groups.find((g) => g.index === chart.under)?.account ?? null);
+      setRequest({ table, filter: { chart } });
+      onView('tables');
+    },
+    [onView, summary],
+  );
+
+  if (!isChartReconciliation(anyReconciliation)) return null;
+  const reconciliation = anyReconciliation;
+  const blocking = reconciliation.checks.some((c) => c.severity === 'error' && !c.passed);
+  const card = blocking || !summary ? null : <WorkbookCard client={client} analysisId={analysisId} />;
 
   return (
-    <div className={viewClassName} key={view}>
-      <ChartSummaryView data={reconciliation} summary={summary} preview={module.preview} workbook={card} />
-    </div>
+    <>
+      <div className={viewClassName} key={view}>
+        {content()}
+      </div>
+      {opened !== null && (
+        <ChartAccountDialog
+          client={client}
+          index={opened}
+          onClose={() => setOpened(null)}
+          onTree={(index, account) => openTable('chartAccounts', { under: index }, account)}
+        />
+      )}
+    </>
   );
+
+  function content() {
+    if (summary && view === 'panel') {
+      return (
+        <div className={cx(styles.view, ui.stagger)}>
+          {card}
+          <ChartPanelView summary={summary} onOpenTable={(t, f) => openTable(t, f)} onOpenAccount={setOpened} />
+        </div>
+      );
+    }
+    if (view === 'findings') {
+      return <ChartFindingsView client={client} data={reconciliation} analysisId={analysisId} onOpenTable={(t, f) => openTable(t, f)} onOpenAccount={setOpened} />;
+    }
+    if (view === 'tables') {
+      const own = request.filter.chart ?? {};
+      const parts = filterParts(own, summary, underLabel);
+      const drop = (key: keyof ChartTableFilter) => {
+        const next = { ...own };
+        delete next[key];
+        setRequest({ ...request, filter: { ...request.filter, chart: next } });
+      };
+      return (
+        <TablesView
+          client={client}
+          scope={0}
+          request={request}
+          onRequest={(r) => setRequest(r.table !== request.table ? { ...r, filter: r.filter.search ? { search: r.filter.search } : {} } : r)}
+          tabs={CHART_TABLES}
+          originFilters={false}
+          summary={parts.length > 0 ? `filtrado por ${parts.map((p) => p.label).join(', ')}` : null}
+          emptyHint="Mude a busca ou tire um dos filtros."
+          onRowClick={(_row, record) => record !== null && setOpened(record)}
+          toolbar={parts.map((p) => (
+            <span key={p.key} className={styles.chip}>
+              <Icon name="filter" size={13} />
+              {p.label}
+              <button type="button" aria-label={`Remover o filtro ${p.label}`} onClick={() => drop(p.key)}>
+                <Icon name="x" size={13} strokeWidth={2.4} />
+              </button>
+            </span>
+          ))}
+        />
+      );
+    }
+    return (
+      <>
+        <ChartReadingView data={reconciliation} preview={module.preview} workbook={card} />
+        {view !== 'reconciliation' && !summary && <p className={ui.muted}>Análise sem resumo.</p>}
+        {blocking && (
+          <p className={ui.muted}>
+            {formatInteger(reconciliation.issues.filter((i) => i.severity === 'error').reduce((s, i) => s + i.count, 0))} ocorrência(s) de erro bloqueante: veja os Achados.
+          </p>
+        )}
+      </>
+    );
+  }
 }

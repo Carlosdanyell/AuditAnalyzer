@@ -212,8 +212,12 @@ interface ModuleSession {                               // objeto novo a cada in
     `isChartSummary`);
   - `probe`: um texto que é exportação de tabelas do sistema (`0;CT1;CVD`, ou cabeçalho `n;<TABELA>_FILIAL;…`,
     `src/shared/tableExport.ts`) vira uma amostra `text`, como o spool;
-  - sem a visão Exportação (`features.export = false`): a área de trabalho pede a exportação (comando `export`) pelo
-    botão do Resumo; a sessão recusa exportar com erro bloqueante mesmo com `confirmFailures`;
+  - visões Painel, Achados e Tabelas como as da CT2 e sem a visão Exportação (`features.export = false`): a área de
+    trabalho pede a exportação (comando `export`) pelo botão da Reconciliação e do Painel; a sessão recusa exportar
+    com erro bloqueante mesmo com `confirmFailures`;
+  - tabelas `chartAccounts`, `chartCvd` e `chartIssues` em `AnyTableId`, com o filtro do módulo em
+    `AnyTableFilter.chart` (`ChartTableFilter`); comando `chartAccount` (opcional, só este módulo) com o detalhe de uma
+    conta para o painel lateral (`ChartAccountDetail`), resposta de mesmo nome;
   - `XlsxWriter`: fonte padrão da pasta (`defaultFontSize`), nível de tópicos por linha (`row(..., { outlineLevel })`),
     `outline` (`outlineLevelRow` e `summaryBelow`) e `margins` nas opções da aba, e `@` como formato embutido 49. Saída
     dos outros módulos inalterada;

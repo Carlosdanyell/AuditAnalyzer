@@ -46,6 +46,7 @@ export class WorkerClient {
   query(command: Query<'overview'>): Promise<Answer<'overview'>>;
   query(command: Query<'document'>): Promise<Answer<'document'>>;
   query(command: Query<'account'>): Promise<Answer<'account'>>;
+  query(command: Query<'chartAccount'>): Promise<Answer<'chartAccount'>>;
   query(
     command:
       | Query<'probe'>
@@ -53,6 +54,7 @@ export class WorkerClient {
       | Query<'overview'>
       | Query<'document'>
       | Query<'account'>
+      | Query<'chartAccount'>
       | Query<'analyze'>
       | Query<'panel'>
       | Query<'page'>

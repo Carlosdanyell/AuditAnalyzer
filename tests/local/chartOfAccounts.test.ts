@@ -77,7 +77,7 @@ const hasRef = hasCsv && refPath !== null && existsSync(refPath);
 async function run() {
   const blob = await openAsBlob(csvPath!);
   const state = await ingestChart([{ name: basename(csvPath!), blob }], chartDefaultConfig(), () => {});
-  if (!state.rows) throw new Error(`Erros bloqueantes no arquivo real: ${state.reconciliation.checks.filter((c) => !c.passed && c.severity === 'error').map((c) => c.id).join(', ')}`);
+  if (!state.exportable) throw new Error(`Erros bloqueantes no arquivo real: ${state.reconciliation.checks.filter((c) => !c.passed && c.severity === 'error').map((c) => c.id).join(', ')}`);
   const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName });
   return { state, workbook: readWorkbookData(new Uint8Array(await out.blob.arrayBuffer())) };
 }

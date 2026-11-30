@@ -11,6 +11,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   sintéticas destacadas, descrição recuada pelo nível, estrutura de tópicos com o botão na linha sintética, códigos como
   texto e datas sem fuso. Sem nenhum parâmetro: importar o CSV, conferir a análise e baixar a planilha pelo botão do
   Resumo; com erro bloqueante ela não é gerada.
+- Telas como as da Integridade da CT2: Reconciliação, Painel (indicadores, contas por nível e por natureza SPED,
+  maiores grupos), Achados (erros e alertas com as contas), Tabelas (Plano de contas, Vínculos CVD, Ocorrências) e o
+  painel lateral da conta (estrutura, colunas, linha do arquivo, CVD, erros e alertas, contas abaixo). Cada número abre
+  a tabela com exatamente aquelas contas.
   Conferido em 30/11/2026 com o arquivo real: números de controle, amostras e 0 divergências célula a célula com a
   planilha de referência.
   Regras em `docs/REGRAS_PLANO_DE_CONTAS.md`.

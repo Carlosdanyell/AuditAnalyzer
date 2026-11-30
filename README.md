@@ -37,7 +37,7 @@ e gera um papel de trabalho em Excel pronto para revisão.
 | **Log de auditoria** (`CFGR700`) | Relatório CFGR700 do Protheus (tabela CT2), um ou mais `.xlsx` de até ~1 milhão de linhas | Em uso desde a 1.0.0 |
 | **Integridade da CT2** (`CT2`) | Extração da tabela CT2 (lançamentos), um ou mais `.xlsx` ou o XML que o Protheus gera (também em `.zip`), até um ano por exportação | Em uso desde a 2.1.0 |
 | **Conciliador** (`CONC`) | Relatório de origem da folha (GPER040, TXT do spool) e razão analítico (CTBR400, TXT ou XML), com o perfil de contas importado na Configuração | Prévia na 2.5.0 (folha de pagamento) |
-| **Plano de contas** (`CT1`) | CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD); sem parâmetros, a planilha é baixada pelo Resumo | Conferido com o arquivo real (não publicado) |
+| **Plano de contas** (`CT1`) | CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD); sem parâmetros; telas como as da CT2 e a planilha baixada pelo botão da Reconciliação ou do Painel | Conferido com o arquivo real (não publicado) |
 
 A plataforma recebe outras ferramentas contábeis (por exemplo, conciliações) pelo mesmo contrato
 ([`docs/MODULOS.md`](docs/MODULOS.md)): cada uma traz as próprias regras, telas e planilha e usa a casca, a marca, a

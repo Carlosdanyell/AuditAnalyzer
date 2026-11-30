@@ -511,7 +511,8 @@
             <li>Um único <code>.csv</code> por análise, separado por ponto e vírgula, em ANSI (windows-1252) ou UTF-8; a codificação é detectada e mostrada no Resumo, com o SHA-256 do arquivo.</li>
             <li>A primeira coluna diz o tipo da linha: <code>0</code> controle (<code>0;CT1;CVD</code>), <code>1</code> CT1, <code>2</code> CVD. Os cabeçalhos são achados pelo conteúdo (CT1_FILIAL ou CVD_FILIAL na segunda coluna) e os campos, pelo nome: a ordem das colunas pode mudar entre versões do Protheus.</li>
             <li>O <strong>nível</strong> é a profundidade na cadeia de contas superiores (CT1_CTASUP), não o tamanho do código: <code>90001001</code> abaixo de <code>9 → 900 → 90001</code> é nível 4.</li>
-            <li><strong>Nada a configurar:</strong> carregue o CSV e clique em Analisar. A tela mostra a análise; sem erro bloqueante, o botão <strong>Baixar planilha</strong>, no topo, baixa o arquivo quando você quiser (e pode baixar de novo).</li>
+            <li><strong>Nada a configurar:</strong> carregue o CSV e clique em Analisar. Sem erro bloqueante, o botão <strong>Baixar planilha</strong>, na Reconciliação e no Painel, baixa o arquivo quando você quiser (e pode baixar de novo).</li>
+            <li><strong>Telas</strong>, como as da Integridade da CT2: <strong>Reconciliação</strong> (leitura do arquivo e verificações), <strong>Painel</strong> (indicadores, contas por nível e por natureza SPED, maiores grupos; cada número abre a tabela com aquelas contas), <strong>Achados</strong> (erros e alertas, cada ocorrência abre a conta) e <strong>Tabelas</strong> (Plano de contas, Vínculos CVD e Ocorrências, com busca, ordenação e filtros). Clicar numa conta abre o <strong>painel lateral</strong>: a estrutura da raiz até ela, as colunas da planilha, a linha do arquivo, o vínculo CVD, os erros e alertas e as contas abaixo.</li>
           </ul>
         </section>
 

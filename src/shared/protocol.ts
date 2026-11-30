@@ -20,7 +20,7 @@ import type {
 } from './modules/cfgr700';
 import type { Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2Reconciliation, Ct2Summary, Ct2TableFilter, Ct2TableId } from './modules/ct2Integrity';
 import type { ReconciliationAccountDetail, ReconciliationExportOptions, ReconciliationReconciliation, ReconciliationSummary, ReconciliationTableFilter, ReconciliationTableId } from './modules/reconciliation';
-import type { ChartReconciliation, ChartSummary } from './modules/chartOfAccounts';
+import type { ChartAccountDetail, ChartReconciliation, ChartSummary, ChartTableFilter, ChartTableId } from './modules/chartOfAccounts';
 
 // Types of the CFGR700 module, kept importable from here (docs/MODULOS.md, section 3).
 export { PIPELINE_STAGES } from './modules/cfgr700';
@@ -65,8 +65,8 @@ export type {
 } from './modules/cfgr700';
 
 /** Tables of every module and their filters (each module reads the fields of its own; the Conciliador's under `conc`). */
-export type AnyTableId = TableId | Ct2TableId | ReconciliationTableId;
-export type AnyTableFilter = TableFilter & Ct2TableFilter & { conc?: ReconciliationTableFilter };
+export type AnyTableId = TableId | Ct2TableId | ReconciliationTableId | ChartTableId;
+export type AnyTableFilter = TableFilter & Ct2TableFilter & { conc?: ReconciliationTableFilter; chart?: ChartTableFilter };
 
 /** Reconciliation and summary of the module of the session (the CFGR700 ones carry no mark). */
 export type ModuleReconciliation = Reconciliation | Ct2Reconciliation | ReconciliationReconciliation | ChartReconciliation;
@@ -195,7 +195,9 @@ export type Command =
   /** Reapplies the analysis with the parameters informed (validated by the module), without reading the files again. */
   | { type: 'analyze'; requestId: number; parameters: unknown }
   /** An account of the profile in detail (Conciliador, side panel): criterion, bridge, settlement, text of the criterion. */
-  | { type: 'account'; requestId: number; index: number };
+  | { type: 'account'; requestId: number; index: number }
+  /** An account of the chart of accounts in detail (Plano de contas, side panel): path, children, CVD, occurrences. */
+  | { type: 'chartAccount'; requestId: number; index: number };
 
 export type WorkerEvent =
   | {
@@ -222,6 +224,7 @@ export type WorkerEvent =
   | { type: 'overview'; requestId: number; data: Ct2Overview }
   | { type: 'document'; requestId: number; data: Ct2DocumentDetail }
   | { type: 'account'; requestId: number; data: ReconciliationAccountDetail }
+  | { type: 'chartAccount'; requestId: number; data: ChartAccountDetail }
   | { type: 'exported'; requestId: number; blob: Blob; fileName: string }
   /** The analysis reapplied: the new summary and checks (also inside the reconciliation). */
   | { type: 'analyzed'; requestId: number; summary: ModuleSummary; checks: CheckResult[]; reconciliation: ModuleReconciliation }

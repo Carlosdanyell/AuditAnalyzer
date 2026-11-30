@@ -4,6 +4,7 @@
  */
 import type { Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData } from '../../shared/modules/ct2Integrity';
 import type { ReconciliationAccountDetail } from '../../shared/modules/reconciliation';
+import type { ChartAccountDetail } from '../../shared/modules/chartOfAccounts';
 import type {
   AnyTableFilter,
   AnyTableId,
@@ -50,6 +51,8 @@ export interface ModuleSession {
   document?(index: number): Ct2DocumentDetail;
   /** An account of the profile in detail (Conciliador, side panel). */
   account?(index: number): ReconciliationAccountDetail;
+  /** An account of the chart in detail (Plano de contas, side panel). */
+  chartAccount?(index: number): ChartAccountDetail;
   /** Reapplies the analysis with the parameters informed (throws ParametersError when invalid). */
   analyze?(parameters: unknown): { summary: ModuleSummary; checks: CheckResult[]; reconciliation: ModuleReconciliation };
   /** Presets and holidays changed during the session. */
