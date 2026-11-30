@@ -195,6 +195,19 @@ export function createCommandHandler(
         return;
       }
 
+      case 'chartAccount': {
+        if (!session || !session.chartAccount) {
+          post({ type: 'error', stage: 'page', message: session ? NOT_OFFERED : NO_SESSION, requestId: command.requestId });
+          return;
+        }
+        try {
+          post({ type: 'chartAccount', requestId: command.requestId, data: session.chartAccount(command.index) });
+        } catch (e) {
+          post(errorEvent(e, 'page', command.requestId));
+        }
+        return;
+      }
+
       case 'panel': {
         if (!session || !session.panel) {
           post({ type: 'error', stage: 'panel', message: session ? NOT_OFFERED : NO_SESSION, requestId: command.requestId });

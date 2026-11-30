@@ -4,6 +4,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.7.0] — 2026-11-30
+
+### Plano de contas
+- Quarta ferramenta da plataforma (`chartOfAccounts`, código `CT1`): lê o CSV do plano de contas exportado do Protheus
+  (tabelas CT1 + CVD; ANSI ou UTF-8; campos pelo nome do cabeçalho), valida (erros bloqueantes E01–E07, alertas
+  A01–A09, cada um com a conta e a linha do arquivo) e gera a planilha "Doc-01-Plano de Contas": uma aba, contas
+  sintéticas destacadas, descrição recuada pelo nível, estrutura de tópicos com o botão na linha sintética, códigos como
+  texto e datas sem fuso. Sem nenhum parâmetro: importar o CSV, conferir a análise e baixar a planilha; com erro
+  bloqueante ela não é gerada.
+- Visões da plataforma, como a CT2 e o Conciliador: Leitura, Visão geral (indicadores, contas por nível e por natureza
+  SPED, maiores grupos), Análise (as validações no filtro Teste; tabelas Plano de contas, Vínculos CVD e Ocorrências) e
+  o painel lateral da conta (estrutura, colunas, linha do arquivo, CVD, erros e alertas, contas abaixo). Cada número
+  abre a Análise com exatamente aquelas contas. Planilha pelo botão "Baixar planilha" da Leitura e da Visão geral.
+  Conferido em 30/11/2026 com o arquivo real: números de controle, amostras e 0 divergências célula a célula com a
+  planilha de referência.
+  Regras em `docs/REGRAS_PLANO_DE_CONTAS.md`.
+- Gerador XLSX: fonte padrão da pasta, nível de tópicos por linha, `summaryBelow`, margens e o formato `@` embutido.
+- Sondagem da tela inicial reconhece exportações de tabelas do sistema (`0;CT1;CVD`).
+- Teste local de equivalência com a planilha de referência (`tests/local/chartOfAccounts.test.ts`).
+
 ## [2.6.1] — 2026-11-26
 
 ### Análise e Visão geral, segunda revisão (26/11/2026)

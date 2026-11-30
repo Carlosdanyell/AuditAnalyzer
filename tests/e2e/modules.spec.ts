@@ -7,14 +7,17 @@ import type { Page } from '@playwright/test';
 import { defaultConfig } from '../../src/config/schema';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Workbook } from '../support/xlsxEval';
+import { chartCsv, encodeWindows1252, withAccount } from '../synthetic/chartOfAccountsFixture';
 import { spoolPdf } from '../synthetic/pdfFixture';
 import { payrollProfileFile } from '../synthetic/reconciliationProfile';
+import { readWorkbookData } from '../support/xlsxStyles';
 import { profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
 import { analyze, chooseModule, expect, showReadingDetails, test } from './fixtures';
 
 const CFGR700 = 'Log de auditoria (CFGR700)';
 const CT2 = 'Integridade da CT2';
 const CONC = 'Conciliador';
+const CHART = 'Plano de contas';
 
 /** Reads or writes a key of the store `config` of the tool's IndexedDB, as an older version would. */
 function idb(page: Page, key: string, value?: unknown): Promise<unknown> {
@@ -72,19 +75,21 @@ async function analyzeEngine(page: Page, files: { engine: string }) {
   return nav;
 }
 
-test('início da plataforma: uma linha por ferramenta, as três disponíveis, o Conciliador em prévia', async ({ page }) => {
+test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o Conciliador em prévia', async ({ page }) => {
   await page.goto('');
   await expect(page.getByRole('heading', { level: 1, name: 'Ferramentas' })).toBeVisible();
   await expect(page.getByRole('button', { name: CFGR700, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CT2, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CONC, exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: CHART, exact: true })).toBeEnabled();
   // Only the Conciliador is in preview (Phase 15).
   await expect(page.getByText('Prévia', { exact: true })).toHaveCount(1);
   const manuals = page.getByRole('link', { name: 'Manual desta análise' });
-  await expect(manuals).toHaveCount(3);
+  await expect(manuals).toHaveCount(4);
   await expect(manuals.nth(0)).toHaveAttribute('href', /ajuda\.html#cfgr700$/);
   await expect(manuals.nth(1)).toHaveAttribute('href', /ajuda\.html#ct2$/);
   await expect(manuals.nth(2)).toHaveAttribute('href', /ajuda\.html#reconciliation$/);
+  await expect(manuals.nth(3)).toHaveAttribute('href', /ajuda\.html#chartOfAccounts$/);
   // No file area before a tool is chosen.
   await expect(page.locator('input[type=file]')).toHaveCount(0);
 });
@@ -881,4 +886,82 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   expect(rows.map((x) => x.status)).toEqual(['Confere', 'Confere', 'Confere']);
   expect(rows[0]!.justification).toBe('Verba lançada manualmente e compensada no mês.');
   await expect(page.getByText(/^Planilha gerada em/)).toBeVisible();
+});
+
+test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o filtro Teste, painel lateral); baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {
+  const csv = testInfo.outputPath('plano-sintetico.csv');
+  writeFileSync(csv, encodeWindows1252(chartCsv()));
+  await page.goto('');
+  await chooseModule(page, CHART);
+  await expect(page.getByText(/^Prévia/)).toHaveCount(0);
+  await page.locator('input[type=file]').first().setInputFiles([csv]);
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await page.getByRole('button', { name: 'Analisar' }).click();
+  const nav = page.getByRole('navigation', { name: 'Visões' });
+  await expect(nav).toBeVisible({ timeout: 60_000 });
+  // The views of the CT2 (Leitura, Visão geral, Análise), without Exportação: nothing to configure.
+  for (const offered of ['Leitura', 'Visão geral', 'Análise']) await expect(nav.getByRole('button', { name: offered })).toBeVisible();
+  for (const absent of ['Justificativas', 'Exportação']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exportar planilha' })).toHaveCount(0);
+  // Leitura: the reading and its validations.
+  await expect(page.getByText('Integridade confirmada, com 5 alerta(s)')).toBeVisible();
+  await page.getByText('Conta analítica com vínculo CVD').click();
+  await expect(page.getByRole('cell', { name: '90001001', exact: true })).toBeVisible();
+  await expect(page.getByText('ANSI (windows-1252)')).toBeVisible();
+  // Nothing is downloaded before the user asks.
+  expect(downloads).toBe(0);
+
+  // Visão geral: a bar opens the Análise with exactly those accounts.
+  await nav.getByRole('button', { name: 'Visão geral' }).click();
+  await expect(page.getByRole('heading', { name: 'Contas por nível' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nível 4: 9 contas' }).click();
+  await expect(page.getByText('9 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('nível 4', { exact: true })).toBeVisible();
+
+  // Análise: the Teste filter lists the validations; one opens its occurrences, a row opens its account.
+  const list = await testList(page);
+  await list.getByRole('option', { name: 'A02 Conta analítica sem vínculo CVD: 2 ocorrências' }).click();
+  await expect(testButton(page)).toHaveAttribute('aria-label', /^Teste: A02 /);
+  await expect(page.getByText('2 linha(s)', { exact: true })).toBeVisible();
+  await page.getByRole('row').filter({ hasText: '90001001' }).first().click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('heading', { name: /90001001/ })).toBeVisible();
+  await expect(panel.getByText('Sem registro CVD para esta conta.')).toBeVisible();
+  await panel.getByRole('button', { name: '9', exact: true }).click();
+  await expect(panel.getByRole('heading', { name: /CONTAS TRANSITÓRIAS/ })).toBeVisible();
+  await panel.getByRole('button', { name: 'Ver a estrutura na tabela' }).click();
+  await expect(page.getByText('4 linha(s)', { exact: true })).toBeVisible();
+  // Search without accents: the orphan CVD record (A04).
+  await page.getByRole('button', { name: 'Ocorrências', exact: true }).click();
+  await page.getByPlaceholder(/Buscar/).fill('orfao');
+  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+
+  await nav.getByRole('button', { name: 'Leitura' }).click();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar planilha' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
+  const path = testInfo.outputPath('plano.xlsx');
+  await file.saveAs(path);
+  const data = readWorkbookData(new Uint8Array(readFileSync(path)));
+  expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
+  expect(data.sheets[0]!.maxRow).toBe(4 + 39);
+  await expect(page.getByText(/^Baixada: /)).toBeVisible();
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar novamente' }).click();
+  expect((await again).suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
+
+  // A file with a blocking error: the account and the line on screen, and no download button.
+  const broken = testInfo.outputPath('plano-com-erro.csv');
+  writeFileSync(broken, encodeWindows1252(chartCsv({ accounts: withAccount('11103', { sup: '119' }) })));
+  await page.getByRole('button', { name: 'Nova análise' }).click();
+  await page.getByRole('button', { name: /Remover/ }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles([broken]);
+  await page.getByRole('button', { name: 'Analisar' }).click();
+  await expect(page.getByText('1 verificação(ões) bloqueante(s) falhou(aram)')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('cell', { name: '11103 · 119' })).toBeVisible();
+  await expect(page.getByText('Planilha não gerada: há erro bloqueante')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Baixar/ })).toHaveCount(0);
 });

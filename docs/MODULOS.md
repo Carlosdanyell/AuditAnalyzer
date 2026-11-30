@@ -10,6 +10,7 @@ contábeis (por exemplo, conciliações) pelo mesmo contrato, sem mudar a casca 
 |---|---|---|---|
 | `cfgr700` — Log de auditoria | Relatório CFGR700 (tabela CT2) | `docs/REGRAS_CFGR700.md` | em uso desde a 1.0.0 |
 | `ct2Integrity` — Integridade da CT2 | Extração da tabela CT2 (lançamentos) | `docs/REGRAS_CT2_INTEGRIDADE.md` | em uso desde a 2.1.0 (prévia na 2.0.0; conferida com extração real em 30/10/2026) |
+| `chartOfAccounts` — Plano de contas | CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD) | `docs/REGRAS_PLANO_DE_CONTAS.md` | em uso desde a 2.7.0 (30/11/2026; conferido com o arquivo real; sem parâmetros) |
 | `reconciliation` — Conciliador | Relatórios de origem (folha GPER040) e razão analítico (CTBR400), no TXT do spool ou, o razão, em XML; perfil de contas importado na Configuração | `docs/REGRAS_CONCILIADOR.md` | prévia desde a 2.5.0 (Fase 15: folha de pagamento, Padrão A); PDF da folha e do razão na 2.6.0; provisões na Fase 16 (2.7.0) |
 
 **Decisão (20/10/2026):** revoga a decisão de 26/09/2026 registrada na Fase 6 do roteiro ("a generalização saiu do
@@ -250,6 +251,26 @@ interface ModuleSession {                               // objeto novo a cada in
     filtro (`tests/unit/ct2Tests.test.ts`). `Ct2OverviewView` ganha `onOpenTest(key, table)`; `PeriodFields` ganha
     `bar` (o período numa linha, na barra da Análise do CFGR700) e perde `compact`; `Ct2Parameters` vira o botão
     "Parâmetros" da barra com o seu painel (sai `compact`); `Ct2FilterBar` troca `extra` por `lead` e `tools`.
+
+- **Plano de contas (25/11/2026):** `MODULE_IDS` ganha `chartOfAccounts` (descritor em `src/modules/chartOfAccounts/`,
+  configuração em `src/config/chartOfAccountsSchema.ts` e `src/config/defaults/chart-of-accounts.json`, `saved: false`,
+  sem tela de Configuração; worker em `src/worker/modules/chartOfAccounts/`). Mudanças do contrato, opcionais para os
+  outros módulos:
+  - etapa `transform` em `Stage`; payloads marcados `module: 'chartOfAccounts'` (`isChartReconciliation`,
+    `isChartSummary`);
+  - `probe`: um texto que é exportação de tabelas do sistema (`0;CT1;CVD`, ou cabeçalho `n;<TABELA>_FILIAL;…`,
+    `src/shared/tableExport.ts`) vira uma amostra `text`, como o spool;
+  - `features = { overview: true, analysis: true, justifications: false, export: false }` (visões da revisão do fluxo:
+    Leitura, Visão geral e Análise, com `TestFilter` montado por `chartAnalysisTests` e o detalhe no `DetailPane`); sem
+    a visão Exportação, a área de trabalho pede a exportação (comando `export`) pelo botão da Leitura e da Visão geral;
+    a sessão recusa exportar com erro bloqueante mesmo com `confirmFailures`;
+  - tabelas `chartAccounts`, `chartCvd` e `chartIssues` em `AnyTableId`, com o filtro do módulo em
+    `AnyTableFilter.chart` (`ChartTableFilter`); comando `chartAccount` (opcional, só este módulo) com o detalhe de uma
+    conta para o painel lateral (`ChartAccountDetail`), resposta de mesmo nome;
+  - `XlsxWriter`: fonte padrão da pasta (`defaultFontSize`), nível de tópicos por linha (`row(..., { outlineLevel })`),
+    `outline` (`outlineLevelRow` e `summaryBelow`) e `margins` nas opções da aba, e `@` como formato embutido 49. Saída
+    dos outros módulos inalterada;
+  - ícone `accounts` (hierarquia) no `ModuleIcon`.
 
 ## 4. Tela
 

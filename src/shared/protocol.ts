@@ -20,6 +20,7 @@ import type {
 } from './modules/cfgr700';
 import type { Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2Reconciliation, Ct2Summary, Ct2TableFilter, Ct2TableId, Ct2TestsData } from './modules/ct2Integrity';
 import type { ReconciliationAccountDetail, ReconciliationExportOptions, ReconciliationReconciliation, ReconciliationSummary, ReconciliationTableFilter, ReconciliationTableId } from './modules/reconciliation';
+import type { ChartAccountDetail, ChartReconciliation, ChartSummary, ChartTableFilter, ChartTableId } from './modules/chartOfAccounts';
 
 // Types of the CFGR700 module, kept importable from here (docs/MODULOS.md, section 3).
 export { PIPELINE_STAGES } from './modules/cfgr700';
@@ -64,12 +65,12 @@ export type {
 } from './modules/cfgr700';
 
 /** Tables of every module and their filters (each module reads the fields of its own; the Conciliador's under `conc`). */
-export type AnyTableId = TableId | Ct2TableId | ReconciliationTableId;
-export type AnyTableFilter = TableFilter & Ct2TableFilter & { conc?: ReconciliationTableFilter };
+export type AnyTableId = TableId | Ct2TableId | ReconciliationTableId | ChartTableId;
+export type AnyTableFilter = TableFilter & Ct2TableFilter & { conc?: ReconciliationTableFilter; chart?: ChartTableFilter };
 
 /** Reconciliation and summary of the module of the session (the CFGR700 ones carry no mark). */
-export type ModuleReconciliation = Reconciliation | Ct2Reconciliation | ReconciliationReconciliation;
-export type ModuleSummary = Summary | Ct2Summary | ReconciliationSummary;
+export type ModuleReconciliation = Reconciliation | Ct2Reconciliation | ReconciliationReconciliation | ChartReconciliation;
+export type ModuleSummary = Summary | Ct2Summary | ReconciliationSummary | ChartSummary;
 
 /** The CFGR700 reconciliation and summary: the only ones without the `module` mark. */
 export function isLogReconciliation(r: ModuleReconciliation): r is Reconciliation {
@@ -80,8 +81,8 @@ export function isLogSummary(s: ModuleSummary): s is Summary {
   return !('module' in s);
 }
 
-/** Processing stages of the modules ('sort': integrity of the CT2) plus the query/export stages. */
-export type Stage = PipelineStage | 'sort' | 'panel' | 'page' | 'justifications' | 'export' | 'worker';
+/** Processing stages of the modules ('sort': integrity of the CT2; 'transform': chart of accounts) plus the query/export stages. */
+export type Stage = PipelineStage | 'sort' | 'transform' | 'panel' | 'page' | 'justifications' | 'export' | 'worker';
 
 /** Event-date interval in day numbers (days since 2000-01-01, see shared/dates.ts), both ends included. */
 export interface Period {
@@ -197,7 +198,9 @@ export type Command =
   /** Reapplies the analysis with the parameters informed (validated by the module), without reading the files again. */
   | { type: 'analyze'; requestId: number; parameters: unknown }
   /** An account of the profile in detail (Conciliador, side panel): criterion, bridge, settlement, text of the criterion. */
-  | { type: 'account'; requestId: number; index: number };
+  | { type: 'account'; requestId: number; index: number }
+  /** An account of the chart of accounts in detail (Plano de contas, side panel): path, children, CVD, occurrences. */
+  | { type: 'chartAccount'; requestId: number; index: number };
 
 export type WorkerEvent =
   | {
@@ -225,6 +228,7 @@ export type WorkerEvent =
   | { type: 'tests'; requestId: number; data: Ct2TestsData }
   | { type: 'document'; requestId: number; data: Ct2DocumentDetail }
   | { type: 'account'; requestId: number; data: ReconciliationAccountDetail }
+  | { type: 'chartAccount'; requestId: number; data: ChartAccountDetail }
   | { type: 'exported'; requestId: number; blob: Blob; fileName: string }
   /** The analysis reapplied: the new summary and checks (also inside the reconciliation). */
   | { type: 'analyzed'; requestId: number; summary: ModuleSummary; checks: CheckResult[]; reconciliation: ModuleReconciliation }

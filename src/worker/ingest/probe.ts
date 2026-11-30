@@ -3,11 +3,13 @@
  * a file of another analysis. Reads only the beginning of each sheet and of the shared strings, up to the last string
  * those rows use: a few kilobytes even for the largest files. Nothing is checked here (the analysis checks everything).
  * For the XML the system writes (no directory), the worksheets that start in its first megabytes. For a plain-text
- * spool of the system (docs/REGRAS_CONCILIADOR.md, section 3.1), its first lines, normalized, from its first 64 KB. For a
+ * spool of the system (docs/REGRAS_CONCILIADOR.md, section 3.1), its first lines, normalized, from its first 64 KB; the
+ * same for a delimited export of tables of the system (docs/REGRAS_PLANO_DE_CONTAS.md, section 3.2: `0;CT1;CVD`). For a
  * PDF (`%PDF-`), the text of its first page in reading order (pdfText.ts; 3.1: the routine is in the page header).
  */
 import type { InputFormat, SheetSample } from '../../shared/protocol';
 import { spoolRoutine } from '../../shared/spool';
+import { isTableExport } from '../../shared/tableExport';
 import type { InflateMode } from './inflate';
 import { isPdfHead, readPdfPages, readingOrderLines } from './pdfText';
 import { CellKind, SheetParser } from './sheetStream';
@@ -48,6 +50,15 @@ function probeSpool(head: Uint8Array, complete: boolean, rows: number): SheetSam
   const out: SheetSample['rows'] = [];
   for (let i = 0; i < lines.length && out.length < rows; i++) if (lines[i]!.trim() !== '') out.push({ r: i + 1, titles: [lines[i]!] });
   if (!out.some((row) => row.r === id + 1)) out.push({ r: id + 1, titles: [lines[id]!] });
+  return { name: '', rows: out, format: 'text' };
+}
+
+/** A delimited export of tables (`0;CT1;CVD`): its first `rows` non-blank lines, as a text sample; null otherwise. */
+function probeTableExport(head: Uint8Array, complete: boolean, rows: number): SheetSample | null {
+  const { lines } = spoolLines(head, complete);
+  if (!isTableExport(lines.slice(0, 10))) return null;
+  const out: SheetSample['rows'] = [];
+  for (let i = 0; i < lines.length && out.length < rows; i++) if (lines[i]!.trim() !== '') out.push({ r: i + 1, titles: [lines[i]!] });
   return { name: '', rows: out, format: 'text' };
 }
 
@@ -92,8 +103,9 @@ export async function probeWorkbook(blob: Blob, rows: number, inflateMode: Infla
     const head = new Uint8Array(await blob.slice(0, SPOOL_HEAD_BYTES).arrayBuffer());
     if (isPdfHead(head)) return [await probePdf(blob, rows)];
     if (firstByte(head) !== 0x3c) {
-      const spool = probeSpool(head, blob.size <= SPOOL_HEAD_BYTES, rows);
-      if (spool) return [spool];
+      const complete = blob.size <= SPOOL_HEAD_BYTES;
+      const text = probeSpool(head, complete, rows) ?? probeTableExport(head, complete, rows);
+      if (text) return [text];
     }
     return probeXml(async (onChunk) => void onChunk(new Uint8Array(await blob.slice(0, XML_HEAD_BYTES).arrayBuffer())), rows, 'xml');
   }
