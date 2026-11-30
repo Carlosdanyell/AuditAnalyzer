@@ -134,6 +134,7 @@ export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, vali
     withoutLevel: 0,
     sped: [],
     groups: [],
+    planCodes: [],
     blocking: validation.blocking,
   };
   rows.forEach((r, i) => {
@@ -174,6 +175,9 @@ export function chartSummary(rows: readonly PlanRow[], parsed: ChartParsed, vali
     const below = descendantsOf(tree, i);
     groups.push({ index: i, account: r.account, description: r.description, level: r.level, descendants: below.length, analytic: below.filter((d) => rows[d]!.kind === 'analytic').length });
   });
+  const plans = new Map<string, number>();
+  for (const r of rows) if (r.planCode !== '') plans.set(r.planCode, (plans.get(r.planCode) ?? 0) + 1);
+  s.planCodes = [...plans].map(([code, count]) => ({ code, count })).sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   s.groups = groups.sort((a, b) => b.analytic - a.analytic || a.index - b.index).slice(0, GROUPS);
   return s;
 }

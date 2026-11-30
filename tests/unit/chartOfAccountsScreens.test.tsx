@@ -53,10 +53,15 @@ describe('chart of accounts: screens', () => {
     const index = BASE_ACCOUNTS.findIndex((a) => a.conta === '13501');
     const html = renderToStaticMarkup(<ChartAccountDetailView detail={chartAccountDetail(state, index, lineToRecord)} titleId="t" onOpen={noop} />);
     expect(html).toContain('MÁQUINAS E EQUIPAMENTOS');
-    expect(html).toMatch(/>1<\/button>.*>13<\/button>.*>135<\/button>.*13501<\/strong>/s);
+    // Header with the badges, the structure from the root, the blocks of the account.
+    expect(html).toMatch(/>1<\/span><\/button>.*>13<\/span><\/button>.*>135<\/span><\/button>.*13501<\/strong>/s);
+    expect(html).toContain('2 alerta(s)');
+    for (const block of ['Identificação', 'Classificação', 'Situação e datas', 'Controles de lançamento', 'Plano referencial (ECD)', 'Erros e alertas', 'Contas abaixo']) {
+      expect(html, block).toContain(`aria-label="${block}"`);
+    }
     expect(html).toContain('Vínculo usado');
-    expect(html).toContain('A03');
-    expect(html).toContain('A08');
-    expect(html).toContain('Contas abaixo: 1 (0 sintéticas, 1 analíticas)');
+    expect(html).toContain('Conta sintética com vínculo CVD');
+    expect(html).toContain('Conta sintética com código reduzido');
+    expect(html).toContain('MÁQUINAS Nº 1');
   });
 });

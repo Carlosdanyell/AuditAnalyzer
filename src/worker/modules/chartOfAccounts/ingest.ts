@@ -36,6 +36,10 @@ export interface ChartIngested {
   /** Line of the file and CT1_NTSPED (as written) of each CT1 record. */
   lines: number[];
   spedCodes: string[];
+  /** CT1_NORMAL of each record by its kind in the configuration (null outside the domain). */
+  balanceKinds: ('debit' | 'credit' | null)[];
+  /** Text written for "yes" in the Sim/Não columns (the code 1 of the configuration). */
+  yesLabel: string;
   tree: ChartTree;
   /** Every CVD record (when the CVD is usable, A01) and how it is used. */
   cvd: { record: CvdRecord; use: ChartCvdUse }[];
@@ -191,6 +195,8 @@ export async function ingestChart(inputs: IngestInput[], config: ChartConfig, po
     exportable: validation.blocking === 0,
     lines: parsed.ct1.map((r) => r.line),
     spedCodes: parsed.ct1.map((r) => r.fields.CT1_NTSPED),
+    balanceKinds: parsed.ct1.map((r) => config.domains.balance.find((d) => d.code === r.fields.CT1_NORMAL)?.kind ?? null),
+    yesLabel: config.domains.yesNo.find((d) => d.code === '1')?.label ?? 'Sim',
     tree,
     cvd,
     issues: validation.issues,

@@ -181,3 +181,47 @@ describe('chart of accounts: equivalence with a reference workbook (9.4)', async
     expect(JSON.stringify(report)).not.toContain('OUTRA');
   });
 });
+
+describe('chart of accounts: Integridade tab (decision D-4)', async () => {
+  const { ingestChart } = await import('../../src/worker/modules/chartOfAccounts/ingest');
+  const { compareChartSheets } = await import('../support/chartEquivalence');
+  const { chartFile } = await import('../synthetic/chartOfAccountsFixture');
+  const state = await ingestChart([{ name: 'plano-sintetico.csv', blob: chartFile() }], config, () => {});
+  const integrity = { reconciliation: state.reconciliation, summary: state.summary, appVersion: '2.7.1 (commit abc1234)', generatedAt: '30/11/2026 10:00:00', configHash: 'f'.repeat(64) };
+  const read = async (withIntegrity: boolean) => {
+    const out = await buildChartWorkbook(state.rows, { sourceName: 'plano-sintetico.csv', ...(withIntegrity && { integrity }) });
+    return readWorkbookData(new Uint8Array(await out.blob.arrayBuffer()));
+  };
+  const both = await read(true);
+  const plain = await read(false);
+  const tab = both.sheets[1]!;
+  const texts = [...tab.cells.values()].map((c) => c.value).filter((v): v is string => typeof v === 'string');
+
+  it('comes after the plan, which stays the same cell by cell', () => {
+    expect(both.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas', 'Integridade']);
+    expect(compareChartSheets(both, plain).total).toBe(0);
+  });
+
+  it('names the tool, its version, the time, the rules and the configuration', () => {
+    expect(texts).toContain('Integridade — Plano de Contas (CT1)');
+    expect(texts).toContain('AuditAnalyzer · Plano de contas (CT1)');
+    expect(texts).toContain('2.7.1 (commit abc1234)');
+    expect(texts).toContain('30/11/2026 10:00:00');
+    expect(texts.some((t) => t.includes('docs/REGRAS_PLANO_DE_CONTAS.md'))).toBe(true);
+    expect(texts.some((t) => t.includes('f'.repeat(64)))).toBe(true);
+  });
+
+  it('describes the file read and reconciles the rows of the plan', () => {
+    expect(texts).toContain('plano-sintetico.csv');
+    expect(texts).toContain(state.reconciliation.file.sha256);
+    expect(texts).toContain('ANSI (windows-1252)');
+    const row = [...tab.cells.entries()].find(([, c]) => c.value === 'Contas (registros CT1) × linhas da aba')![0].replace(/^A/, '');
+    expect([tab.cells.get(`B${row}`)?.value, tab.cells.get(`C${row}`)?.value, tab.cells.get(`D${row}`)?.value]).toEqual([39, 39, 'Sim']);
+  });
+
+  it('lists every validation with its result', () => {
+    for (const c of state.reconciliation.checks) expect(texts).toContain(c.label);
+    expect(texts.filter((t) => t === 'OK')).toHaveLength(11);
+    expect(texts.filter((t) => t === 'Falha')).toHaveLength(5);
+  });
+});

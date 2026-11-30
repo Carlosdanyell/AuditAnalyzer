@@ -81,12 +81,12 @@ describe('the module in the worker', () => {
     expect(ready.summary).toMatchObject({ accounts: BASE_EXPECTED.accounts, synthetic: BASE_EXPECTED.synthetic, blocking: 0 });
   });
 
-  it('exports the workbook without parameters: one sheet, named after the CSV', async () => {
+  it('exports the workbook without parameters: the plan and the Integridade tab, named after the CSV', async () => {
     const { exportWith } = await session();
     const [answer] = await exportWith();
     expect(answer).toMatchObject({ type: 'exported', fileName: 'Plano_de_Contas_plano-sintetico.xlsx' });
     const data = readWorkbookData(new Uint8Array(await (answer as { blob: Blob }).blob.arrayBuffer()));
-    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
+    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas', 'Integridade']);
   });
 
   it('never exports with a blocking error, even when confirmed, and shows the account and the line', async () => {

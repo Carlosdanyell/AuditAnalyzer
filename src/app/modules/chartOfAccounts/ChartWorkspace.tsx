@@ -2,9 +2,10 @@
  * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), with the views of
  * the platform as the CT2 and the Conciliador (flow revision of 25/11/2026): Leitura (the reading and its validations),
  * Visão geral (key figures, accounts by level and by SPED nature, largest groups) and Análise (the validations as the
- * Teste filter over the tables Plano de contas, Vínculos CVD and Ocorrências), and the side panel of an account. The
- * workbook is downloaded from the Leitura and the Visão geral by a button, whenever the user wants; no parameters and
- * no Exportação view (a conversion and formatting of the file).
+ * Teste filter and the complete filters of the accounts over the tables Plano de contas, Vínculos CVD and Ocorrências),
+ * and the side panel of an account. The workbook is downloaded from the Leitura, the Visão geral and the bar of the
+ * Análise by a button, whenever the user wants; no parameters and no Exportação view (a conversion and formatting of
+ * the file).
  * A blocking error leaves the button out. Nothing of the analysis is kept on this computer.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -13,13 +14,11 @@ import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
 import { formatBytes, formatInteger } from '../../../shared/format';
 import {
-  CHART_CODE_FINDINGS,
-  CHART_CVD_USE_LABELS,
+  CHART_ACCOUNT_FILTERS,
   CHART_TABLES,
   isChartReconciliation,
   isChartSummary,
   type ChartCode,
-  type ChartSummary,
   type ChartTableFilter,
   type ChartTableId,
 } from '../../../shared/modules/chartOfAccounts';
@@ -29,6 +28,7 @@ import { AnalysisLayout, TestFilter, TestNote } from '../../../components/Analys
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
 import { ChartAccountDialog } from './ChartAccountPanel';
+import { ChartFilterBar } from './ChartFilterBar';
 import { chartAnalysisTests } from './analysisTests';
 import { ChartPanelView } from './ChartPanelView';
 import { ChartReadingView } from './ChartReadingView';
@@ -38,11 +38,10 @@ type Download = { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; fileNam
 
 const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
 
-/** The card with the button that downloads the workbook (generated again at each click, in well under a second). */
-function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
+/** The download of the workbook (generated again at each click, in well under a second), shared by the card and the button. */
+function useWorkbookDownload(client: WorkerClient, analysisId: number) {
   const [download, setDownload] = useState<Download>({ kind: 'idle' });
   useEffect(() => setDownload({ kind: 'idle' }), [analysisId]);
-
   async function run() {
     setDownload({ kind: 'running' });
     try {
@@ -57,7 +56,12 @@ function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId
       setDownload({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
     }
   }
+  return { download, run: () => void run() };
+}
 
+/** The card with the button that downloads the workbook (Leitura and Visão geral). */
+function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
+  const { download, run } = useWorkbookDownload(client, analysisId);
   return (
     <section className={ui.card} aria-labelledby="chart-download">
       <div className={styles.download}>
@@ -77,10 +81,10 @@ function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId
               Não foi possível gerar a planilha: {download.message}
             </p>
           ) : (
-            <p className={ui.sub}>Pronta para baixar: uma linha por conta, com a hierarquia agrupada por nível. Gerada neste computador.</p>
+            <p className={ui.sub}>Pronta para baixar: o plano com a hierarquia agrupada por nível e a aba Integridade. Gerada neste computador.</p>
           )}
         </div>
-        <button type="button" className={cx(ui.btn, ui.primary)} onClick={() => void run()} disabled={download.kind === 'running'}>
+        <button type="button" className={cx(ui.btn, ui.primary)} onClick={run} disabled={download.kind === 'running'}>
           {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name="download" size={16} />}
           {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixar novamente' : 'Baixar planilha'}
         </button>
@@ -89,20 +93,26 @@ function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId
   );
 }
 
-/** Text of each part of a table filter, for its chip. */
-function filterParts(f: ChartTableFilter, summary: ChartSummary | null, underLabel: string | null): { key: keyof ChartTableFilter; label: string }[] {
-  const parts: { key: keyof ChartTableFilter; label: string }[] = [];
-  if (f.level !== undefined) parts.push({ key: 'level', label: `nível ${f.level}` });
-  if (f.noLevel) parts.push({ key: 'noLevel', label: 'sem nível' });
-  if (f.kind) parts.push({ key: 'kind', label: { synthetic: 'sintéticas', analytic: 'analíticas', other: 'tipo fora do domínio' }[f.kind] });
-  if (f.sped !== undefined) parts.push({ key: 'sped', label: summary?.sped.find((s) => s.code === f.sped)?.label ?? `natureza SPED ${f.sped || '(vazio)'}` });
-  if (f.blocked !== undefined) parts.push({ key: 'blocked', label: f.blocked ? 'bloqueadas' : 'ativas' });
-  if (f.linked !== undefined) parts.push({ key: 'linked', label: f.linked ? 'com conta referencial' : 'sem conta referencial' });
-  if (f.under !== undefined) parts.push({ key: 'under', label: `estrutura da conta ${underLabel ?? ''}`.trim() });
-  if (f.code) parts.push({ key: 'code', label: `${f.code} · ${CHART_CODE_FINDINGS[f.code]}` });
-  if (f.severity) parts.push({ key: 'severity', label: f.severity === 'error' ? 'erros' : 'alertas' });
-  if (f.cvdUse) parts.push({ key: 'cvdUse', label: CHART_CVD_USE_LABELS[f.cvdUse] });
-  return parts;
+/** The compact button of the bar of the Análise; the result goes to its title and to a screen reader. */
+function DownloadButton({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
+  const { download, run } = useWorkbookDownload(client, analysisId);
+  const title =
+    download.kind === 'done'
+      ? `Baixada: ${download.fileName} (${formatBytes(download.size)})`
+      : download.kind === 'error'
+        ? `Não foi possível gerar a planilha: ${download.message}`
+        : 'Baixar a planilha Doc-01-Plano de Contas (com a aba Integridade)';
+  return (
+    <>
+      <button type="button" className={cx(ui.btn, ui.primary, ui.sm)} onClick={run} disabled={download.kind === 'running'} title={title}>
+        {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name={download.kind === 'done' ? 'check' : 'download'} size={15} />}
+        {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixada' : 'Baixar planilha'}
+      </button>
+      <span className={ui.srOnly} role="status">
+        {download.kind === 'done' || download.kind === 'error' ? title : ''}
+      </span>
+    </>
+  );
 }
 
 export function ChartWorkspace({
@@ -169,19 +179,22 @@ export function ChartWorkspace({
     }
     if (view === 'analysis') {
       const own = request.filter.chart ?? {};
-      // The code chosen in the Teste filter is shown by the filter itself; the chips name the rest.
+      // The code chosen in the Teste filter is shown by the filter itself; the bar names the filters of the accounts.
       const selectedKey = request.table === 'chartIssues' && own.code ? own.code : null;
-      const parts = filterParts(own, summary, underLabel).filter((p) => !(selectedKey && p.key === 'code'));
       const tests = chartAnalysisTests(reconciliation);
+      const accountFilter = accountPart(own);
       const select = (key: string | null) =>
         setRequest((before) => ({
           table: 'chartIssues',
-          filter: { ...(key !== null && { chart: { code: key as ChartCode } }), ...(before.filter.search && { search: before.filter.search }) },
+          filter: {
+            chart: { ...accountPart(before.filter.chart ?? {}), ...(key !== null && { code: key as ChartCode }) },
+            ...(before.filter.search && { search: before.filter.search }),
+          },
         }));
-      const drop = (key: keyof ChartTableFilter) => {
-        const next = { ...own };
-        delete next[key];
-        setRequest({ ...request, filter: { ...request.filter, chart: next } });
+      const tableOnly: ChartTableFilter = {
+        ...(own.code !== undefined && { code: own.code }),
+        ...(own.severity !== undefined && { severity: own.severity }),
+        ...(own.cvdUse !== undefined && { cvdUse: own.cvdUse }),
       };
       return (
         <AnalysisLayout
@@ -194,28 +207,43 @@ export function ChartWorkspace({
             ) : null
           }
         >
+          <ChartFilterBar
+            filter={accountFilter}
+            onChange={(next) => setRequest({ ...request, filter: { ...request.filter, chart: { ...next, ...tableOnly } } })}
+            summary={summary}
+            underLabel={underLabel}
+            lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
+            otherFilter={selectedKey !== null}
+            search={{
+              value: request.filter.search ?? '',
+              onSearch: (text) =>
+                setRequest((before) => {
+                  const { search: _drop, ...rest } = before.filter;
+                  void _drop;
+                  return { ...before, filter: text.trim() ? { ...rest, search: text } : rest };
+                }),
+            }}
+            tools={blocking || !summary ? null : <DownloadButton client={client} analysisId={analysisId} />}
+          />
+          <TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />
           <TablesView
             fill
             client={client}
             scope={0}
             request={request}
-            onRequest={(r) => setRequest(r.table !== request.table ? { ...r, filter: r.filter.search ? { search: r.filter.search } : {} } : r)}
+            // Another table keeps the filters of the accounts and the search; the filters of a table stay with it.
+            onRequest={(r) =>
+              setRequest(
+                r.table !== request.table
+                  ? { ...r, filter: { chart: accountPart(request.filter.chart ?? {}), ...(request.filter.search && { search: request.filter.search }) } }
+                  : r,
+              )
+            }
             tabs={CHART_TABLES}
             originFilters={false}
-            summary={parts.length > 0 ? `filtrado por ${parts.map((p) => p.label).join(', ')}` : null}
+            search={false}
             emptyHint="Mude a busca, o teste ou tire um dos filtros."
             onRowClick={(_row, record) => record !== null && setOpened(record)}
-            lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
-            note={<TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />}
-            toolbar={parts.map((p) => (
-              <span key={p.key} className={styles.chip}>
-                <Icon name="filter" size={13} />
-                {p.label}
-                <button type="button" aria-label={`Remover o filtro ${p.label}`} onClick={() => drop(p.key)}>
-                  <Icon name="x" size={13} strokeWidth={2.4} />
-                </button>
-              </span>
-            ))}
           />
         </AnalysisLayout>
       );
@@ -233,4 +261,11 @@ export function ChartWorkspace({
       </>
     );
   }
+}
+
+/** The filters about the account of a row (they apply to every table), without those of one table. */
+function accountPart(f: ChartTableFilter): ChartTableFilter {
+  const out: ChartTableFilter = {};
+  for (const k of CHART_ACCOUNT_FILTERS) if (f[k] !== undefined) (out as Record<string, unknown>)[k] = f[k];
+  return out;
 }

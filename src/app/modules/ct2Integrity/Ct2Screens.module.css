@@ -985,3 +985,23 @@ button.unbalance:hover > span {
     margin-left: 0;
   }
 }
+
+/* Detail of a document (30/11/2026): the difference of a segment that does not balance, the legend of the lines and the
+   line a finding goes to. */
+.differs {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.lineLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lines tr:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

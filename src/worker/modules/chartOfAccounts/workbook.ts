@@ -20,12 +20,35 @@ import {
   chartNote,
   type ChartColumnKind,
 } from './layout';
+import type { ChartReconciliation, ChartSummary } from '../../../shared/modules/chartOfAccounts';
+import { formatInteger } from '../../../shared/format';
+import { TraceSheet } from '../../export/common/traceability';
+import { createTheme } from '../../export/theme';
 import type { PlanRow } from './transform';
 
 export interface ChartWorkbookOptions {
   /** Name of the CSV read (title of row 2 and name of the file). */
   sourceName: string;
+  /**
+   * The Integridade tab after the plan (decision D-4 of 30/11/2026): the tool and its version, the file read, the
+   * reconciliation of the rows and every validation. Absent = the plan only (the tab of the reference workbook).
+   */
+  integrity?: ChartIntegrity;
 }
+
+/** What the Integridade tab shows. */
+export interface ChartIntegrity {
+  reconciliation: ChartReconciliation;
+  summary: ChartSummary;
+  /** "2.7.0 (commit abc1234)". */
+  appVersion: string;
+  /** dd/mm/aaaa hh:mm:ss of the export. */
+  generatedAt: string;
+  /** SHA-256 of the configuration of the analysis (the versioned default). */
+  configHash: string;
+}
+
+export const CHART_INTEGRITY_SHEET = 'Integridade';
 
 /** Style of a data row: synthetic of level 1, synthetic deeper, or analytic (also a class outside the domain). */
 type RowClass = 'synthetic1' | 'synthetic' | 'analytic';
@@ -97,8 +120,67 @@ export async function buildChartWorkbook(
     ws.row(cells, { height: CHART_HEIGHTS.data, styles, outlineLevel: Math.min(indent, CHART_MAX_OUTLINE) });
   }
   ws.end();
+  if (options.integrity) writeIntegrity(xw, rows, options.sourceName, options.integrity);
   onProgress(2, steps);
   const blob = await xw.finish();
   onProgress(3, steps);
   return { blob, fileName: chartFileName(options.sourceName), minDateSerial: xw.minDateSerial };
+}
+
+const ENCODINGS = { 'utf-8': 'UTF-8', 'windows-1252': 'ANSI (windows-1252)' } as const;
+
+/** The Integridade tab: tool and version, file read, reconciliation of the rows, validations and warnings of the reading. */
+function writeIntegrity(xw: XlsxWriter, rows: readonly PlanRow[], sourceName: string, info: ChartIntegrity): void {
+  const T = createTheme(xw.styles);
+  const n = formatInteger;
+  const { reconciliation: data, summary } = info;
+  const f = data.file;
+  const widths = [34, 12, 12, 18, 18, 18, 18, 18, 30];
+  const sheet = xw.addSheet(CHART_INTEGRITY_SHEET, { columns: widths.map((width) => ({ width })), showGridLines: false, fitToWidth: true });
+  const trace = new TraceSheet(sheet, T, widths);
+  sheet.row([{ v: 'Integridade — Plano de Contas (CT1)', s: T.title }], { height: 30 });
+  trace.cellsSpan([{ cell: { v: 'Gerada neste computador pelo AuditAnalyzer, a partir do CSV abaixo; nenhum dado foi enviado para fora.', s: T.note }, span: 9 }], 16);
+
+  trace.heading('Ferramenta');
+  trace.kv('Ferramenta', 'AuditAnalyzer · Plano de contas (CT1)');
+  trace.kv('Versão', info.appVersion);
+  trace.kv('Gerada em', info.generatedAt);
+  trace.kv('Regras', 'docs/REGRAS_PLANO_DE_CONTAS.md (leitura, validações E01–E07 e A01–A09, transformação e layout)');
+  trace.kv('Configuração', `padrão do módulo (domínios dos códigos), sem parâmetros · SHA-256 ${info.configHash}`);
+  trace.kv('Processamento', 'no navegador, em Web Worker; o arquivo não sai do computador');
+
+  trace.heading('Arquivo lido');
+  trace.kv('Arquivo', sourceName);
+  trace.kv('Tamanho', `${n(f.size)} bytes`);
+  trace.kv('SHA-256', f.sha256);
+  trace.kv('Codificação', ENCODINGS[f.encoding]);
+  trace.kv('Linhas', `${n(f.lines)} no arquivo · ${n(f.blankLines)} em branco · ${n(f.ignoredLines)} fora das tabelas`);
+  trace.kv('Linha de controle', f.controlTables.length > 0 ? f.controlTables.join(', ') : 'ausente');
+  trace.kv('Cabeçalho CT1', f.ct1HeaderLine !== null ? `linha ${n(f.ct1HeaderLine)}, ${n(f.ct1Columns)} colunas` : 'ausente');
+  trace.kv('Cabeçalho CVD', f.cvdHeaderLine !== null ? `linha ${n(f.cvdHeaderLine)}, ${n(f.cvdColumns)} colunas` : 'ausente');
+
+  trace.heading('Reconciliação');
+  trace.headRow(['Item', 'Arquivo', 'Planilha', 'Confere?']);
+  const count = (test: (r: PlanRow) => boolean) => rows.filter(test).length;
+  const lines: [string, number, number][] = [
+    ['Contas (registros CT1) × linhas da aba', f.ct1Records, rows.length],
+    ['Sintéticas', summary.synthetic, count((r) => r.kind === 'synthetic')],
+    ['Analíticas', summary.analytic, count((r) => r.kind === 'analytic')],
+    ['Bloqueadas', summary.blocked, count((r) => r.blocked)],
+    ['Com conta referencial (CVD)', summary.withReference, count((r) => r.refAccount !== '' || r.refParent !== '' || r.planCode !== '')],
+  ];
+  for (const [label, file, workbook] of lines) {
+    const ok = file === workbook;
+    sheet.row([{ v: label, s: T.label }, { v: file, s: T.int }, { v: workbook, s: T.int }, { v: ok ? 'Sim' : 'Não', s: ok ? T.center : T.fail }], { height: 18 });
+  }
+  trace.kv('Registros CVD lidos', `${n(f.cvdRecords)} (vínculo usado: o primeiro de cada conta; órfãos e repetidos nos alertas A04 e A05)`);
+
+  trace.heading('Verificações');
+  trace.checks(data.checks, { cols: ['Verificação', 'Tipo', 'Resultado', 'Detalhe'], blocking: 'Bloqueante', warning: 'Alerta', passed: 'OK', failed: 'Falha' }, 6);
+
+  if (data.alerts.length > 0) {
+    trace.heading('Avisos da leitura');
+    for (const a of data.alerts) trace.cellsSpan([{ cell: { v: a.message, s: T.text }, span: 9 }], 30);
+  }
+  sheet.end();
 }

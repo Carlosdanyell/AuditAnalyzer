@@ -6,6 +6,8 @@
  * modules. No parameters: the workbook is a conversion and formatting of the file.
  */
 import { readChartConfig } from '../../../config/chartOfAccountsSchema';
+import { configHash } from '../../../shared/configTools';
+import { APP_VERSION_LABEL } from '../../../shared/version';
 import { assertExportableDates, blockingFailures } from '../../export/common/guards';
 import type { ModuleSession, WorkerModule } from '../types';
 import type { ChartTableId } from '../../../shared/modules/chartOfAccounts';
@@ -33,11 +35,19 @@ export const chartOfAccountsWorker: WorkerModule = {
           lineToRecord ??= new Map(state.lines.map((line, i) => [line, i]));
           return chartAccountDetail(state, index, lineToRecord);
         },
-        // The common options of the export (scope, language, confirmation) do not apply: one workbook, in Portuguese.
-        async export(_options, onProgress) {
+        // The common options of the export (scope, language, confirmation) do not apply: one workbook, in Portuguese; the
+        // time of the export goes to the Integridade tab.
+        async export(options, onProgress) {
           const failures = blockingFailures(state.reconciliation.checks);
           if (failures.length > 0 || !state.exportable) return { blocked: failures };
-          const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName }, onProgress);
+          const integrity = {
+            reconciliation: state.reconciliation,
+            summary: state.summary,
+            appVersion: APP_VERSION_LABEL,
+            generatedAt: options.generatedAt,
+            configHash: await configHash(config),
+          };
+          const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName, integrity }, onProgress);
           assertExportableDates(out.minDateSerial, 'Plano de contas');
           return { blob: out.blob, fileName: out.fileName };
         },

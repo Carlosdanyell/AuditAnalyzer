@@ -5,7 +5,7 @@
  * number of the Painel or of Achados has exactly that number of rows. Each row carries the CT1 record it opens in the
  * side panel. Search ignores case and accents; sorting is stable. Rows are built per filter and cached.
  */
-import { CHART_CODE_FINDINGS, CHART_CVD_USE_LABELS, type ChartCode, type ChartIssue, type ChartTableFilter, type ChartTableId } from '../../../shared/modules/chartOfAccounts';
+import { CHART_ACCOUNT_FILTERS, CHART_CODE_FINDINGS, CHART_CVD_USE_LABELS, type ChartCode, type ChartFlag, type ChartIssue, type ChartTableFilter, type ChartTableId } from '../../../shared/modules/chartOfAccounts';
 import type { AnyTableFilter, Cell, ColumnSpec, Sort } from '../../../shared/protocol';
 import type { ChartIngested } from './ingest';
 import { descendantsOf } from './tree';
@@ -102,8 +102,55 @@ export class ChartTables {
     };
   }
 
+  /**
+   * The filters about the account of a row (CHART_ACCOUNT_FILTERS), as a test of a CT1 record; null when none is on. A
+   * row without an account (an orphan CVD record, an occurrence about the file) never passes an account filter.
+   */
+  accountFilter(f: ChartTableFilter): ((record: number) => boolean) | null {
+    if (!CHART_ACCOUNT_FILTERS.some((k) => f[k] !== undefined && !(k === 'flags' && Object.keys(f.flags ?? {}).length === 0))) return null;
+    const { rows, spedCodes, tree, balanceKinds, yesLabel } = this.state;
+    let inTree: Set<number> | null = null;
+    const root = f.under ?? (f.structure !== undefined ? (tree.firstIndex.get(f.structure.trim()) ?? -1) : undefined);
+    if (root !== undefined) inTree = root < 0 ? new Set() : new Set([root, ...descendantsOf(tree, root)]);
+    const prefix = f.prefix?.trim();
+    const flag = (i: number, k: ChartFlag): boolean => {
+      const r = rows[i]!;
+      if (k === 'blockStart') return r.blockStart !== null;
+      if (k === 'blockEnd') return r.blockEnd !== null;
+      if (k === 'complement') return r.complement !== '';
+      return r[k] === yesLabel;
+    };
+    const flags = Object.entries(f.flags ?? {}) as [ChartFlag, boolean][];
+    return (i) => {
+      const r = rows[i]!;
+      if (inTree && !inTree.has(i)) return false;
+      if (f.level !== undefined && r.level !== f.level) return false;
+      if (f.noLevel && r.level !== null) return false;
+      if (f.kind !== undefined && (r.kind ?? 'other') !== f.kind) return false;
+      if (f.sped !== undefined && spedCodes[i] !== f.sped) return false;
+      if (f.blocked !== undefined && r.blocked !== f.blocked) return false;
+      if (f.linked !== undefined && (r.refAccount !== '') !== f.linked) return false;
+      if (f.balance !== undefined && balanceKinds[i] !== f.balance) return false;
+      if (prefix && !r.account.startsWith(prefix)) return false;
+      if (f.planCode !== undefined && r.planCode !== f.planCode) return false;
+      for (const [k, want] of flags) if (flag(i, k) !== want) return false;
+      if (f.existsFrom) {
+        const d = r.existsFrom;
+        if (d === null) return false;
+        if (f.existsFrom.from !== undefined && d < f.existsFrom.from) return false;
+        if (f.existsFrom.to !== undefined && d > f.existsFrom.to) return false;
+      }
+      if (f.issues !== undefined) {
+        const codes = this.codesOf[i]!;
+        const has = (sev: 'E' | 'A') => codes.some((c) => c.startsWith(sev));
+        if (f.issues === 'none' ? codes.length > 0 : f.issues === 'error' ? !has('E') : f.issues === 'warning' ? !has('A') : codes.length === 0) return false;
+      }
+      return true;
+    };
+  }
+
   private accounts(f: ChartTableFilter): Built {
-    const { rows, lines, spedCodes, tree } = this.state;
+    const { rows, lines } = this.state;
     const columns = [
       col('line', 'Linha', 'int', 70),
       col('account', 'Conta', 'text', 120),
@@ -130,22 +177,17 @@ export class ChartTables {
       col('complement', 'Descrição Complementar', 'text', 240),
       col('codes', 'Erros e alertas', 'text', 140),
     ];
-    let keep: Set<number> | null = null;
-    if (f.under !== undefined) keep = new Set([f.under, ...descendantsOf(tree, f.under)]);
+    // In this table the validation chosen keeps the accounts its occurrences name.
+    let named: Set<number> | null = null;
     if (f.code !== undefined) {
       const issue = this.state.issues.find((i) => i.code === f.code);
-      const named = issue ? this.recordsOf(issue) : new Set<number>();
-      keep = keep ? new Set([...keep].filter((i) => named.has(i))) : named;
+      named = issue ? this.recordsOf(issue) : new Set<number>();
     }
+    const matches = this.accountFilter(f);
     const out: Row[] = [];
     rows.forEach((r, i) => {
-      if (keep && !keep.has(i)) return;
-      if (f.level !== undefined && r.level !== f.level) return;
-      if (f.noLevel && r.level !== null) return;
-      if (f.kind !== undefined && (r.kind ?? 'other') !== f.kind) return;
-      if (f.sped !== undefined && spedCodes[i] !== f.sped) return;
-      if (f.blocked !== undefined && r.blocked !== f.blocked) return;
-      if (f.linked !== undefined && (r.refAccount !== '') !== f.linked) return;
+      if (named && !named.has(i)) return;
+      if (matches && !matches(i)) return;
       out.push({
         record: i,
         cells: {
@@ -191,9 +233,11 @@ export class ChartTables {
       col('use', 'Uso', 'text', 140),
     ];
     const out: Row[] = [];
+    const matches = this.accountFilter(f);
     for (const { record, use } of this.state.cvd) {
       if (f.cvdUse !== undefined && use !== f.cvdUse) continue;
       const at = tree.firstIndex.get(record.fields.CVD_CONTA) ?? null;
+      if (matches && (at === null || !matches(at))) continue;
       out.push({
         record: at,
         cells: {
@@ -220,12 +264,15 @@ export class ChartTables {
       col('text', 'Ocorrência', 'text', 420),
     ];
     const out: Row[] = [];
+    const matches = this.accountFilter(f);
     for (const issue of this.state.issues) {
       if (f.code !== undefined && issue.code !== f.code) continue;
       if (f.severity !== undefined && issue.severity !== f.severity) continue;
       for (const o of issue.occurrences) {
+        const record = occurrenceRecord(this.state, this.lineToRecord, o);
+        if (matches && (record === null || !matches(record))) continue;
         out.push({
-          record: occurrenceRecord(this.state, this.lineToRecord, o),
+          record,
           cells: { code: issue.code, severity: SEVERITY_LABELS[issue.severity], label: CHART_CODE_FINDINGS[issue.code], line: o.line, accounts: o.accounts.join(' · '), text: o.text },
         });
       }
