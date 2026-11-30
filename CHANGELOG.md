@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.7.0] — 2026-11-30
+
 ### Plano de contas
 - Quarta ferramenta da plataforma (`chartOfAccounts`, código `CT1`): lê o CSV do plano de contas exportado do Protheus
   (tabelas CT1 + CVD; ANSI ou UTF-8; campos pelo nome do cabeçalho), valida (erros bloqueantes E01–E07, alertas
