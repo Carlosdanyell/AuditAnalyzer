@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.7.1] — 2026-11-30
+
 ### Plano de contas: filtros, detalhe da conta e aba Integridade
 - Análise: barra de filtros como a da CT2, com o painel **Filtros** em quatro grupos (hierarquia e conta,
   classificação, plano referencial, controles e datas), etiquetas removíveis, "Limpar filtros" e a busca. Os filtros
