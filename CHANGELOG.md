@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.7.2] — 2026-11-30
+
 ### Correções
 - **Campos de data dos filtros** (Período e Dia da CT2, Início existência do Plano de contas, período e data de corte
   do CFGR700): o navegador informa o ano dígito a dígito (0002, 0020, 0202…) e o campo era apagado ou voltava à data
