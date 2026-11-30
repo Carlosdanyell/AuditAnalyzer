@@ -863,30 +863,8 @@ button.sample:hover {
 
 /* ── Detail of an account (side panel) ── */
 
-.detailHead {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
 
-.detailCode {
-  display: block;
-  margin: 0 0 2px;
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--text-muted);
-}
 
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
 
 .detailPath {
   padding: 8px 12px;
@@ -894,67 +872,14 @@ button.sample:hover {
   background: var(--surface-muted);
 }
 
-.detailGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
 
-@media (max-width: 760px) {
-  .detailGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
-.detailBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
 
-.detailWide {
-  grid-column: 1 / -1;
-}
 
-.detailTitle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--text-muted);
-  text-transform: uppercase;
-}
 
-.factList {
-  display: grid;
-  grid-template-columns: minmax(110px, max-content) 1fr;
-  gap: 6px 16px;
-  margin: 0;
-  font-size: 13.5px;
-}
 
-.fact {
-  display: contents;
-}
 
-.fact dt {
-  color: var(--text-muted);
-}
 
-.fact dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 
 .controls {
   display: flex;
@@ -988,69 +913,14 @@ button.sample:hover {
   color: var(--ok);
 }
 
-.issueList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
-.issueList li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--warn-soft);
-  font-size: 13px;
-}
 
-.issueList li[data-severity='error'] {
-  background: var(--error-soft);
-}
 
-.issueText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 
-.issueLine {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
-.counters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
 
-.counters > div {
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-}
 
-.counters dt {
-  font-size: 12px;
-  color: var(--text-muted);
-}
 
-.counters dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 17px;
-  font-weight: 500;
-}
 
 .childList {
   display: flex;

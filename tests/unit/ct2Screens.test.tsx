@@ -350,6 +350,25 @@ describe('side panel of a document', () => {
     expect(html).toContain('Valor gerado 120,00 → atual 150,00');
   });
 
+  it('is organized as the detail of an account (30/11/2026): badges, blocks, difference by segment, findings that go to their line', () => {
+    for (const badge of ['Origem: Misto', 'Débito = crédito', '2 linha(s)', '1 linha(s) com achado']) expect(html, badge).toContain(badge);
+    for (const block of ['Identificação', 'Origem das linhas', 'Por tipo de saldo e moeda', 'Achados nas linhas', 'Linhas']) {
+      expect(html, block).toContain(`aria-label="${block}"`);
+    }
+    expect(html).toContain('>Diferença<');
+    expect(html).toContain('Valor alterado após a geração');
+    // The finding names its line and goes to the row with that id.
+    expect(html).toMatch(/<button[^>]*>linha 002<\/button>/);
+    expect(html).toContain('id="ct2-doc-line-11"');
+    // One line of each origin is counted.
+    expect(html).toMatch(/Manuais<\/dt><dd>1</);
+    const unbalanced = renderToStaticMarkup(
+      <Ct2DocumentDetailView detail={{ ...detail, blocks: [{ ...detail.blocks[0]!, creditCents: 200_00, unbalanced: true }] }} segments={['Saldo 1 · Moeda 01']} titleId="t" />,
+    );
+    expect(unbalanced).toContain('Desbalanceado (B1)');
+    expect(unbalanced).toContain('50,00');
+  });
+
   it('shows Valor Moeda1 only where it differs from Valor', () => {
     expect(currency1Differs(detail.lines[0]!)).toBe(false);
     expect(currency1Differs(detail.lines[1]!)).toBe(true);

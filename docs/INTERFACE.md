@@ -214,9 +214,14 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    sobre um fundo escurecido; a tabela nunca muda de tamanho. Diálogo (`role="dialog"`, `aria-modal="true"`) com o foco
    no botão de fechar ao abrir e preso dentro; **Esc**, clique no fundo ou o botão de fechar fecham, e o foco volta a
    quem o abriu (a linha). Com `prefers-reduced-motion`, sem deslizar. Documento da CT2: nome "Documento <doc>
-   · lote <lote>/<sub> · dd/mm/aaaa"; cabeçalho com chave, origem, rotinas, débito e crédito por segmento e situação de
-   B1/B4; linhas com marca discreta (não vermelha) nas manuais, marca de achado e o motivo nas com exceção, e "Valor
-   Moeda1" visível quando difere de "Valor". Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
+   · lote <lote>/<sub> · dd/mm/aaaa". **Organização (30/11/2026, comum às ferramentas: `src/components/DetailParts.tsx`):**
+   cabeçalho com a identificação e etiquetas que resumem a linha (CT2: origem, "Débito = crédito" ou "Desbalanceado
+   (B1)", linhas, linhas com achado; Plano de contas: tipo, nível, situação, natureza, erros e alertas); depois blocos
+   de fatos lado a lado (rótulo à esquerda, valor à direita; códigos e números em Geist Mono) — CT2: Identificação e
+   Origem das linhas (contadores manuais, automáticas, não identificadas); por fim os blocos largos — CT2: Por tipo de
+   saldo e moeda (débito, crédito, **diferença** e B1/B4), **Achados nas linhas** (código e grupo, nome do teste, motivo
+   e "linha N", que leva à linha na tabela e a destaca) e Linhas (marca discreta, não vermelha, nas manuais; marca de
+   achado, com o motivo no título da linha, nas com achado; "Valor Moeda1" visível quando difere de "Valor"). Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
    "Fechar o documento". Abre por clique ou Enter numa linha de Ocorrências, Documentos ou Base, e pelos botões da Visão
    geral (lotes com intervenção manual).
 5. **Tabelas** (`page`; no centro da Análise desde 25/11/2026) — tabela, busca, ordenação, filtros vindos da Visão geral e do filtro Teste, paginação e rolagem virtualizada;

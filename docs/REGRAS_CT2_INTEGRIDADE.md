@@ -700,7 +700,9 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
 - **Documento da linha** (comando `document`), num painel lateral por cima da tabela em qualquer largura (26/11/2026): a chave, a data, a origem por segmento, as rotinas, débito e
   crédito **por segmento**, a situação de B1/B4 e as linhas do documento (limitadas, com o total dito) com as colunas
   mapeadas, as entidades, "Valor Moeda1" quando difere de "Valor", "Lcto Manual?", as marcas dos testes e o motivo;
-  "Ver na Base" abre a Base da Análise filtrada pelo documento. Detalhes de comportamento em `docs/INTERFACE.md`.
+  "Ver na Base" abre a Base da Análise filtrada pelo documento. Desde 30/11/2026, organizado como o detalhe da conta
+  do Plano de contas: etiquetas de resumo, blocos Identificação e Origem das linhas, a diferença por segmento e os
+  achados reunidos num bloco, cada um levando à sua linha. Detalhes de comportamento em `docs/INTERFACE.md`.
 - **Faixa de indicadores-chave:** Lançamentos (linhas com valor), Documentos, Lotes, Desbalanceados, Exceções (Erro +
   Alerta), Para conferência (ocorrências de I4a + documentos mistos) e Período.
 - **Tabelas da Análise:** Ocorrências (a antiga Exceções, aberta primeiro; com Conta D e C, as entidades mapeadas, Valor, Valor Moeda1, Histórico, Rotina, Lcto Manual?, Motivo e

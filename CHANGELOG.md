@@ -15,6 +15,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 - Planilha: nova aba **Integridade** com a versão e os detalhes da ferramenta, o arquivo lido (SHA-256), a
   reconciliação das linhas e todas as verificações. A aba do plano não muda (equivalência com a referência mantida).
 
+### Integridade da CT2: detalhe do documento reorganizado
+- Mesmos princípios do detalhe da conta, com as peças comuns (`DetailParts`): etiquetas de resumo (origem,
+  "Débito = crédito" ou "Desbalanceado (B1)", linhas, linhas com achado), blocos Identificação e Origem das linhas
+  (contadores), totais por tipo de saldo e moeda com a **diferença**, os **achados reunidos** (código, teste, motivo e
+  "linha N", que leva à linha na tabela) e as linhas sem as faixas de motivo intercaladas. Nada muda no worker.
+
 ## [2.7.0] — 2026-11-30
 
 ### Plano de contas
