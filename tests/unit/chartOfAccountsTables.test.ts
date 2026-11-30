@@ -132,3 +132,44 @@ describe('chart of accounts: figures of the Painel', async () => {
     expect(groups[0]!.index).toBe(0);
   });
 });
+
+describe('chart of accounts: complete filters (Filtros panel), on every table by the account of the row', async () => {
+  const { page, column, state } = await load();
+
+  it('filters by balance, prefix, structure typed by code, referential plan code, controls, dates, complement and validations', () => {
+    expect(page('chartAccounts', { balance: 'credit' }).total).toBe(12);
+    expect(page('chartAccounts', { prefix: '111' }).total).toBe(9);
+    expect(page('chartAccounts', { structure: '1110201' }).total).toBe(3);
+    expect(page('chartAccounts', { structure: '9999' }).total).toBe(0);
+    expect(column(page('chartAccounts', { planCode: '007' }), 'account')).toEqual(['13501001']);
+    expect(column(page('chartAccounts', { flags: { acceptsCostCenter: true } }), 'account')).toEqual(['11101001', '43101001']);
+    expect(column(page('chartAccounts', { flags: { costCenterRequired: true, acceptsCostCenter: true } }), 'account')).toEqual(['43101001']);
+    expect(page('chartAccounts', { flags: { blockStart: true } }).total).toBe(2);
+    expect(page('chartAccounts', { flags: { blockEnd: true } }).total).toBe(1);
+    expect(column(page('chartAccounts', { flags: { complement: true } }), 'account')).toEqual(['42101001']);
+    // Início Existência 01/01/2026 onward: only 13501001 (28/10/2026).
+    const from2026 = 9497; // day number of 01/01/2026
+    expect(column(page('chartAccounts', { existsFrom: { from: from2026 } }), 'account')).toEqual(['13501001']);
+    // A02 (2), A03 and A08 (13501), A09 (13501001); the orphan of A04 has no account.
+    expect(page('chartAccounts', { issues: 'warning' }).total).toBe(4);
+    expect(page('chartAccounts', { issues: 'error' }).total).toBe(0);
+    expect(page('chartAccounts', { issues: 'none' }).total).toBe(35);
+    // Combined.
+    expect(page('chartAccounts', { kind: 'analytic', balance: 'debit', blocked: false }).total).toBe(7);
+  });
+
+  it('applies the account filters to Vínculos CVD and Ocorrências too (rows without an account leave)', () => {
+    expect(page('chartCvd', { balance: 'credit' }).total).toBe(3);
+    expect(page('chartCvd', { prefix: '11' }).total).toBe(5);
+    expect(page('chartIssues', { kind: 'synthetic' }).total).toBe(2);
+    expect(page('chartIssues', { structure: '9' }).total).toBe(1);
+    expect(page('chartIssues', { prefix: '1' }).total).toBe(4);
+  });
+
+  it('lists the referential plan codes for the panel', () => {
+    expect(state.summary.planCodes).toEqual([
+      { code: '006', count: 10 },
+      { code: '007', count: 1 },
+    ]);
+  });
+});

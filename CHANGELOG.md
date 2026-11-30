@@ -4,6 +4,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+### Plano de contas: filtros, detalhe da conta e aba Integridade
+- Análise: barra de filtros como a da CT2, com o painel **Filtros** em quatro grupos (hierarquia e conta,
+  classificação, plano referencial, controles e datas), etiquetas removíveis, "Limpar filtros" e a busca. Os filtros
+  valem para as três tabelas (Plano de contas, Vínculos CVD, Ocorrências) e continuam ao trocar de aba.
+- Botão **Baixar planilha** também na barra da Análise.
+- Detalhe da conta reorganizado: cabeçalho com código, descrição e etiquetas (tipo, nível, situação, natureza, erros e
+  alertas), a estrutura clicável e blocos Identificação, Classificação, Situação e datas, Controles de lançamento,
+  Plano referencial, Erros e alertas e Contas abaixo.
+- Planilha: nova aba **Integridade** com a versão e os detalhes da ferramenta, o arquivo lido (SHA-256), a
+  reconciliação das linhas e todas as verificações. A aba do plano não muda (equivalência com a referência mantida).
+
 ## [2.7.0] — 2026-11-30
 
 ### Plano de contas

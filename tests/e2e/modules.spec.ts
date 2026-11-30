@@ -917,7 +917,30 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await expect(page.getByRole('heading', { name: 'Contas por nível' })).toBeVisible();
   await page.getByRole('button', { name: 'Nível 4: 9 contas' }).click();
   await expect(page.getByText('9 linha(s)', { exact: true })).toBeVisible();
-  await expect(page.getByText('nível 4', { exact: true })).toBeVisible();
+  const bar = page.getByRole('region', { name: 'Filtros' });
+  await expect(bar.getByRole('button', { name: 'Remover filtro Nível' })).toBeVisible();
+
+  // Filtros: complete filters of the accounts, kept from one table to another.
+  await bar.getByRole('button', { name: 'Remover filtro Nível' }).click();
+  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
+  await bar.getByRole('button', { name: /^Filtros/ }).click();
+  await bar.getByRole('button', { name: 'Analíticas', exact: true }).click();
+  await bar.getByRole('button', { name: 'Credoras', exact: true }).click();
+  // 21101001, 31101 and 42101001.
+  await expect(page.getByText('3 linha(s)', { exact: true })).toBeVisible();
+  await bar.getByLabel('Conta começa com').fill('42');
+  await bar.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Vínculos CVD', exact: true }).click();
+  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+  await bar.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page.getByText('12 linha(s)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Plano de contas', exact: true }).click();
+
+  // The download is on the Análise too.
+  const fromAnalysis = page.waitForEvent('download');
+  await bar.getByRole('button', { name: 'Baixar planilha' }).click();
+  expect((await fromAnalysis).suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
 
   // Análise: the Teste filter lists the validations; one opens its occurrences, a row opens its account.
   const list = await testList(page);
@@ -927,7 +950,9 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await page.getByRole('row').filter({ hasText: '90001001' }).first().click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('heading', { name: /90001001/ })).toBeVisible();
-  await expect(panel.getByText('Sem registro CVD para esta conta.')).toBeVisible();
+  await expect(panel.getByText(/^Sem vínculo CVD para esta conta/)).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Controles de lançamento' })).toBeVisible();
+  await expect(panel.getByText('1 alerta(s)')).toBeVisible();
   await panel.getByRole('button', { name: '9', exact: true }).click();
   await expect(panel.getByRole('heading', { name: /CONTAS TRANSITÓRIAS/ })).toBeVisible();
   await panel.getByRole('button', { name: 'Ver a estrutura na tabela' }).click();
@@ -946,7 +971,7 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   const path = testInfo.outputPath('plano.xlsx');
   await file.saveAs(path);
   const data = readWorkbookData(new Uint8Array(readFileSync(path)));
-  expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
+  expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas', 'Integridade']);
   expect(data.sheets[0]!.maxRow).toBe(4 + 39);
   await expect(page.getByText(/^Baixada: /)).toBeVisible();
   const again = page.waitForEvent('download');

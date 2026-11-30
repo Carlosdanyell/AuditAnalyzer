@@ -164,6 +164,8 @@ export interface ChartSummary {
   sped: ChartSpedCount[];
   /** Synthetic accounts of level 1 and 2 with the most analytic accounts below them (up to 12). */
   groups: ChartGroup[];
+  /** Referential plan codes of the accounts (CVD_CODPLA joined), with their counts, for the Filtros panel. */
+  planCodes: { code: string; count: number }[];
   /** Blocking validations failed: the workbook cannot be generated. */
   blocking: number;
 }
@@ -202,7 +204,39 @@ export interface ChartTableFilter {
   severity?: 'error' | 'warning';
   /** Vínculos CVD: how the record is used. */
   cvdUse?: ChartCvdUse;
+  /** Natureza do saldo. */
+  balance?: 'debit' | 'credit';
+  /** Accounts whose code starts with this text. */
+  prefix?: string;
+  /** The account with this code and every account below it (typed in the Filtros panel). */
+  structure?: string;
+  /** CVD_CODPLA of the referential account joined ('' = none). */
+  planCode?: string;
+  /** Sim (true) or Não (false) in a control column, or with (true) or without (false) a date or a complement. */
+  flags?: Partial<Record<ChartFlag, boolean>>;
+  /** Início Existência from / to (day numbers, both included). */
+  existsFrom?: { from?: number; to?: number };
+  /** Accounts with an error, with an alert, with either, or with none. */
+  issues?: 'error' | 'warning' | 'any' | 'none';
 }
+
+/** Columns of an account that are yes or no (controls) or present or absent (dates, complement). */
+export const CHART_FLAGS = ['acceptsCostCenter', 'costCenterRequired', 'acceptsItem', 'itemRequired', 'acceptsValueClass', 'blockStart', 'blockEnd', 'complement'] as const;
+export type ChartFlag = (typeof CHART_FLAGS)[number];
+
+export const CHART_FLAG_LABELS: Record<ChartFlag, { label: string; yes: string; no: string }> = {
+  acceptsCostCenter: { label: 'Aceita C. Custo', yes: 'Sim', no: 'Não' },
+  costCenterRequired: { label: 'C. Custo Obrig.', yes: 'Sim', no: 'Não' },
+  acceptsItem: { label: 'Aceita Item', yes: 'Sim', no: 'Não' },
+  itemRequired: { label: 'Item Obrig.', yes: 'Sim', no: 'Não' },
+  acceptsValueClass: { label: 'Aceita Cl. Valor', yes: 'Sim', no: 'Não' },
+  blockStart: { label: 'Bloqueio Início', yes: 'preenchido', no: 'vazio' },
+  blockEnd: { label: 'Bloqueio Fim', yes: 'preenchido', no: 'vazio' },
+  complement: { label: 'Descrição Complementar', yes: 'preenchida', no: 'vazia' },
+};
+
+/** Filters about the account of a row: they apply to every table, by the account the row opens. */
+export const CHART_ACCOUNT_FILTERS = ['level', 'noLevel', 'kind', 'sped', 'blocked', 'linked', 'under', 'balance', 'prefix', 'structure', 'planCode', 'flags', 'existsFrom', 'issues'] as const satisfies readonly (keyof ChartTableFilter)[];
 
 /** How a CVD record is used: the link of its account, an extra record of it (A05) or an orphan (A04). */
 export type ChartCvdUse = 'used' | 'repeated' | 'orphan';

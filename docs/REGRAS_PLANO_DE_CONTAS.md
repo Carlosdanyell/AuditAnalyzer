@@ -152,12 +152,19 @@ gerada). Exemplo: `9 → 900 → 90001 → 90001001` dá níveis 1 a 4, embora `
 | Item | Valor |
 |---|---|
 | Arquivo | `Plano_de_Contas_{nome do CSV sem extensão}.xlsx`; se o nome do CSV já começa com `Plano_de_Contas_`, o prefixo não se repete |
-| Aba (única) | `Doc-01-Plano de Contas` |
+| Abas | `Doc-01-Plano de Contas` (a da planilha de referência) e `Integridade` (D-4) |
 | Fonte padrão | Aptos 10 |
 
 **Decisão D-3 (30/11/2026, do usuário):** sem nenhuma parametrização. O período (MM.AAAA) opcional da especificação
-saiu da tela; a aba tem o nome da planilha de referência. Não há aba Rastreabilidade: a especificação pede uma aba só;
-o SHA-256 do CSV fica no Resumo da tela.
+saiu da tela; a aba tem o nome da planilha de referência.
+
+**Decisão D-4 (30/11/2026, do usuário):** depois da aba do plano, uma aba **Integridade** com a versão e os detalhes da
+ferramenta, no padrão da aba Rastreabilidade das outras ferramentas (`TraceSheet` comum): ferramenta e versão
+(`APP_VERSION_LABEL`), data e hora da geração, documento de regras, configuração (padrão do módulo, SHA-256) e onde o
+processamento ocorre; o arquivo lido (nome, tamanho, SHA-256, codificação, linhas, linha de controle e cabeçalhos);
+a reconciliação (contas lidas × linhas da aba, sintéticas, analíticas, bloqueadas e com conta referencial, arquivo ×
+planilha, "Confere?"); as verificações E01–E07 e A01–A09 com resultado e detalhe; e os avisos da leitura. A aba do
+plano não muda: o teste de equivalência (9.4) compara só a primeira aba.
 
 ### 6.2 Títulos
 
@@ -219,16 +226,28 @@ e sem autofiltro.
      registros CVD, devedoras, credoras, descrição complementar), contas por nível e por natureza SPED (barras
      sintéticas × analíticas) e os maiores grupos dos níveis 1 e 2. Cada número e cada barra abre a Análise com
      exatamente aquelas contas; a conta de um grupo abre o painel lateral.
-   - **Análise:** o filtro **Teste** da barra lista as validações E01–E07 (Erro) e A01–A09 (Alerta) com o número de
-     ocorrências; escolhida uma, a tabela Ocorrências mostra exatamente as dela e a regra aparece numa linha. Tabelas
-     (paginadas pelo worker, busca sem acento, ordenação, colunas): **Plano de contas** (as 22 colunas, a linha do
-     arquivo e os códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado, repetido A05,
-     órfão A04) e **Ocorrências**. Filtros vindos da Visão geral aparecem como etiquetas removíveis. Uma linha abre a
-     conta.
-   - **Painel lateral da conta** (`DetailPane` comum; comando `chartAccount`): a estrutura da raiz até a conta (cada
-     superior abre), as colunas da planilha, a linha do arquivo, os registros CVD, os erros e alertas da conta e as
-     contas logo abaixo, com a contagem de todas; "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
-4. **Baixar a planilha:** na Leitura e na Visão geral, o cartão "Planilha Doc-01-Plano de Contas" com o botão
+   - **Análise:** a barra de filtros (como a da CT2) tem o botão **Filtros**, o filtro **Teste**, as etiquetas
+     removíveis, "Limpar filtros", a busca (sem acento) e **Baixar planilha**. O filtro Teste lista as validações
+     E01–E07 (Erro) e A01–A09 (Alerta) com o número de ocorrências; escolhida uma, a tabela Ocorrências mostra
+     exatamente as dela e a regra aparece numa linha. O painel **Filtros** tem quatro grupos — *Hierarquia e conta*
+     (nível, tipo, conta começa com, estrutura de uma conta pelo código), *Classificação* (natureza do saldo, natureza
+     SPED, situação, erros e alertas: com erro, com alerta, com qualquer, sem nenhum), *Plano referencial* (com ou sem
+     vínculo, código do plano) e *Controles e datas* (os cinco Sim/Não, bloqueio início e fim preenchidos ou vazios,
+     descrição complementar, faixa do início da existência). As escolhas valem na hora; conta e estrutura, com Enter
+     ou Aplicar. Os filtros são da conta da linha (`CHART_ACCOUNT_FILTERS`): valem para as três tabelas e continuam ao
+     trocar de aba; numa tabela, a linha sem conta (CVD órfão, ocorrência do arquivo) sai quando há filtro de conta.
+     Tabelas (paginadas pelo worker, ordenação, colunas): **Plano de contas** (as 22 colunas, a linha do arquivo e os
+     códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado, repetido A05, órfão A04)
+     e **Ocorrências**. Uma linha abre a conta.
+   - **Painel lateral da conta** (`DetailPane` comum; comando `chartAccount`), organizado para leitura: no topo, o
+     código, a descrição (e a complementar) e etiquetas de tipo, nível, situação, natureza e do número de erros e
+     alertas; a estrutura da raiz até a conta (cada superior abre); os blocos **Identificação** (conta, conta superior
+     clicável, código reduzido, dígito, linha do arquivo), **Classificação** (tipo, nível, naturezas), **Situação e
+     datas** e **Controles de lançamento** (os cinco Sim/Não com ✓/✕); em largura inteira, **Plano referencial (ECD)**,
+     **Erros e alertas** (código, achado, texto e linha) e **Contas abaixo** (contadores e a lista das contas logo
+     abaixo, cada uma abrindo). "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
+4. **Baixar a planilha:** na Leitura e na Visão geral, o cartão "Planilha Doc-01-Plano de Contas", e na barra da
+   Análise, o botão
    **Baixar planilha** (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é
    gerada a cada clique (menos de um segundo). Com erro bloqueante o cartão não aparece; as telas continuam
    disponíveis para localizar o problema. O módulo não tem a visão Exportação (`features.export = false`).

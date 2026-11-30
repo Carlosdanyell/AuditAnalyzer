@@ -6,144 +6,237 @@
  */
 import { useEffect, useState } from 'react';
 import { DetailPane } from '../../../components/DetailPane';
-import { Icon } from '../../../components/Icon';
+import { Icon, type IconName } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
 import { formatDay, formatInteger } from '../../../shared/format';
-import { CHART_CVD_USE_LABELS, type ChartAccountDetail } from '../../../shared/modules/chartOfAccounts';
+import { CHART_CODE_FINDINGS, CHART_CVD_USE_LABELS, type ChartAccountDetail } from '../../../shared/modules/chartOfAccounts';
 import type { WorkerClient } from '../../workerClient';
 import styles from './ChartScreens.module.css';
 
 const n = formatInteger;
 const day = (d: number | null) => (d === null ? '—' : formatDay(d));
 
+/** A label and its value in a block of the panel. */
+function Fact({ label, children, tone }: { label: string; children: React.ReactNode; tone?: 'error' | 'mono' }) {
+  return (
+    <div className={styles.fact}>
+      <dt>{label}</dt>
+      <dd className={cx(tone === 'error' && styles.fieldError, tone === 'mono' && styles.mono)}>{children}</dd>
+    </div>
+  );
+}
+
+function Block({ title, icon, children, wide = false }: { title: string; icon: IconName; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <section className={cx(styles.detailBlock, wide && styles.detailWide)} aria-label={title}>
+      <h3 className={styles.detailTitle}>
+        <Icon name={icon} size={15} />
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 /** The content of the panel, without effects (rendered by the tests as static markup). */
 export function ChartAccountDetailView({ detail: d, titleId, onOpen }: { detail: ChartAccountDetail; titleId: string; onOpen: (index: number) => void }) {
-  const facts: [string, string][] = [
-    ['Linha do arquivo', n(d.line)],
-    ['Nível', d.level === null ? 'sem nível' : String(d.level)],
-    ['Tipo', d.type],
-    ['Natureza do Saldo', d.balance],
-    ['Conta Superior', d.parent || '—'],
-    ['Cód. Reduzido', d.reduced || '—'],
-    ['Natureza SPED', d.sped || '—'],
-    ['Situação', d.situation],
-    ['Bloqueio Início', day(d.blockStart)],
-    ['Bloqueio Fim', day(d.blockEnd)],
-    ['Início Existência', day(d.existsFrom)],
-    ['Dígito Controle', d.dc || '—'],
-    ...d.controls.map((c): [string, string] => [c.label, c.value || '—']),
-  ];
+  const errors = d.occurrences.filter((o) => o.severity === 'error').length;
+  const alerts = d.occurrences.length - errors;
+  const parent = d.path.length > 1 ? d.path[d.path.length - 2]! : null;
+  const synthetic = d.type === 'Sintética';
   return (
     <>
-      <div>
+      <header className={styles.detailHead}>
         <h2 id={titleId} className={styles.drawerTitle}>
-          <span className={styles.mono}>{d.account}</span> · {d.description}
+          <span className={cx(styles.detailCode, styles.mono)}>{d.account}</span>
+          {d.description || '(sem descrição)'}
         </h2>
         {d.complement && <p className={ui.muted}>{d.complement}</p>}
-      </div>
+        <ul className={styles.badges} aria-label="Resumo da conta">
+          <li className={cx(ui.pill, synthetic ? ui.info : ui.neutral)}>{d.type}</li>
+          <li className={cx(ui.pill, ui.neutral)}>{d.level === null ? 'Sem nível' : `Nível ${d.level}`}</li>
+          <li className={cx(ui.pill, d.blocked ? ui.error : ui.ok)}>{d.situation}</li>
+          <li className={cx(ui.pill, ui.neutral)}>{d.balance}</li>
+          {errors > 0 && <li className={cx(ui.pill, ui.error)}>{n(errors)} erro(s)</li>}
+          {alerts > 0 && <li className={cx(ui.pill, ui.warn)}>{n(alerts)} alerta(s)</li>}
+          {d.occurrences.length === 0 && <li className={cx(ui.pill, ui.ok)}>Sem erros ou alertas</li>}
+        </ul>
+      </header>
 
-      <section aria-label="Estrutura">
-        <h3 className={styles.subTitle}>Estrutura</h3>
+      <nav className={styles.detailPath} aria-label="Estrutura da conta">
         {d.path.length === 0 ? (
-          <p className={ui.muted}>Cadeia de contas superiores interrompida (conta superior inexistente ou ciclo): veja a Análise.</p>
+          <span className={styles.fieldError}>Cadeia de contas superiores interrompida (conta superior inexistente ou ciclo): veja a Análise.</span>
         ) : (
           <ol className={styles.path}>
             {d.path.map((p) => (
               <li key={p.index}>
                 {p.index === d.index ? (
-                  <strong className={styles.mono}>{p.account}</strong>
+                  <strong className={styles.mono} aria-current="true">
+                    {p.account}
+                  </strong>
                 ) : (
                   <button type="button" className={ui.link} title={p.description} onClick={() => onOpen(p.index)}>
-                    {p.account}
+                    <span className={styles.mono}>{p.account}</span>
                   </button>
                 )}
               </li>
             ))}
           </ol>
         )}
-      </section>
+      </nav>
 
-      <dl className={styles.drawerFacts}>
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd className={cx(label === 'Situação' && d.blocked && styles.fieldError)}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <section aria-label="Vínculo com o plano referencial">
-        <h3 className={styles.subTitle}>Plano referencial (CVD)</h3>
-        {d.cvd.length === 0 ? (
-          <p className={ui.muted}>Sem registro CVD para esta conta.</p>
-        ) : (
-          <div className={ui.scroll}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th>Linha</th>
-                  <th className={styles.left}>Conta referencial</th>
-                  <th className={styles.left}>Conta ref. superior</th>
-                  <th>Cód. plano</th>
-                  <th className={styles.left}>Uso</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.cvd.map((c) => (
-                  <tr key={c.line}>
-                    <td>{n(c.line)}</td>
-                    <td className={cx(styles.left, styles.mono)}>{c.refAccount || '—'}</td>
-                    <td className={cx(styles.left, styles.mono)}>{c.refParent || '—'}</td>
-                    <td className={styles.mono}>{c.planCode || '—'}</td>
-                    <td className={styles.left}>{CHART_CVD_USE_LABELS[c.use]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Erros e alertas da conta">
-        <h3 className={styles.subTitle}>Erros e alertas</h3>
-        {d.occurrences.length === 0 ? (
-          <p className={ui.muted}>Nenhum erro ou alerta nesta conta.</p>
-        ) : (
-          <ul className={styles.samples}>
-            {d.occurrences.map((o, k) => (
-              <li key={k} className={styles.sample}>
-                <span className={styles.sampleWhere}>
-                  <span className={cx(ui.pill, o.severity === 'error' ? ui.error : ui.warn)}>{o.code}</span>{' '}
-                  {o.line === null ? 'arquivo' : `linha ${n(o.line)}`}
-                </span>
-                <span className={styles.sampleWhy}>{o.text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {(d.children.length > 0 || d.descendants.total > 0) && (
-        <section aria-label="Contas abaixo">
-          <h3 className={styles.subTitle}>
-            Contas abaixo: {n(d.descendants.total)} ({n(d.descendants.synthetic)} sintéticas, {n(d.descendants.analytic)} analíticas)
-          </h3>
-          <ul className={styles.samples}>
-            {d.children.map((c) => (
-              <li key={c.index}>
-                <button type="button" className={styles.sample} onClick={() => onOpen(c.index)}>
-                  <span className={styles.sampleWhere}>
-                    {c.account} · {c.type}
-                  </span>
-                  <span className={styles.sampleWhy}>{c.description}</span>
+      <div className={styles.detailGrid}>
+        <Block title="Identificação" icon="hash">
+          <dl className={styles.factList}>
+            <Fact label="Conta" tone="mono">
+              {d.account}
+            </Fact>
+            <Fact label="Conta superior" tone="mono">
+              {parent ? (
+                <button type="button" className={ui.link} onClick={() => onOpen(parent.index)} title={parent.description}>
+                  {d.parent}
                 </button>
-              </li>
-            ))}
+              ) : (
+                d.parent || '—'
+              )}
+            </Fact>
+            <Fact label="Cód. reduzido" tone="mono">
+              {d.reduced || '—'}
+            </Fact>
+            <Fact label="Dígito controle" tone="mono">
+              {d.dc || '—'}
+            </Fact>
+            <Fact label="Linha do arquivo" tone="mono">
+              {n(d.line)}
+            </Fact>
+          </dl>
+        </Block>
+
+        <Block title="Classificação" icon="layers">
+          <dl className={styles.factList}>
+            <Fact label="Tipo">{d.type}</Fact>
+            <Fact label="Nível">{d.level === null ? 'sem nível' : d.level}</Fact>
+            <Fact label="Natureza do saldo">{d.balance}</Fact>
+            <Fact label="Natureza SPED">{d.sped || '—'}</Fact>
+          </dl>
+        </Block>
+
+        <Block title="Situação e datas" icon="calendar">
+          <dl className={styles.factList}>
+            <Fact label="Situação" {...(d.blocked && { tone: 'error' as const })}>
+              {d.situation}
+            </Fact>
+            <Fact label="Bloqueio início">{day(d.blockStart)}</Fact>
+            <Fact label="Bloqueio fim">{day(d.blockEnd)}</Fact>
+            <Fact label="Início existência">{day(d.existsFrom)}</Fact>
+          </dl>
+        </Block>
+
+        <Block title="Controles de lançamento" icon="sliders">
+          <ul className={styles.controls}>
+            {d.controls.map((c) => {
+              const yes = c.value === 'Sim';
+              const no = c.value === 'Não';
+              return (
+                <li key={c.label}>
+                  <span className={cx(styles.controlMark, yes && styles.controlYes)} aria-hidden="true">
+                    <Icon name={yes ? 'check' : no ? 'x' : 'info'} size={13} strokeWidth={2.4} />
+                  </span>
+                  <span>{c.label}</span>
+                  <strong>{c.value || '—'}</strong>
+                </li>
+              );
+            })}
           </ul>
-          {d.children.length < d.descendants.total && <p className={ui.muted}>Listadas as contas logo abaixo; "Ver a estrutura na tabela" mostra todas.</p>}
-        </section>
-      )}
+        </Block>
+
+        <Block title="Plano referencial (ECD)" icon="flag" wide>
+          {d.cvd.length === 0 ? (
+            <p className={ui.muted}>Sem vínculo CVD para esta conta{synthetic ? '' : ' (alerta A02 para conta analítica)'}.</p>
+          ) : (
+            <div className={ui.scroll}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th className={styles.left}>Conta referencial</th>
+                    <th className={styles.left}>Conta ref. superior</th>
+                    <th>Cód. plano</th>
+                    <th>Linha</th>
+                    <th className={styles.left}>Uso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.cvd.map((c) => (
+                    <tr key={c.line}>
+                      <td className={cx(styles.left, styles.mono)}>{c.refAccount || '—'}</td>
+                      <td className={cx(styles.left, styles.mono)}>{c.refParent || '—'}</td>
+                      <td className={styles.mono}>{c.planCode || '—'}</td>
+                      <td>{n(c.line)}</td>
+                      <td className={styles.left}>{CHART_CVD_USE_LABELS[c.use]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Block>
+
+        <Block title="Erros e alertas" icon="alert" wide>
+          {d.occurrences.length === 0 ? (
+            <p className={ui.muted}>Nenhum erro ou alerta nesta conta.</p>
+          ) : (
+            <ul className={styles.issueList}>
+              {d.occurrences.map((o, k) => (
+                <li key={k} data-severity={o.severity}>
+                  <span className={cx(ui.pill, o.severity === 'error' ? ui.error : ui.warn)}>{o.code}</span>
+                  <span className={styles.issueText}>
+                    <strong>{CHART_CODE_FINDINGS[o.code]}</strong>
+                    <span>{o.text}</span>
+                  </span>
+                  <span className={styles.issueLine}>{o.line === null ? 'arquivo' : `linha ${n(o.line)}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+
+        {(d.children.length > 0 || d.descendants.total > 0) && (
+          <Block title="Contas abaixo" icon="table" wide>
+            <dl className={styles.counters}>
+              <div>
+                <dt>Todas</dt>
+                <dd>{n(d.descendants.total)}</dd>
+              </div>
+              <div>
+                <dt>Sintéticas</dt>
+                <dd>{n(d.descendants.synthetic)}</dd>
+              </div>
+              <div>
+                <dt>Analíticas</dt>
+                <dd>{n(d.descendants.analytic)}</dd>
+              </div>
+              <div>
+                <dt>Logo abaixo</dt>
+                <dd>{n(d.children.length)}</dd>
+              </div>
+            </dl>
+            <ul className={styles.childList}>
+              {d.children.map((c) => (
+                <li key={c.index}>
+                  <button type="button" className={styles.childRow} onClick={() => onOpen(c.index)}>
+                    <span className={styles.mono}>{c.account}</span>
+                    <span className={styles.childName}>{c.description}</span>
+                    <span className={cx(ui.pill, c.type === 'Sintética' ? ui.info : ui.neutral)}>{c.type}</span>
+                    <Icon name="chevronRight" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {d.children.length < d.descendants.total && <p className={ui.muted}>Listadas as contas logo abaixo; "Ver a estrutura na tabela" mostra todas.</p>}
+          </Block>
+        )}
+      </div>
     </>
   );
 }

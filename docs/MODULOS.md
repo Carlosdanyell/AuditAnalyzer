@@ -265,7 +265,9 @@ interface ModuleSession {                               // objeto novo a cada in
     a visão Exportação, a área de trabalho pede a exportação (comando `export`) pelo botão da Leitura e da Visão geral;
     a sessão recusa exportar com erro bloqueante mesmo com `confirmFailures`;
   - tabelas `chartAccounts`, `chartCvd` e `chartIssues` em `AnyTableId`, com o filtro do módulo em
-    `AnyTableFilter.chart` (`ChartTableFilter`); comando `chartAccount` (opcional, só este módulo) com o detalhe de uma
+    `AnyTableFilter.chart` (`ChartTableFilter`: os filtros da conta da linha, `CHART_ACCOUNT_FILTERS`, valem nas três
+    tabelas; `code`, `severity` e `cvdUse` são de cada tabela); `ChartSummary.planCodes` para o painel Filtros; aba
+    `Integridade` da planilha com o `TraceSheet` comum; comando `chartAccount` (opcional, só este módulo) com o detalhe de uma
     conta para o painel lateral (`ChartAccountDetail`), resposta de mesmo nome;
   - `XlsxWriter`: fonte padrão da pasta (`defaultFontSize`), nível de tópicos por linha (`row(..., { outlineLevel })`),
     `outline` (`outlineLevelRow` e `summaryBelow`) e `margins` nas opções da aba, e `@` como formato embutido 49. Saída
