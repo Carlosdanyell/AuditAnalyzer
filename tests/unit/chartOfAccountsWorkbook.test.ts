@@ -1,7 +1,7 @@
 /** The workbook of the chart of accounts (docs/REGRAS_PLANO_DE_CONTAS.md, section 6), read back cell by cell. */
 import { describe, expect, it } from 'vitest';
 import { chartDefaultConfig } from '../../src/config/chartOfAccountsSchema';
-import { chartFileName, chartSheetName } from '../../src/worker/modules/chartOfAccounts/layout';
+import { CHART_SHEET_NAME, chartFileName } from '../../src/worker/modules/chartOfAccounts/layout';
 import { parseChartBytes } from '../../src/worker/modules/chartOfAccounts/parse';
 import { transformChart } from '../../src/worker/modules/chartOfAccounts/transform';
 import { validateChart } from '../../src/worker/modules/chartOfAccounts/validate';
@@ -11,10 +11,10 @@ import { BASE_ACCOUNTS, chartCsv, encodeWindows1252 } from '../synthetic/chartOf
 
 const config = chartDefaultConfig();
 
-async function build(period: string | null = '11.2026') {
+async function build() {
   const parsed = parseChartBytes(encodeWindows1252(chartCsv()));
   const rows = transformChart(parsed, validateChart(parsed, config), config);
-  const out = await buildChartWorkbook(rows, { sourceName: 'plano-sintetico.csv', period });
+  const out = await buildChartWorkbook(rows, { sourceName: 'plano-sintetico.csv' });
   const bytes = new Uint8Array(await out.blob.arrayBuffer());
   return { ...out, bytes, data: readWorkbookData(bytes) };
 }
@@ -26,15 +26,13 @@ const cell = (sheet: SheetData, ref: string) => sheet.cells.get(ref);
 const value = (sheet: SheetData, ref: string) => sheet.cells.get(ref)?.value ?? null;
 
 describe('chart of accounts: names of the file and of the sheet', () => {
-  it('adds the period when informed', () => {
-    expect(chartFileName('Plano.csv', '11.2026')).toBe('Plano_de_Contas_Plano_11.2026.xlsx');
-    expect(chartFileName('plano.de.contas.CSV', null)).toBe('Plano_de_Contas_plano.de.contas.xlsx');
+  it('takes the name of the CSV, without parameters', () => {
+    expect(chartFileName('Plano.csv')).toBe('Plano_de_Contas_Plano.xlsx');
+    expect(chartFileName('plano.de.contas.CSV')).toBe('Plano_de_Contas_plano.de.contas.xlsx');
     // The prefix is not repeated when the CSV already has it.
-    expect(chartFileName('Plano_de_Contas_Empresa.csv', null)).toBe('Plano_de_Contas_Empresa.xlsx');
-    expect(chartFileName('plano_de_contas_empresa.csv', '11.2026')).toBe('plano_de_contas_empresa_11.2026.xlsx');
-    expect(chartSheetName('11.2026')).toBe('Doc-01-Plano de Contas 11.2026');
-    expect(chartSheetName(null)).toBe('Doc-01-Plano de Contas');
-    expect(chartSheetName('11.2026').length).toBeLessThanOrEqual(31);
+    expect(chartFileName('Plano_de_Contas_Empresa.csv')).toBe('Plano_de_Contas_Empresa.xlsx');
+    expect(chartFileName('plano_de_contas_empresa.csv')).toBe('plano_de_contas_empresa.xlsx');
+    expect(CHART_SHEET_NAME).toBe('Doc-01-Plano de Contas');
   });
 });
 
@@ -42,9 +40,9 @@ describe('chart of accounts: workbook', async () => {
   const { data, fileName, bytes, minDateSerial } = await build();
   const sheet = data.sheets[0]!;
 
-  it('has one sheet, named with the period, and Aptos 10 as the font of the workbook', () => {
-    expect(fileName).toBe('Plano_de_Contas_plano-sintetico_11.2026.xlsx');
-    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas 11.2026']);
+  it('has one sheet, Doc-01-Plano de Contas, and Aptos 10 as the font of the workbook', () => {
+    expect(fileName).toBe('Plano_de_Contas_plano-sintetico.xlsx');
+    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
     expect(data.defaultFont).toEqual({ name: 'Aptos', size: 10 });
     expect(minDateSerial).toBe(37622);
   });
@@ -155,11 +153,6 @@ describe('chart of accounts: workbook', async () => {
     expect(again.bytes).toEqual(bytes);
   });
 
-  it('names the sheet without period when none is informed', async () => {
-    const { data: plain, fileName: name } = await build(null);
-    expect(plain.sheets[0]!.name).toBe('Doc-01-Plano de Contas');
-    expect(name).toBe('Plano_de_Contas_plano-sintetico.xlsx');
-  });
 });
 
 describe('chart of accounts: equivalence with a reference workbook (9.4)', async () => {
@@ -168,7 +161,7 @@ describe('chart of accounts: equivalence with a reference workbook (9.4)', async
   const workbookOf = async (accounts = BASE_ACCOUNTS) => {
     const parsed = parseChartBytes(encodeWindows1252(chartCsv({ accounts })));
     const rows = transformChart(parsed, validateChart(parsed, config), config);
-    const out = await buildChartWorkbook(rows, { sourceName: 'plano-sintetico.csv', period: null });
+    const out = await buildChartWorkbook(rows, { sourceName: 'plano-sintetico.csv' });
     return readWorkbookData(new Uint8Array(await out.blob.arrayBuffer()));
   };
   const base = await workbookOf();

@@ -20,7 +20,7 @@ import type {
 } from './modules/cfgr700';
 import type { Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2Reconciliation, Ct2Summary, Ct2TableFilter, Ct2TableId } from './modules/ct2Integrity';
 import type { ReconciliationAccountDetail, ReconciliationExportOptions, ReconciliationReconciliation, ReconciliationSummary, ReconciliationTableFilter, ReconciliationTableId } from './modules/reconciliation';
-import type { ChartExportOptions, ChartReconciliation, ChartSummary } from './modules/chartOfAccounts';
+import type { ChartReconciliation, ChartSummary } from './modules/chartOfAccounts';
 
 // Types of the CFGR700 module, kept importable from here (docs/MODULOS.md, section 3).
 export { PIPELINE_STAGES } from './modules/cfgr700';
@@ -115,8 +115,6 @@ export interface ExportOptions {
   generatedAt: string;
   /** Conciliador: the justifications of the screen for the competence of the session (the other modules ignore it). */
   conc?: ReconciliationExportOptions;
-  /** Plano de contas: the period of the file and of the sheet (the other modules ignore it). */
-  chart?: ChartExportOptions;
 }
 
 /**

@@ -13,11 +13,11 @@ import {
   CHART_HEIGHTS,
   CHART_MARGINS,
   CHART_MAX_OUTLINE,
+  CHART_SHEET_NAME,
   CHART_SITUATION_COLUMN,
   CHART_TITLE,
   chartFileName,
   chartNote,
-  chartSheetName,
   type ChartColumnKind,
 } from './layout';
 import type { PlanRow } from './transform';
@@ -25,8 +25,6 @@ import type { PlanRow } from './transform';
 export interface ChartWorkbookOptions {
   /** Name of the CSV read (title of row 2 and name of the file). */
   sourceName: string;
-  /** MM.AAAA or null (name of the sheet and of the file). */
-  period: string | null;
 }
 
 /** Style of a data row: synthetic of level 1, synthetic deeper, or analytic (also a class outside the domain). */
@@ -68,7 +66,7 @@ export async function buildChartWorkbook(
   };
 
   const deepest = rows.reduce((max, r) => Math.max(max, r.level ?? 1), 1);
-  const ws = xw.addSheet(chartSheetName(options.period), {
+  const ws = xw.addSheet(CHART_SHEET_NAME, {
     columns: CHART_COLUMNS.map((c) => ({ width: c.width })),
     outline: { maxLevel: Math.min(deepest - 1, CHART_MAX_OUTLINE), summaryBelow: false },
     margins: CHART_MARGINS,
@@ -102,5 +100,5 @@ export async function buildChartWorkbook(
   onProgress(2, steps);
   const blob = await xw.finish();
   onProgress(3, steps);
-  return { blob, fileName: chartFileName(options.sourceName, options.period), minDateSerial: xw.minDateSerial };
+  return { blob, fileName: chartFileName(options.sourceName), minDateSerial: xw.minDateSerial };
 }

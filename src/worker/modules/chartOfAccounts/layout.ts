@@ -73,20 +73,18 @@ export const chartNote = (fileName: string) =>
 /** Page setup of 6.5: A4 landscape fitted to the width, margins in inches. */
 export const CHART_MARGINS = { left: 0.79, right: 0.79, top: 0.98, bottom: 0.98 } as const;
 
-/** Name of the sheet (6.1): with the period when informed. */
-export function chartSheetName(period: string | null): string {
-  return period ? `Doc-01-Plano de Contas ${period}` : 'Doc-01-Plano de Contas';
-}
+/** Name of the sheet (6.1), as in the reference workbook. */
+export const CHART_SHEET_NAME = 'Doc-01-Plano de Contas';
 
 const FILE_PREFIX = 'Plano_de_Contas_';
 
 /**
- * Name of the file (6.1): Plano_de_Contas_{name of the CSV without extension}[_{MM.AAAA}].xlsx; a CSV whose name
- * already starts with the prefix keeps its name (no "Plano_de_Contas_Plano_de_Contas_…").
+ * Name of the file (6.1): Plano_de_Contas_{name of the CSV without extension}.xlsx; a CSV whose name already starts
+ * with the prefix keeps its name (no "Plano_de_Contas_Plano_de_Contas_…").
  */
-export function chartFileName(sourceName: string, period: string | null): string {
+export function chartFileName(sourceName: string): string {
   const dot = sourceName.lastIndexOf('.');
   const base = dot > 0 ? sourceName.slice(0, dot) : sourceName;
   const named = base.toLowerCase().startsWith(FILE_PREFIX.toLowerCase()) ? base : `${FILE_PREFIX}${base}`;
-  return `${named}${period ? `_${period}` : ''}.xlsx`;
+  return `${named}.xlsx`;
 }

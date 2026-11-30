@@ -2,8 +2,8 @@
  * Resumo of the Plano de contas before the download (docs/REGRAS_PLANO_DE_CONTAS.md, section 7, item 3): the verdict,
  * the totals (CT1 accounts, CVD records, synthetic, analytic, blocked), the distribution by level and by SPED nature,
  * the blocking errors and the alerts, each opened to list the accounts and the line of the file, and the file as read
- * (SHA-256, encoding, lines, headers). The card of the workbook comes first: generated and downloaded by itself when
- * nothing blocks (the workspace runs the export), with a button to download it again.
+ * (SHA-256, encoding, lines, headers). The card of the workbook comes first, with the button that downloads it
+ * (only when nothing blocks).
  */
 import type { ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
@@ -83,7 +83,7 @@ export function ChartSummaryView({
   data: ChartReconciliation;
   summary: ChartSummary | null;
   preview: string | null;
-  /** The card of the generated workbook (state of the automatic export). */
+  /** The card of the workbook with its download button (null with a blocking error). */
   workbook: ReactNode;
 }) {
   const f = data.file;
@@ -108,7 +108,7 @@ export function ChartSummaryView({
       <RunStatus
         checks={data.checks}
         tiles={tiles}
-        okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha é gerada e baixada ao fim da leitura."
+        okText="Arquivo lido por inteiro; nenhum erro bloqueante. A planilha está pronta para baixar."
         failText="Há erro bloqueante: a planilha não é gerada enquanto o arquivo não for corrigido. Cada erro abaixo mostra a conta e a linha do arquivo."
       />
       {workbook}

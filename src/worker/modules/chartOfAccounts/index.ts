@@ -2,10 +2,9 @@
  * Plano de contas in the worker (docs/REGRAS_PLANO_DE_CONTAS.md): the ingestion reads, validates and transforms the CSV
  * (ingest.ts); the session keeps only the rows of the workbook and exports it. A blocking validation that failed stops
  * the export with no way to confirm it (section 4.1: the workbook is not generated), unlike the invariants of the other
- * modules. The period of the export (MM.AAAA) names the file and the sheet.
+ * modules. No parameters: the workbook is a conversion and formatting of the file.
  */
 import { readChartConfig } from '../../../config/chartOfAccountsSchema';
-import { isChartPeriod } from '../../../shared/modules/chartOfAccounts';
 import { assertExportableDates, blockingFailures } from '../../export/common/guards';
 import type { ModuleSession, WorkerModule } from '../types';
 import { ingestChart, type ChartIngested } from './ingest';
@@ -20,12 +19,11 @@ export const chartOfAccountsWorker: WorkerModule = {
       const state = await ingestChart(inputs, config, post, options);
       const session: ModuleSession & { readonly state: ChartIngested } = {
         state,
-        async export(exportOptions, onProgress) {
+        // The common options of the export (scope, language, confirmation) do not apply: one workbook, in Portuguese.
+        async export(_options, onProgress) {
           const failures = blockingFailures(state.reconciliation.checks);
           if (failures.length > 0 || !state.rows) return { blocked: failures };
-          const period = exportOptions.chart?.period ?? null;
-          if (period !== null && !isChartPeriod(period)) throw new Error(`período "${period}" inválido; use MM.AAAA (ex.: 11.2026) ou deixe em branco.`);
-          const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName, period }, onProgress);
+          const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName }, onProgress);
           assertExportableDates(out.minDateSerial, 'Plano de contas');
           return { blob: out.blob, fileName: out.fileName };
         },

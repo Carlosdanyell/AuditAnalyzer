@@ -7,7 +7,6 @@
  *   {
  *     "csv": "plano.csv",                     // in local/plano-de-contas/ (PLANO_CSV_REAL takes precedence)
  *     "referencia": "plano-referencia.xlsx",  // optional; equivalence of 9.4 (PLANO_XLSX_REF takes precedence)
- *     "periodo": null,                        // MM.AAAA of the export compared, or null
  *     "contagens": {                          // 9.2; every key optional
  *       "ct1": 0, "cvd": 0, "sinteticas": 0, "analiticas": 0, "devedoras": 0, "credoras": 0, "ativas": 0, "bloqueadas": 0,
  *       "niveis": { "1": 0 }, "niveisPorTipo": { "4": { "sinteticas": 0, "analiticas": 0 } }, "sped": { "01": 0 },
@@ -46,7 +45,6 @@ interface Sample {
 interface Golden {
   csv?: string;
   referencia?: string;
-  periodo?: string | null;
   contagens?: {
     ct1?: number;
     cvd?: number;
@@ -80,7 +78,7 @@ async function run() {
   const blob = await openAsBlob(csvPath!);
   const state = await ingestChart([{ name: basename(csvPath!), blob }], chartDefaultConfig(), () => {});
   if (!state.rows) throw new Error(`Erros bloqueantes no arquivo real: ${state.reconciliation.checks.filter((c) => !c.passed && c.severity === 'error').map((c) => c.id).join(', ')}`);
-  const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName, period: golden?.periodo ?? null });
+  const out = await buildChartWorkbook(state.rows, { sourceName: state.sourceName });
   return { state, workbook: readWorkbookData(new Uint8Array(await out.blob.arrayBuffer())) };
 }
 

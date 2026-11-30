@@ -190,14 +190,36 @@
   margin: 0;
 }
 
-.next {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 
 .fieldError {
   font-weight: 400;
   color: var(--error);
+}
+
+/* The workbook card at the top of the Resumo: icon, text and the download button. */
+.download {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.downloadIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.downloadText {
+  flex: 1;
+  min-width: 240px;
+}
+
+.downloadText p {
+  margin: 4px 0 0;
 }

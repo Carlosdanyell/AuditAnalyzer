@@ -511,8 +511,7 @@
             <li>Um único <code>.csv</code> por análise, separado por ponto e vírgula, em ANSI (windows-1252) ou UTF-8; a codificação é detectada e mostrada no Resumo, com o SHA-256 do arquivo.</li>
             <li>A primeira coluna diz o tipo da linha: <code>0</code> controle (<code>0;CT1;CVD</code>), <code>1</code> CT1, <code>2</code> CVD. Os cabeçalhos são achados pelo conteúdo (CT1_FILIAL ou CVD_FILIAL na segunda coluna) e os campos, pelo nome: a ordem das colunas pode mudar entre versões do Protheus.</li>
             <li>O <strong>nível</strong> é a profundidade na cadeia de contas superiores (CT1_CTASUP), não o tamanho do código: <code>90001001</code> abaixo de <code>9 → 900 → 90001</code> é nível 4.</li>
-            <li><strong>Nada a configurar:</strong> carregue o CSV e clique em Analisar. Sem erro bloqueante, a planilha é gerada e baixada ao fim da leitura; o Resumo mostra "Planilha pronta e baixada" e o botão <strong>Baixar novamente</strong>.</li>
-            <li>O período (MM.AAAA) é opcional: para tê-lo no nome da aba e do arquivo, gere de novo na <strong>Exportação</strong> (o CSV não traz data-base).</li>
+            <li><strong>Nada a configurar:</strong> carregue o CSV e clique em Analisar. A tela mostra a análise; sem erro bloqueante, o botão <strong>Baixar planilha</strong>, no topo, baixa o arquivo quando você quiser (e pode baixar de novo).</li>
           </ul>
         </section>
 
@@ -528,9 +527,9 @@
         <section id="pc-planilha">
           <h2>4. A planilha</h2>
           <ul>
-            <li>Uma aba, <strong>Doc-01-Plano de Contas</strong> (com o período, se informado), 22 colunas: conta, descrição, nível, tipo, natureza do saldo, conta superior, código reduzido, natureza SPED, situação, datas de bloqueio, dígito, centro de custo, item e classe de valor (Sim/Não), início da existência, conta referencial, conta referencial superior, código do plano e descrição complementar.</li>
+            <li>Uma aba, <strong>Doc-01-Plano de Contas</strong>, 22 colunas: conta, descrição, nível, tipo, natureza do saldo, conta superior, código reduzido, natureza SPED, situação, datas de bloqueio, dígito, centro de custo, item e classe de valor (Sim/Não), início da existência, conta referencial, conta referencial superior, código do plano e descrição complementar.</li>
             <li>Códigos de conta e o código reduzido são gravados como texto (zeros à esquerda preservados); as datas, como datas do Excel. Contas bloqueadas têm a situação em vermelho.</li>
-            <li>Valores, sem fórmulas. Nome do arquivo: <code>Plano_de_Contas_&lt;nome do CSV&gt;[_MM.AAAA].xlsx</code>.</li>
+            <li>Valores, sem fórmulas. Nome do arquivo: <code>Plano_de_Contas_&lt;nome do CSV&gt;.xlsx</code> (sem repetir o prefixo se o CSV já o tiver).</li>
           </ul>
         </section>
 

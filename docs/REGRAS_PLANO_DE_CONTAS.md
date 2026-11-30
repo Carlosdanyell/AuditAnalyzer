@@ -1,7 +1,8 @@
 # Regras do módulo Plano de contas (`chartOfAccounts`)
 
 > Recebe o CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD), valida a integridade do arquivo e gera a
-> planilha no padrão da aba **"Doc-01-Plano de Contas"**, sem nada a configurar: importar o CSV e a planilha sai pronta.
+> planilha no padrão da aba **"Doc-01-Plano de Contas"**. É uma conversão e formatação do arquivo: **nenhum parâmetro**
+> (sem período, idioma ou opção de exportação); importar o CSV, conferir a análise e baixar a planilha.
 > Situação: **em uso** desde 30/11/2026, conferido com o arquivo real (seção 9). Números de referência reais e arquivos
 > reais ficam em `local/plano-de-contas/` (fora do git).
 
@@ -150,12 +151,13 @@ gerada). Exemplo: `9 → 900 → 90001 → 90001001` dá níveis 1 a 4, embora `
 
 | Item | Valor |
 |---|---|
-| Arquivo | `Plano_de_Contas_{nome do CSV sem extensão}[_{MM.AAAA}].xlsx`; se o nome do CSV já começa com `Plano_de_Contas_`, o prefixo não se repete |
-| Aba (única) | `Doc-01-Plano de Contas {MM.AAAA}` com período; `Doc-01-Plano de Contas` sem |
+| Arquivo | `Plano_de_Contas_{nome do CSV sem extensão}.xlsx`; se o nome do CSV já começa com `Plano_de_Contas_`, o prefixo não se repete |
+| Aba (única) | `Doc-01-Plano de Contas` |
 | Fonte padrão | Aptos 10 |
 
-O período é opcional e informado na **Exportação** (validado `MM.AAAA`, mês 01 a 12), porque só afeta os nomes. Não há
-aba Rastreabilidade: a especificação pede uma aba só; o SHA-256 do CSV fica no Resumo da tela.
+**Decisão D-3 (30/11/2026, do usuário):** sem nenhuma parametrização. O período (MM.AAAA) opcional da especificação
+saiu da tela; a aba tem o nome da planilha de referência. Não há aba Rastreabilidade: a especificação pede uma aba só;
+o SHA-256 do CSV fica no Resumo da tela.
 
 ### 6.2 Títulos
 
@@ -208,15 +210,15 @@ e sem autofiltro.
 
 1. **Arquivos:** área de arrastar e soltar, só `.csv`, um arquivo.
 2. **Processamento** no worker, com quatro etapas: conferência do arquivo (SHA-256 e decodificação), leitura, validação,
-   transformação. A geração do XLSX tem o próprio progresso na Exportação.
+   transformação.
 3. **Resumo** (visão Reconciliação): veredito, erros bloqueantes e alertas (cada um abre a lista com linha e contas),
    totais (contas, CVD, sintéticas, analíticas, devedoras, credoras, ativas, bloqueadas, datas de bloqueio, descrição
    complementar, conta referencial), distribuição por nível (com sintéticas e analíticas) e por natureza SPED, e o
    arquivo lido (SHA-256, codificação, linhas, cabeçalhos). Indicadores-chave na faixa do topo.
-4. **Planilha pronta, sem configurar nada:** sem erro bloqueante, a planilha é gerada e baixada assim que a análise
-   termina (uma vez por análise), sem período; o Resumo mostra "Planilha pronta e baixada" e o botão "Baixar
-   novamente". A **Exportação** continua para quem quiser o período (MM.AAAA, opcional) no nome da aba e do arquivo;
-   só português; "Gerar planilha" desabilitado com erro bloqueante ou período inválido.
+4. **Baixar a planilha:** no topo do Resumo, o cartão "Planilha Doc-01-Plano de Contas" com o botão **Baixar planilha**
+   (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é gerada a cada clique
+   (menos de um segundo). Com erro bloqueante o cartão não aparece. O módulo não tem a visão Exportação
+   (`features.export = false`).
 5. **Nova análise** encerra o worker e descarta os dados lidos (a lista de arquivos fica; troque o arquivo e analise).
 
 ## 8. Testes
@@ -246,8 +248,7 @@ referência em `PLANO_XLSX_REF` ou no golden; pula sem o CSV. As falhas citam s�
 **Conferência de 30/11/2026 com o arquivo real** (CSV e planilha de referência do usuário, em `local/`): todos os
 números de controle da 9.2 e as sete amostras da 9.3 batem; a equivalência da 9.4 dá **0 divergências** em todas as
 linhas e colunas (valores, negrito, cor da fonte, preenchimento, formato de número, alinhamento, recuo, agrupamento,
-alturas e larguras), também com o arquivo baixado pela tela no navegador (0,3 s do clique em Analisar ao download, sem
-requisição de rede). Diferença conhecida fora do comparador: a referência ajusta a impressão a uma página inteira; o
+alturas e larguras), também com o arquivo baixado pela tela no navegador (sem requisição de rede). Diferença conhecida fora do comparador: a referência ajusta a impressão a uma página inteira; o
 módulo, à largura de uma página (6.5).
 
 ## 10. Fora de escopo

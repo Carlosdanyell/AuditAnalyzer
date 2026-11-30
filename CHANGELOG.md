@@ -9,8 +9,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   (tabelas CT1 + CVD; ANSI ou UTF-8; campos pelo nome do cabeçalho), valida (erros bloqueantes E01–E07, alertas
   A01–A09, cada um com a conta e a linha do arquivo) e gera a planilha "Doc-01-Plano de Contas": uma aba, contas
   sintéticas destacadas, descrição recuada pelo nível, estrutura de tópicos com o botão na linha sintética, códigos como
-  texto e datas sem fuso. Importar o CSV basta: sem erro bloqueante, a planilha é gerada e baixada ao fim da análise
-  (botão "Baixar novamente" no Resumo); com erro bloqueante ela não é gerada. Período (MM.AAAA) opcional na Exportação.
+  texto e datas sem fuso. Sem nenhum parâmetro: importar o CSV, conferir a análise e baixar a planilha pelo botão do
+  Resumo; com erro bloqueante ela não é gerada.
   Conferido em 30/11/2026 com o arquivo real: números de controle, amostras e 0 divergências célula a célula com a
   planilha de referência.
   Regras em `docs/REGRAS_PLANO_DE_CONTAS.md`.

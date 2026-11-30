@@ -6,7 +6,7 @@ import { cfgr700Module } from '../../src/modules/cfgr700/module';
 import { reconciliationModule } from '../../src/modules/reconciliation/module';
 import { getModule, suggestModule } from '../../src/modules/registry';
 import type { AvailableModule } from '../../src/modules/types';
-import { isChartPeriod, isChartReconciliation, isChartSummary, type ChartReconciliation, type ChartSummary } from '../../src/shared/modules/chartOfAccounts';
+import { isChartReconciliation, isChartSummary, type ChartReconciliation, type ChartSummary } from '../../src/shared/modules/chartOfAccounts';
 import type { Command, WorkerEvent } from '../../src/shared/protocol';
 import { createCommandHandler } from '../../src/worker/handler';
 import { probeWorkbook } from '../../src/worker/ingest/probe';
@@ -14,22 +14,18 @@ import { readWorkbookData } from '../support/xlsxStyles';
 import { BASE_EXPECTED, chartCsv, chartFile, withAccount } from '../synthetic/chartOfAccountsFixture';
 
 describe('descriptor of the Plano de contas', () => {
-  it('is registered with the export only, one .csv, its stages and its own help section', () => {
+  it('is registered with the Resumo only (download there, no Exportação), one .csv, its stages and its own help section', () => {
     const m = chartOfAccountsModule;
     expect(getModule('chartOfAccounts')).toBe(m);
     expect(m).toMatchObject({ status: 'available', id: 'chartOfAccounts', title: 'Plano de contas', shortTitle: 'CT1', helpAnchor: 'chartOfAccounts', icon: 'accounts' });
     expect(m.accepts).toEqual({ extensions: ['.csv'], maxFiles: 1 });
-    expect(m.features).toEqual({ panel: false, findings: false, tables: false, justifications: false, export: true });
+    expect(m.features).toEqual({ panel: false, findings: false, tables: false, justifications: false, export: false });
     expect(m.progress.stages.map((s) => s.id)).toEqual(['fileCheck', 'rows', 'checks', 'transform']);
     expect(m.config.saved).toBe(false);
     expect(m.config.defaults()).toEqual(chartDefaultConfig());
     expect(m.preview).toBeNull();
   });
 
-  it('validates the period MM.AAAA', () => {
-    for (const ok of ['01.2026', '11.2026', '12.1999']) expect(isChartPeriod(ok), ok).toBe(true);
-    for (const bad of ['13.2026', '00.2026', '1.2026', '11/2026', '11.26', ' 11.2026', '']) expect(isChartPeriod(bad), bad).toBe(false);
-  });
 });
 
 describe('probe of the start screen', () => {
@@ -59,9 +55,9 @@ async function session(file: File = chartFile()) {
   const events: WorkerEvent[] = [];
   const handle = createCommandHandler((e) => events.push(e));
   await handle({ type: 'ingest', module: 'chartOfAccounts', files: [file], config: chartDefaultConfig() });
-  const exportWith = async (chart: { period: string | null } | undefined, confirmFailures = false) => {
+  const exportWith = async (confirmFailures = false) => {
     const before = events.length;
-    const command: Command = { type: 'export', requestId: 7, options: { scope: 0, language: 'pt', confirmFailures, generatedAt: '25/11/2026 10:00:00', ...(chart && { chart }) } };
+    const command: Command = { type: 'export', requestId: 7, options: { scope: 0, language: 'pt', confirmFailures, generatedAt: '25/11/2026 10:00:00' } };
     await handle(command);
     return events.slice(before).filter((e) => e.type !== 'progress');
   };
@@ -85,19 +81,12 @@ describe('the module in the worker', () => {
     expect(ready.summary).toMatchObject({ accounts: BASE_EXPECTED.accounts, synthetic: BASE_EXPECTED.synthetic, blocking: 0 });
   });
 
-  it('exports the workbook with the period in the names; none when the period is left out', async () => {
+  it('exports the workbook without parameters: one sheet, named after the CSV', async () => {
     const { exportWith } = await session();
-    const [withPeriod] = await exportWith({ period: '11.2026' });
-    expect(withPeriod).toMatchObject({ type: 'exported', fileName: 'Plano_de_Contas_plano-sintetico_11.2026.xlsx' });
-    const data = readWorkbookData(new Uint8Array(await (withPeriod as { blob: Blob }).blob.arrayBuffer()));
-    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas 11.2026']);
-    const [plain] = await exportWith(undefined);
-    expect(plain).toMatchObject({ type: 'exported', fileName: 'Plano_de_Contas_plano-sintetico.xlsx' });
-  });
-
-  it('refuses an invalid period', async () => {
-    const { exportWith } = await session();
-    expect(await exportWith({ period: '13.2026' })).toEqual([{ type: 'error', stage: 'export', requestId: 7, message: expect.stringContaining('MM.AAAA') }]);
+    const [answer] = await exportWith();
+    expect(answer).toMatchObject({ type: 'exported', fileName: 'Plano_de_Contas_plano-sintetico.xlsx' });
+    const data = readWorkbookData(new Uint8Array(await (answer as { blob: Blob }).blob.arrayBuffer()));
+    expect(data.sheets.map((s) => s.name)).toEqual(['Doc-01-Plano de Contas']);
   });
 
   it('never exports with a blocking error, even when confirmed, and shows the account and the line', async () => {
@@ -106,7 +95,7 @@ describe('the module in the worker', () => {
     const e05 = recon.data.issues.find((i) => i.code === 'E05')!;
     expect(e05.occurrences).toEqual([{ line: 13, accounts: ['11103', '119'], text: expect.any(String) }]);
     for (const confirm of [false, true]) {
-      const [answer] = await exportWith({ period: null }, confirm);
+      const [answer] = await exportWith(confirm);
       expect(answer).toMatchObject({ type: 'exportBlocked', failures: [{ id: 'E05', passed: false, severity: 'error' }] });
     }
   });

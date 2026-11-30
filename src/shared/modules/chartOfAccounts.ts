@@ -1,7 +1,8 @@
 /**
  * Shared types of the module Plano de contas (`chartOfAccounts`, docs/REGRAS_PLANO_DE_CONTAS.md): the CSV of the chart
  * of accounts exported by the Protheus (tables CT1 and CVD), its validations (E01 to E07 block, A01 to A09 warn), the
- * summary shown before the download and the options of the export. Payloads carry `module: 'chartOfAccounts'`.
+ * summary shown before the download. No parameters: the workbook is a conversion and formatting of the file.
+ * Payloads carry `module: 'chartOfAccounts'`.
  */
 import type { Alert, CheckResult, Stage } from '../protocol';
 
@@ -126,19 +127,6 @@ export interface ChartSummary {
   sped: ChartSpedCount[];
   /** Blocking validations failed: the workbook cannot be generated. */
   blocking: number;
-}
-
-/** Options of the export of the plan (Exportação): the period of the name of the file and of the sheet. */
-export interface ChartExportOptions {
-  /** MM.AAAA, or null. */
-  period: string | null;
-}
-
-/** MM.AAAA with a month from 01 to 12 (section 6.1). */
-export const CHART_PERIOD_PATTERN = /^(0[1-9]|1[0-2])\.\d{4}$/;
-
-export function isChartPeriod(text: string): boolean {
-  return CHART_PERIOD_PATTERN.test(text);
 }
 
 export function isChartReconciliation(r: { module?: unknown } | object): r is ChartReconciliation {

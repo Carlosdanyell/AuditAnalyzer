@@ -2,7 +2,8 @@
  * Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md): reads the CSV of the chart of accounts exported by the Protheus
  * (tables CT1 + CVD), validates it (E01–E07 block, A01–A09 warn) and generates the workbook "Doc-01-Plano de Contas",
  * with the hierarchy grouped by level. Runs with the versioned configuration (domains of the coded fields), without a
- * Configuração screen: import the CSV and the workbook is ready (generated and downloaded at the end of the analysis).
+ * Configuração screen and no parameters (a conversion and formatting of the file): import the CSV, see the analysis and
+ * download the workbook from the Resumo.
  * Out of preview since the check with the real file on 30/11/2026: control figures, samples and the reference workbook
  * cell by cell, with no divergence.
  */
@@ -36,19 +37,20 @@ export const chartOfAccountsModule: AvailableModule<ChartConfig> = {
     headingDescription: 'CSV do plano de contas exportado do Protheus',
     uploadTitle: 'Carregue o plano de contas',
     uploadDescription:
-      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), como sai do sistema. Clique em Analisar: sem erro bloqueante, a planilha é gerada e baixada ao fim da leitura, sem nada a configurar.',
+      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), como sai do sistema. Clique em Analisar, confira o resumo e baixe a planilha. Nada a configurar.',
     dropTitle: 'Arraste o CSV do plano de contas aqui',
     guide: [
       { title: 'Carregue', text: 'o CSV do plano de contas (CT1 + CVD), como o Protheus o exporta.' },
       { title: 'Confira', text: 'os totais, a distribuição por nível e por natureza SPED, os erros bloqueantes e os alertas, com a conta e a linha de cada um.' },
-      { title: 'Receba', text: 'a planilha Doc-01-Plano de Contas, baixada ao fim da leitura quando não há erro bloqueante.' },
+      { title: 'Baixe', text: 'a planilha Doc-01-Plano de Contas pelo botão do Resumo, liberado quando não há erro bloqueante.' },
     ],
   },
   progress: { stages: CHART_STAGES.map((id: Stage & keyof typeof LABELS) => ({ id, label: LABELS[id] })), perFile: 2 },
   // The worker refuses another extension and more than one file too (src/worker/modules/chartOfAccounts/ingest.ts).
   accepts: { extensions: ['.csv'], maxFiles: 1 },
   helpAnchor: 'chartOfAccounts',
-  features: { panel: false, findings: false, tables: false, justifications: false, export: true },
+  // The workbook is downloaded from the Resumo: no Exportação view, nothing to choose.
+  features: { panel: false, findings: false, tables: false, justifications: false, export: false },
   config: { defaults: chartDefaultConfig, read: readChartConfig, saved: false },
   // The probe reads a delimited export of the system as text (src/worker/ingest/probe.ts): it is this file when the
   // CT1 is among its tables.
