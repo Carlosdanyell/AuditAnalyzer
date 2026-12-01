@@ -4,7 +4,7 @@
  * same pass as the extraction files (readSheet), kept in the worker's memory with the Base and never stored. The
  * rules of the tests (CHART_RULES, sideFails) are pure and shared by the analysis and the reasons.
  */
-import { CT2_CHART_FLAGS, CT2_ENTITY_PAIRS, type CT2_CHART_TESTS, type Ct2ChartFlag, type Ct2IntegrityConfig } from '../../../config/ct2IntegritySchema';
+import { CT2_CHART_FLAGS, CT2_CHART_FLAG_TESTS, CT2_ENTITY_PAIRS, type Ct2ChartFlag, type Ct2IntegrityConfig, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
 import type { ChartHeaderMatch } from '../../../modules/ct2Integrity/header';
 import type { CellText } from '../../ingest/readSheet';
 import { CellKind, type ParsedRow } from '../../ingest/sheetStream';
@@ -13,7 +13,9 @@ import type { TextField } from './store';
 /** A flag of an account: yes, no, or unknown (blank, another value, or an account repeated with other flags). */
 export type ChartValue = 'yes' | 'no' | null;
 export type ChartFlags = Record<Ct2ChartFlag, ChartValue>;
-export type Ct2ChartTest = (typeof CT2_CHART_TESTS)[number];
+/** The chart tests that read a flag of the account (C1-C5; C6 only looks for the account). */
+export type Ct2ChartTest = (typeof CT2_CHART_FLAG_TESTS)[number];
+export const isChartFlagTest = (code: Ct2TestCode): code is Ct2ChartTest => (CT2_CHART_FLAG_TESTS as readonly Ct2TestCode[]).includes(code);
 
 export interface Ct2Chart {
   /** Flags of each distinct account, by its exact text (trimmed), in reading order. */

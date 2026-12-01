@@ -36,7 +36,7 @@ export const ct2IntegrityModule: AvailableModule<Ct2IntegrityConfig> = {
     headingDescription: 'Lançamentos contábeis exportados da tabela CT2 do Protheus',
     uploadTitle: 'Carregue as extrações da CT2',
     uploadDescription:
-      'Uma ou mais extrações da tabela CT2, em .xlsx ou no XML gerado pelo Protheus (também dentro de um .zip). Com mais de um arquivo (por exemplo, meses seguidos), as linhas são unidas numa base só. Junte o plano de contas (CT1) à lista para os testes de centro de custo, item contábil e classe de valor (C1 a C5).',
+      'Uma ou mais extrações da tabela CT2, em .xlsx ou no XML gerado pelo Protheus (também dentro de um .zip). Com mais de um arquivo (por exemplo, meses seguidos), as linhas são unidas numa base só. Junte o plano de contas (CT1) à lista para os testes de centro de custo, item contábil e classe de valor (C1 a C5) e de conta fora do plano (C6).',
     dropTitle: 'Arraste os arquivos da CT2 aqui',
     guide: [
       { title: 'Carregue', text: 'as extrações da CT2, com os títulos das colunas nas primeiras linhas da aba, e, se quiser, o plano de contas na mesma lista.' },

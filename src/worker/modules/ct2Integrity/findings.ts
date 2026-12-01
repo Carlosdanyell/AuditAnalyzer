@@ -66,7 +66,7 @@ export function findingLabel(base: Ct2Ingested, a: Ct2Analysis, level: ItemLevel
 
 /**
  * Reason of an occurrence of a test (section 3.5): I3a/I3b with the account and the entities that differ, I4a with the
- * value generated and the manual lines of the document, I4b/I4c with the origin of the line, C1-C5 with the account and
+ * value generated and the manual lines of the document, I4b/I4c with the origin of the line, C1-C6 with the account and
  * the entity of each side that fails; the others a short description of the condition with its values. `item` is the
  * item of the level of the test.
  */
@@ -139,6 +139,20 @@ export function findingReason(base: Ct2Ingested, a: Ct2Analysis, code: Ct2TestCo
         const flags = applies && account !== '' ? base.chart?.accounts.get(account) : undefined;
         if (!sideFails(rule, flags, entity)) return [];
         return [`Conta ${mark} ${account} ${CHART_NEED[code]}; ${a.titles[entityField]} ${rule.fails === 'empty' ? 'vazio' : entity}`];
+      });
+      return parts.join('; ');
+    }
+    case 'C6': {
+      // The sides whose account the chart does not have, debit first: "Conta D <conta> fora do plano de contas".
+      const sides = lineSides(base.store.entryType.get(i));
+      const parts = (
+        [
+          ['D', sides.debit, 'debitAccount'],
+          ['C', sides.credit, 'creditAccount'],
+        ] as const
+      ).flatMap(([mark, applies, accountField]) => {
+        const account = text(accountField);
+        return applies && account !== '' && base.chart && !base.chart.accounts.has(account) ? [`Conta ${mark} ${account} fora do plano de contas`] : [];
       });
       return parts.join('; ');
     }

@@ -63,10 +63,18 @@ function columnsBeforeV3(): Record<string, unknown> {
   return columns;
 }
 
-/** The default configuration as version 4 wrote it: E3 (balance type) as Alerta. */
-export function ct2ConfigV4(): Record<string, unknown> {
+/** The default configuration as version 5 wrote it: without C6 (account not in the chart). */
+export function ct2ConfigV5(): Record<string, unknown> {
   const c = ct2DefaultConfig();
-  return { ...c, schemaVersion: 4, tests: { ...c.tests, E3: { enabled: true, severity: 'warning' } } };
+  const { C6: _c6, ...tests } = c.tests;
+  void _c6;
+  return { ...c, schemaVersion: 5, tests };
+}
+
+/** The default configuration as version 4 wrote it: E3 (balance type) as Alerta, without C6. */
+export function ct2ConfigV4(): Record<string, unknown> {
+  const v5 = ct2ConfigV5();
+  return { ...v5, schemaVersion: 4, tests: { ...(v5.tests as object), E3: { enabled: true, severity: 'warning' } } };
 }
 
 /** Tests added by version 4: those against the chart of accounts. */

@@ -173,25 +173,29 @@ export const CHART_ROWS: Ct2Row[] = [
   at('000111', { itemCredit: 'IT02' }), // C4: credit side
   at('000112', { valueClassCredit: 'CV01' }), // C5: credit side
   at('000113', { creditAccount: '11101001', debitAccount: '21101001', costCenterDebit: 'CC03', valueClassDebit: 'CV02' }), // C3 and C5: debit side
-  at('000114', { debitAccount: '99999999' }), // not in the chart
-  at('000115', { creditAccount: '99999998', debitAccount: '41101002' }), // not in the chart; conflicting flags
+  at('000114', { debitAccount: '99999999' }), // C6: debit side not in the chart
+  at('000115', { creditAccount: '99999998', debitAccount: '41101002' }), // C6: credit side not in the chart; conflicting flags
   at('000116', { debitAccount: '51101001' }), // unknown flags
   at('000117', { debitAccount: '41101001' }), // C1: repeated with the same flags
   at('000118', { debitAccount: '61101001' }), // C1: numeric account in the chart
   at('000119', { debitAccount: '71101001', itemDebit: 'IT03' }), // C1 by the code 1, C4 by the code 2
+  at('000120', { debitAccount: '99999996', creditAccount: '99999995' }), // C6: both sides (01/12/2026)
+  debitOnly('000121', '001', { debitAccount: '11101001', creditAccount: '99999997' }), // a debit line: its credit side is never checked (no C6; I1)
+  creditOnly('000121', '002', { creditAccount: '11101001' }),
 ];
 
 /** The occurrences expected ("document-line"), by test. */
-export const CHART_OCCURRENCES: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5', string[]> = {
+export const CHART_OCCURRENCES: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6', string[]> = {
   C1: ['000102-001', '000103-001', '000104-001', '000106-001', '000117-001', '000118-001', '000119-001'],
   C2: ['000109-001'],
   C3: ['000110-001', '000113-001'],
   C4: ['000111-001', '000119-001'],
   C5: ['000112-001', '000113-001'],
+  C6: ['000114-001', '000115-001', '000120-001'],
 };
 
 /** The reasons of the occurrences, in the same order. */
-export const CHART_REASONS: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5', string[]> = {
+export const CHART_REASONS: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6', string[]> = {
   C1: [
     'Conta D 31101001 exige centro de custo; C Custo Deb vazio',
     'Conta C 31101001 exige centro de custo; C Custo Crd vazio',
@@ -205,4 +209,5 @@ export const CHART_REASONS: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5', string[]> =
   C3: ['Conta C 21101001 não aceita centro de custo; C Custo Crd CC02', 'Conta D 21101001 não aceita centro de custo; C Custo Deb CC03'],
   C4: ['Conta C 21101001 não aceita item contábil; Item Credito IT02', 'Conta D 71101001 não aceita item contábil; Item Debito IT03'],
   C5: ['Conta C 21101001 não aceita classe de valor; Cl Vlr Cred CV01', 'Conta D 21101001 não aceita classe de valor; Cl Vlr Deb CV02'],
+  C6: ['Conta D 99999999 fora do plano de contas', 'Conta C 99999998 fora do plano de contas', 'Conta D 99999996 fora do plano de contas; Conta C 99999995 fora do plano de contas'],
 };

@@ -60,6 +60,8 @@ export const CT2_TEST_INFO: Record<Ct2TestCode, Ct2TestInfo> = {
   C3: { level: 'line', label: 'Centro de custo informado em conta que não aceita' },
   C4: { level: 'line', label: 'Item contábil informado em conta que não aceita' },
   C5: { level: 'line', label: 'Classe de valor informada em conta que não aceita' },
+  // An account the chart does not have: an outdated chart or an entry in an invalid account (01/12/2026).
+  C6: { level: 'line', label: 'Conta fora do plano de contas' },
   P1: { level: 'profile', label: 'Linhas e valores por rotina e por lançamento padrão' },
   P2: { level: 'profile', label: 'Linhas e valores por origem (Lcto Manual?)' },
   P3: { level: 'document', label: 'Seq CTK repetido entre documentos ou mais de um no documento' },

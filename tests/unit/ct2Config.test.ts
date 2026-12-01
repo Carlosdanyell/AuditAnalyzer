@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../../src/config/schema';
 import { CT2_CHART_FIELDS, CT2_FIELDS, CT2_TESTS, ct2DefaultConfig, readCt2Config } from '../../src/config/ct2IntegritySchema';
-import { ct2ConfigV1, ct2ConfigV2, ct2ConfigV3 } from '../synthetic/ct2Fixtures';
+import { ct2ConfigV1, ct2ConfigV2, ct2ConfigV3, ct2ConfigV4, ct2ConfigV5 } from '../synthetic/ct2Fixtures';
 
 /** Configuration of the CT2 integrity module (docs/REGRAS_CT2_INTEGRIDADE.md, sections 2-6). */
 describe('CT2 integrity configuration', () => {
   it('has a valid default with the 26 columns of section 2, twelve of them mandatory', () => {
     const c = ct2DefaultConfig();
-    expect(c.schemaVersion).toBe(5);
+    expect(c.schemaVersion).toBe(6);
     expect(Object.keys(c.columns)).toEqual([...CT2_FIELDS]);
     expect(Object.entries(c.columns).filter(([, col]) => col.required).map(([f]) => f)).toEqual([
       'date', 'batch', 'subBatch', 'document', 'line', 'balanceType', 'currency', 'entryType', 'debitAccount', 'creditAccount', 'amount', 'history',
@@ -88,13 +88,13 @@ describe('CT2 integrity configuration', () => {
   it('has the tests of section 6 with the default severities, all enabled', () => {
     const c = ct2DefaultConfig();
     expect(Object.keys(c.tests)).toEqual([...CT2_TESTS]);
-    expect(CT2_TESTS).toHaveLength(28);
+    expect(CT2_TESTS).toHaveLength(29);
     const severity = Object.fromEntries(Object.entries(c.tests).map(([code, t]) => [code, t.severity]));
     expect(severity).toEqual({
       B1: 'error', B2: 'error', B3: 'error', B4: 'info', B5: 'warning',
       I1: 'error', I2: 'error', I3a: 'info', I3b: 'warning', I4a: 'info', I4b: 'info', I4c: 'warning', I5: 'warning',
       E1: 'error', E2: 'info', E3: 'info', E4: 'warning', E5: 'error', E6: 'info',
-      C1: 'warning', C2: 'warning', C3: 'warning', C4: 'warning', C5: 'warning',
+      C1: 'warning', C2: 'warning', C3: 'warning', C4: 'warning', C5: 'warning', C6: 'warning',
       P1: 'info', P2: 'info', P3: 'info', P4: 'info',
     });
     expect(Object.values(c.tests).every((t) => t.enabled)).toBe(true);
@@ -160,7 +160,7 @@ describe('CT2 integrity configuration', () => {
     });
     expect([chart.yes, chart.no]).toEqual([['Sim', '1'], ['Não', '2']]);
     // The C tests come after E6, before the profile.
-    expect(CT2_TESTS.slice(18, 25)).toEqual(['E6', 'C1', 'C2', 'C3', 'C4', 'C5', 'P1']);
+    expect(CT2_TESTS.slice(18, 26)).toEqual(['E6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'P1']);
   });
 
   it('refuses a chart title used by two columns and a value that is both yes and no', () => {
@@ -180,6 +180,29 @@ describe('CT2 integrity configuration', () => {
     const shared = ct2DefaultConfig();
     shared.chart.columns.account.aliases = ['Cta Debito'];
     expect(readCt2Config(shared).ok).toBe(true);
+  });
+
+  it('migrates versions 4 and 5 to version 6: C6 (account not in the chart) on, as Alerta, right after C5 (01/12/2026)', () => {
+    for (const [from, input] of [
+      [5, ct2ConfigV5()],
+      [4, ct2ConfigV4()],
+    ] as const) {
+      expect('C6' in (input.tests as object)).toBe(false);
+      const read = readCt2Config(input);
+      expect(read.ok && read.migratedFrom, String(from)).toBe(from);
+      if (!read.ok) return;
+      // Version 4 also takes E3 from Alerta to Info (version 5): the result is the default.
+      expect(read.config, String(from)).toEqual(ct2DefaultConfig());
+      expect(Object.keys(read.config.tests), String(from)).toEqual([...CT2_TESTS]);
+    }
+    // A choice of the user in version 5 is kept; C6 takes the default.
+    const off = ct2ConfigV5();
+    (off.tests as Record<string, { enabled: boolean }>).C1!.enabled = false;
+    const read = readCt2Config(off);
+    expect(read.ok && [read.config.tests.C1, read.config.tests.C6]).toEqual([
+      { enabled: false, severity: 'warning' },
+      { enabled: true, severity: 'warning' },
+    ]);
   });
 
   it('migrates version 3 to version 4: the C tests and the chart from the defaults, everything else kept', () => {

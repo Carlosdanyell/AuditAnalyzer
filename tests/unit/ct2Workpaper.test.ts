@@ -615,7 +615,7 @@ describe('CT2 workpaper: the tests against the chart of accounts (C1-C5)', async
     for (const code of CT2_CHART_TESTS) expect(rowOf(book, 'Criterios', code).cells('C'), code).toBe('Alerta');
     const texts = [...book.sheets.get('Criterios')!.values()].map((c) => c.v).filter((v): v is string => typeof v === 'string');
     expect(texts).toContain('Plano de contas');
-    expect(texts.find((t) => t.startsWith('Testes C1 a C5 contra o plano de contas plano.xlsx (10 contas'))).toBeDefined();
+    expect(texts.find((t) => t.startsWith('Testes C1 a C6 contra o plano de contas plano.xlsx (10 contas'))).toBeDefined();
     expect(texts.find((t) => t.includes('MATCH') && t.includes('sem distinguir maiúsculas'))).toBeDefined();
     const c = ingested.reconciliation.chart!;
     const trace = rowOf(book, 'Rastreabilidade', 'plano.xlsx');

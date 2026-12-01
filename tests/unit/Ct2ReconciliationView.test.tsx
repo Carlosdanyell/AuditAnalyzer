@@ -90,7 +90,7 @@ describe('CT2 reconciliation screen', () => {
     expect(html).toMatch(/Linhas lidas<\/th><td>13<\/td>/);
     expect(html).toMatch(/\(=\) Contas<\/th><td>10<\/td>/);
     expect(html).toMatch(/Marcas que não são Sim nem Não<small>[^<]*<\/small><\/th><td>2<\/td>/);
-    expect(html).toMatch(/Contas da extração fora do plano<small>99999998, 99999999<\/small><\/th><td>2<\/td>/);
+    expect(html).toMatch(/Contas da extração fora do plano<small>99999995, 99999996, 99999998, 99999999<\/small><\/th><td>4<\/td>/);
     expect(html).toMatch(/Colunas opcionais ausentes<\/dt><dd>nenhuma<\/dd>/);
     expect(html).toContain('Plano de contas legível');
     // The chart is the second file of the list.
@@ -100,6 +100,6 @@ describe('CT2 reconciliation screen', () => {
   it('says when no chart of accounts was loaded', async () => {
     const html = await render([{ name: 'b.xlsx', blob: ct2Blob(fileB()) }], { holidays: new Set() });
     expect(html).toMatch(/Plano de contas<\/dt><dd>não carregado<\/dd>/);
-    expect(html).toContain('Nenhum plano de contas carregado: os testes C1 a C5');
+    expect(html).toContain('Nenhum plano de contas carregado: os testes C1 a C6');
   });
 });

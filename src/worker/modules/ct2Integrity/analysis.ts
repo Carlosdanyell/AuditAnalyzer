@@ -22,7 +22,7 @@ import type { CheckResult } from '../../../shared/protocol';
 import { ChunkedArray } from '../../store/chunked';
 import { isBusinessDay } from '../../engine/periods';
 import { aggregate, type Ct2Blocks } from './aggregate';
-import { CHART_RULES, lineSides, sideFails, type Ct2ChartTest } from './chart';
+import { CHART_RULES, isChartFlagTest, lineSides, sideFails } from './chart';
 import { analysisChecks } from './checks';
 import type { Ct2Ingested } from './ingest';
 import { BIT, marksOf, type Ct2Marks } from './marks';
@@ -99,7 +99,7 @@ export const TEST_COLUMNS: Partial<Record<Ct2TestCode, readonly Ct2Field[]>> = {
   P3: ['ctkSequence'],
 };
 
-const isChartTest = (code: Ct2TestCode): code is Ct2ChartTest => (CT2_CHART_TESTS as readonly Ct2TestCode[]).includes(code);
+const isChartTest = (code: Ct2TestCode) => (CT2_CHART_TESTS as readonly Ct2TestCode[]).includes(code);
 
 /** Tests of a line, in the order of CT2_TESTS. */
 export const LINE_TESTS = CT2_TESTS.filter((c) => CT2_TEST_INFO[c].level === 'line');
@@ -134,10 +134,10 @@ export function analyzeCt2(
   const present = new Set(reconciliation.files.flatMap((f) => f.header.mapped.map((m) => m.field as Ct2Field)));
   const state = (code: Ct2TestCode): Ct2TestResult['state'] => {
     if (!config.tests[code].enabled) return 'off';
-    // C1-C5 run only with a chart of accounts (decision of 18/11/2026), and only with the flag column they read.
+    // C1-C6 run only with a chart of accounts (decision of 18/11/2026); C1-C5 only with the flag column they read.
     if (isChartTest(code)) {
       if (!base.chart) return 'off';
-      if (!base.chart.columns.includes(CHART_RULES[code].flag)) return 'noColumn';
+      if (isChartFlagTest(code) && !base.chart.columns.includes(CHART_RULES[code].flag)) return 'noColumn';
     }
     const columns = TEST_COLUMNS[code];
     return columns && !columns.some((c) => present.has(c)) ? 'noColumn' : 'on';
@@ -154,7 +154,7 @@ export function analyzeCt2(
   const manualCodes = new Set(config.manualFlag.manual);
   const automaticCodes = new Set(config.manualFlag.automatic);
   const lineOrigin = new Uint8Array(rows);
-  const chartTests = CT2_CHART_TESTS.filter((c) => lineTests[c]);
+  const chartTests = CT2_CHART_TESTS.filter(isChartFlagTest).filter((c) => lineTests[c]);
   const accounts = base.chart?.accounts;
   let historyLines = 0;
   for (let pos = 0; pos < rows; pos++) {
@@ -196,6 +196,11 @@ export function analyzeCt2(
     }
     if (lineTests.I5 && textOf(t.history, i) === '') m |= BIT.I5;
     // C1-C5: each side that the entry type has, with its account in the chart; a line fails when either side does.
+    // C6: a side of the line with an account the chart does not have (01/12/2026).
+    if (lineTests.C6 && accounts) {
+      const sides = lineSides(type);
+      if ((sides.debit && debitAccount !== '' && !accounts.has(debitAccount)) || (sides.credit && creditAccount !== '' && !accounts.has(creditAccount))) m |= BIT.C6;
+    }
     if (chartTests.length > 0 && accounts) {
       const sides = lineSides(type);
       const debitFlags = sides.debit && debitAccount !== '' ? accounts.get(debitAccount) : undefined;

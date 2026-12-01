@@ -497,7 +497,7 @@ test('configuração da CT2: aba própria, chave própria no computador e reproc
   await page.getByLabel('Ligar I5').uncheck();
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
   await expect(page.getByText('Configuração salva neste computador.')).toBeVisible();
-  expect(await idb(page, 'analyzerConfig:ct2Integrity')).toMatchObject({ schemaVersion: 5, tests: { I5: { enabled: false } } });
+  expect(await idb(page, 'analyzerConfig:ct2Integrity')).toMatchObject({ schemaVersion: 6, tests: { I5: { enabled: false } } });
   await expect(page.getByText('1 diferença(s) em relação ao padrão.')).toBeVisible();
   await page.getByRole('button', { name: 'Reprocessar com esta configuração' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Análise', exact: true })).toBeVisible({ timeout: 60_000 });

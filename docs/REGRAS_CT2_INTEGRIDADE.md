@@ -235,7 +235,7 @@ a alteração de um lançamento automático deve ter documento de aprovação.
 | E5 | Linha | Erro | data fora do período informado (parâmetros data inicial e final) |
 | E6 | Dia | Info | dia não útil (sábado, domingo ou feriado da configuração da plataforma) |
 
-### 6.3.1 Cadastro do plano de contas (C1–C5, a partir de 18/11/2026)
+### 6.3.1 Cadastro do plano de contas (C1–C5 a partir de 18/11/2026; C6 a partir de 01/12/2026)
 
 Testes que só rodam quando o **plano de contas** é carregado junto com a extração (mesma lista de arquivos; `.xlsx` ou
 XML do sistema, puro ou em `.zip`). O plano é a exportação da CT1, reconhecida pelo cabeçalho: a linha, entre as
@@ -259,16 +259,20 @@ plano com a marca conhecida. A linha é exceção uma vez por teste, se um dos l
 | C3 | Linha | Alerta | a conta não aceita centro de custo (`Aceita C. Custo` = Não) e o lado tem centro de custo |
 | C4 | Linha | Alerta | a conta não aceita item contábil (`Aceita Item` = Não) e o lado tem item |
 | C5 | Linha | Alerta | a conta não aceita classe de valor (`Aceita Cl. Valor` = Não) e o lado tem classe de valor |
+| C6 | Linha | Alerta | a conta do lado está preenchida e **não está no plano de contas** (plano desatualizado ou lançamento em conta inválida; 01/12/2026) |
 
 - **Por que:** centro de custo ou filial ausente (ou informado onde a conta não aceita) distorce os saldos por
   entidade na efetivação; o caso típico é o centro de custo informado no débito e ausente no crédito obrigatório.
 - **Motivo:** `Conta D <conta> exige centro de custo; C Custo Deb vazio`, `Conta C <conta> não aceita centro de custo;
   C Custo Crd <cc>` e assim por diante (os dois lados juntos por "; ").
-- **Sem plano de contas:** C1–C5 não rodam (estado desligado no quadro) e a tela avisa. Coluna opcional ausente do
+- **Sem plano de contas:** C1–C6 não rodam (estado desligado no quadro) e a tela avisa. Coluna opcional ausente do
   plano: os testes que dependem dela aparecem "sem a coluna". Coluna de entidade ausente da extração: conta como
   vazia, como em I3a/I3b; o CI-9 diz quais testes consideram o lado vazio e quais ficaram desligados.
-- **Conta fora do plano:** não é conferida (fora do escopo pedido); a Reconciliação lista as contas da extração que
-  não estão no plano, para nada ficar de fora sem aviso.
+- **Conta fora do plano (C6, desde 01/12/2026):** o lado cuja conta está preenchida e não está no plano é exceção de
+  C6 (Alerta): ou o plano carregado está desatualizado, ou houve lançamento em conta inválida. Motivo: `Conta D <conta>
+  fora do plano de contas` (os dois lados juntos por "; "). C1–C5 não se aplicam a esse lado (não há marcas para ler).
+  A Reconciliação continua listando as contas distintas fora do plano (as dez primeiras pelo texto). Comparação exata
+  do texto da conta, como em C1–C5; o lado que não vale para o tipo de lançamento não é conferido.
 - **Conta repetida no plano:** com as mesmas marcas, vale uma vez; com marcas diferentes, as marcas ficam
   desconhecidas (nunca adivinhadas) e a conta não é conferida. As duas situações e as marcas que não são Sim/Não são
   contadas pelo CI-11.
@@ -560,7 +564,7 @@ código, chave.
   limitações da seção 10.
 - `tests/support/xlsxEval.ts` avalia as funções novas; o determinismo byte a byte continua.
 
-### 7.11 Plano de contas e C1–C5 na planilha (18/11/2026, `workpaper.ts`, `workpaperLabels.ts`)
+### 7.11 Plano de contas e C1–C6 na planilha (18/11/2026; C6 em 01/12/2026; `workpaper.ts`, `workpaperLabels.ts`)
 
 - **Aba PlanoContas** (em inglês, ChartOfAccounts), depois da Criterios, só quando um plano foi carregado: uma linha
   por conta distinta, na ordem de leitura, com Conta e as colunas de marca lidas, gravadas "Sim", "Não" ou vazio
@@ -572,10 +576,11 @@ código, chave.
   ligado: `"Sim"` se um dos lados falha, com `INDEX(PC_<marca>, linha − 1)` = Sim ou Não e a entidade do lado vazia ou
   preenchida, como no motor; coluna de entidade ausente da extração vale `""`. Sem plano, ou teste desligado, a coluna
   não é gerada. As colunas entram nas contagens de Documentos e do Resumo e no quadro de testes como os demais testes
-  de linha (fórmula = lista = confirmada = ferramenta).
+  de linha (fórmula = lista = confirmada = ferramenta). **C6:** `"Sim"` quando um lado vale para o tipo de lançamento,
+  tem a conta preenchida e a sua "Linha da conta … na aba PlanoContas" está vazia (conta fora do plano).
 - **Excecoes:** "Motivo" por fórmula com o texto do motor (`Conta D … exige centro de custo; C Custo Deb vazio`),
   montado a partir das colunas de contexto, nunca com `TEXT`.
-- **Criterios:** a descrição de C1–C5, o arquivo do plano e o número de contas; sem plano, C1–C5 aparecem "Sem plano
+- **Criterios:** a descrição de C1–C6, o arquivo do plano e o número de contas; sem plano, C1–C6 aparecem "Sem plano
   de contas". **Rastreabilidade:** a linha do plano (arquivo, tamanho, aba, linha do cabeçalho, linhas, contas, com
   marcas diferentes, marcas desconhecidas, formato, partes do ZIP, SHA-256); o CI-11 entre as verificações.
 - **Teto:** continua 600.000 linhas, também com o plano (decisão de 18/11/2026). No LibreOffice, 300 mil linhas com o
@@ -600,6 +605,10 @@ código, chave.
 
 Exportação com invariante bloqueante falhando: mesma regra do CFGR700 (confirmação explícita registrada no Resumo e
 na Rastreabilidade).
+
+**Versão da configuração (01/12/2026):** `schemaVersion` 6: o teste C6 (ligado, Alerta) entra com o padrão, logo
+depois do C5, ao migrar das versões 4 e 5 (as anteriores recebem todos os testes C pela migração da versão 4); o resto
+não muda. As cópias de segurança antigas são restauradas pela mesma migração.
 
 **Versão da configuração (30/11/2026):** `schemaVersion` 5: E3 passa a **Info** por padrão. Ao migrar das versões 2, 3
 e 4, o E3 com a severidade do padrão antigo (Alerta) passa a Info; Erro, escolhido de propósito, é mantido; o resto não
@@ -733,7 +742,7 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
   Critérios da planilha diz isso e o CI-9 lista as colunas ausentes.
 - **A origem do documento depende de "Lcto Manual?"**: sem a coluna (ou sem código reconhecido) o documento é Não
   identificado e I4b nunca marca (toda linha é não manual e cai em I4c).
-- **MATCH do Excel × motor (C1–C5):** o `MATCH(…, PC_CONTA, 0)` da planilha ignora maiúsculas e minúsculas e aceita os
+- **MATCH do Excel × motor (C1–C6):** o `MATCH(…, PC_CONTA, 0)` da planilha ignora maiúsculas e minúsculas e aceita os
   curingas `*` e `?`; o motor compara o texto exato da conta. As contas são códigos de dígitos, então na prática dão o
   mesmo resultado; o quadro de testes mostra qualquer diferença.
 - **COUNTIF do Excel × motor:** o `COUNTIF(P_COD_MANUAL, …)` da planilha ignora maiúsculas e minúsculas e compara como
@@ -743,9 +752,11 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
   rotina de documentos pode passar do total de documentos (a de linhas e a de débito não).
 - O módulo não identifica o usuário que fez o lançamento (seção 12, item 4); a análise por usuário é do módulo
   CFGR700.
-- **C1–C5 dependem do plano de contas carregado** e valem para a versão do plano carregada (SHA-256 na
-  Rastreabilidade); o plano exportado hoje pode diferir do vigente na data dos lançamentos. Contas fora do plano não
-  são conferidas (a Reconciliação as lista).
+- **C1–C6 dependem do plano de contas carregado** e valem para a versão do plano carregada (SHA-256 na
+  Rastreabilidade); o plano exportado hoje pode diferir do vigente na data dos lançamentos. Uma conta criada depois da
+  exportação do plano aparece em C6 (plano desatualizado), não só um lançamento em conta inválida: exportar o plano
+  vigente no período reduz esse ruído. C6 não confere se a conta é sintética, bloqueada ou de outra classe (o plano
+  lido pela CT2 traz só a conta e as marcas de entidade).
 
 ## 11. Testes da ferramenta
 
@@ -793,6 +804,14 @@ Situação em 20/10/2026 (decisões na seção 13):
 
 ## 13. Decisões registradas
 
+- 01/12/2026 — Conta fora do plano de contas (C6), pedido do usuário: a conta da extração que não está no plano deve
+  ser alerta, "pois ou o plano de contas está desatualizado, ou houve um lançamento em conta inválida" (no caso real
+  analisado, a segunda hipótese).
+  - **Novo teste C6** (nível linha, Alerta, ligado por padrão), por lado como C1–C5; só com o plano carregado. Antes, a
+    conta fora do plano só era listada na Reconciliação ("fora do escopo pedido", decisão de 18/11/2026), que continua.
+  - Na planilha, por fórmula a partir das colunas auxiliares de C1–C5 (linha da conta em PlanoContas vazia com a conta
+    preenchida); motivo por fórmula; quadro de testes e Resumo amarrados como os demais.
+  - Configuração na versão 6 (seção 8).
 - 30/11/2026 — Tipo de saldo (E3) informativo, pedido do usuário: "durante o mês pode ter os dois tipos e não
   necessariamente é um erro, mas ao finalizar é esperado só o tipo 1; se houver outro, deveria vir como informação".
   - **Severidade padrão do E3: Info** (era Alerta). As linhas com outro tipo de saldo continuam marcadas na coluna do

@@ -249,8 +249,8 @@ export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsR
 
       <Section title="Testes" icon="reconciliation" open>
         <p className={styles.muted}>
-          Erro e Alerta entram na lista de exceções; Info é perfil. O diagnóstico B4 e o perfil (P1 a P4) são sempre Info. C1 a C5 comparam cada lado da linha com o
-          plano de contas e só rodam quando ele é carregado junto com a extração.
+          Erro e Alerta entram na lista de exceções; Info é perfil. O diagnóstico B4 e o perfil (P1 a P4) são sempre Info. C1 a C6 comparam cada lado da linha com o
+          plano de contas (C6: conta fora do plano) e só rodam quando ele é carregado junto com a extração.
         </p>
         <table className={styles.tests}>
           <thead>
