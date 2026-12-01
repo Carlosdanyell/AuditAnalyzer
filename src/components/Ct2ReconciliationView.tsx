@@ -116,7 +116,7 @@ function ChartCard({ chart }: { chart: Ct2ChartReconciliation | null }) {
           Plano de contas
         </h2>
         <p className={ui.muted}>
-          Nenhum plano de contas carregado: os testes C1 a C5 (centro de custo, item contábil e classe de valor exigidos ou não aceitos pela conta) não foram
+          Nenhum plano de contas carregado: os testes C1 a C6 (centro de custo, item contábil e classe de valor exigidos ou não aceitos pela conta, e conta fora do plano) não foram
           aplicados. Para aplicá-los, carregue o plano de contas junto com a extração.
         </p>
       </section>

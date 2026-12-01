@@ -4,6 +4,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+### Integridade da CT2
+- **Novo teste C6 — conta fora do plano de contas** (Alerta, com o plano carregado junto com a extração): o lado do
+  lançamento cuja conta não está no plano vira exceção, porque o plano está desatualizado ou houve lançamento em conta
+  inválida. Antes era só um aviso na Leitura. Motivo "Conta D … fora do plano de contas"; na planilha, por fórmula, com
+  o quadro de testes e o Resumo amarrados.
+- Configuração na versão 6: a salva recebe o C6 ligado, como Alerta.
+
 ## [2.7.2] — 2026-11-30
 
 ### Correções

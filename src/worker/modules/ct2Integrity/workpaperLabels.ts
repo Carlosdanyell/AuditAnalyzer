@@ -46,6 +46,8 @@ const reasonPt = {
   chartSide: (side: 'D' | 'C', account: P, need: string, title: string, entity: P): P[] => [`Conta ${side} `, account, ` ${need}; ${title} `, entity],
   chartNeed: { C1: 'exige centro de custo', C2: 'exige item contábil (filial)', C3: 'não aceita centro de custo', C4: 'não aceita item contábil', C5: 'não aceita classe de valor' },
   chartEmpty: 'vazio',
+  /** C6, one side whose account the chart does not have: "Conta D <conta> fora do plano de contas". */
+  chartOut: (side: 'D' | 'C', account: P): P[] => [`Conta ${side} `, account, ' fora do plano de contas'],
 };
 
 const pt = {
@@ -105,6 +107,7 @@ const pt = {
     C3: 'Centro de custo informado em conta que não aceita',
     C4: 'Item contábil informado em conta que não aceita',
     C5: 'Classe de valor informada em conta que não aceita',
+    C6: 'Conta fora do plano de contas',
     P1: 'Linhas e valores por rotina e por lançamento padrão',
     P2: 'Linhas e valores por origem (Lcto Manual?)',
     P3: 'Seq CTK repetido entre documentos ou mais de um no documento',
@@ -340,6 +343,7 @@ const en: Ct2WorkpaperLabels = {
     chartSide: (side: 'D' | 'C', account: P, need: string, title: string, entity: P): P[] => [`Account ${side} `, account, ` ${need}; ${title} `, entity],
     chartNeed: { C1: 'requires a cost center', C2: 'requires an accounting item (branch)', C3: 'does not accept a cost center', C4: 'does not accept an accounting item', C5: 'does not accept a value class' },
     chartEmpty: 'empty',
+    chartOut: (side: 'D' | 'C', account: P): P[] => [`Account ${side} `, account, ' not in the chart of accounts'],
   },
   segment: (balanceType: string, currency: string) => `Balance ${balanceType || '(empty)'} · Currency ${currency || '(empty)'}`,
   file: (period: string, date: string) => `CT2_Integrity_${period}_${date}.xlsx`,
@@ -368,6 +372,7 @@ const en: Ct2WorkpaperLabels = {
     C3: 'Cost center informed on an account that does not accept it',
     C4: 'Accounting item informed on an account that does not accept it',
     C5: 'Value class informed on an account that does not accept it',
+    C6: 'Account not in the chart of accounts',
     P1: 'Lines and amounts by routine and by standard entry',
     P2: 'Lines and amounts by origin (Lcto Manual?)',
     P3: 'Seq CTK repeated across documents or more than one in the document',
@@ -573,6 +578,7 @@ export const CT2_RULES: Record<Language, Record<Ct2TestCode, string>> = {
     C3: 'Em cada lado da linha, conta do plano de contas com "Aceita C. Custo" = Não e centro de custo do lado preenchido.',
     C4: 'Idem, com "Aceita Item" = Não e item contábil do lado preenchido.',
     C5: 'Idem, com "Aceita Cl. Valor" = Não e classe de valor do lado preenchida.',
+    C6: 'Conta do lado (débito ou crédito, pelo tipo de lançamento) preenchida e ausente do plano de contas carregado: plano desatualizado ou lançamento em conta inválida.',
     P1: 'Linhas, débito e crédito por rotina e por lançamento padrão, por segmento.',
     P2: 'Linhas, débito e crédito por "Lcto Manual?": códigos manuais, automáticos e não identificado.',
     P3: 'Documento (chave sem o segmento) com mais de um Seq CTK, ou com um Seq CTK presente em outro documento.',
@@ -603,6 +609,7 @@ export const CT2_RULES: Record<Language, Record<Ct2TestCode, string>> = {
     C3: 'On each side of the line, account of the chart of accounts with "Aceita C. Custo" = No and the cost center of the side filled.',
     C4: 'Same, with "Aceita Item" = No and the accounting item of the side filled.',
     C5: 'Same, with "Aceita Cl. Valor" = No and the value class of the side filled.',
+    C6: 'Account of the side (debit or credit, by the entry type) filled and absent from the chart of accounts loaded: an outdated chart or an entry in an invalid account.',
     P1: 'Lines, debit and credit by routine and by standard entry, by segment.',
     P2: 'Lines, debit and credit by "Lcto Manual?": manual, automatic and unidentified codes.',
     P3: 'Document (key without the segment) with more than one Seq CTK, or with a Seq CTK found in another document.',
@@ -641,8 +648,8 @@ export function criteriaParagraphs(language: Language, table: string, chart: { n
   const pt = language === 'pt';
   const accounts = `${chart.accounts} ${pt ? (chart.accounts === 1 ? 'conta' : 'contas') : chart.accounts === 1 ? 'account' : 'accounts'}`;
   const text = pt
-    ? `Testes C1 a C5 contra o plano de contas ${chart.name} (${accounts}; SHA-256 em Rastreabilidade), carregado com a extração. A aba PlanoContas traz cada conta distinta na ordem de leitura e as marcas que a ferramenta usou: "Sim", "Não" ou vazia quando a marca é desconhecida (outro valor, célula em branco ou conta repetida com marcas diferentes); marca vazia não testa o lado. Na Base, "Linha da conta D na aba PlanoContas" e "Linha da conta C na aba PlanoContas" localizam a conta de cada lado (MATCH exato sobre PC_CONTA), vazias quando o tipo de lançamento não tem o lado (débito: partida dobrada e débito; crédito: partida dobrada e crédito), a conta está vazia ou não está no plano; cada teste lê a marca da conta do lado por INDEX (PC_CC_OBRIG, PC_CC_ACEITA, PC_ITEM_OBRIG, PC_ITEM_ACEITA, PC_CLVL_ACEITA) e o centro de custo, o item ou a classe de valor do mesmo lado (coluna ausente da extração conta como vazia). Contas da extração fora do plano não são testadas.`
-    : `Tests C1 to C5 against the chart of accounts ${chart.name} (${accounts}; SHA-256 in Traceability), loaded with the extraction. The ChartOfAccounts sheet holds each distinct account in reading order and the flags the tool used: "Yes", "No" or empty when the flag is unknown (another value, a blank cell or an account repeated with different flags); an empty flag does not test the side. In the Base, "Row of the debit account in ChartOfAccounts" and "Row of the credit account in ChartOfAccounts" locate the account of each side (exact MATCH over PC_CONTA), empty when the entry type has no such side (debit: double entry and debit; credit: double entry and credit), the account is empty or not in the chart; each test reads the flag of the account of the side by INDEX (PC_CC_OBRIG, PC_CC_ACEITA, PC_ITEM_OBRIG, PC_ITEM_ACEITA, PC_CLVL_ACEITA) and the cost center, item or value class of the same side (a column absent from the extraction counts as empty). Accounts of the extraction absent from the chart are not tested.`;
+    ? `Testes C1 a C6 contra o plano de contas ${chart.name} (${accounts}; SHA-256 em Rastreabilidade), carregado com a extração. A aba PlanoContas traz cada conta distinta na ordem de leitura e as marcas que a ferramenta usou: "Sim", "Não" ou vazia quando a marca é desconhecida (outro valor, célula em branco ou conta repetida com marcas diferentes); marca vazia não testa o lado. Na Base, "Linha da conta D na aba PlanoContas" e "Linha da conta C na aba PlanoContas" localizam a conta de cada lado (MATCH exato sobre PC_CONTA), vazias quando o tipo de lançamento não tem o lado (débito: partida dobrada e débito; crédito: partida dobrada e crédito), a conta está vazia ou não está no plano; cada teste lê a marca da conta do lado por INDEX (PC_CC_OBRIG, PC_CC_ACEITA, PC_ITEM_OBRIG, PC_ITEM_ACEITA, PC_CLVL_ACEITA) e o centro de custo, o item ou a classe de valor do mesmo lado (coluna ausente da extração conta como vazia). C6 marca a linha quando a conta de um dos lados está preenchida e a linha dela na aba PlanoContas fica vazia (conta fora do plano).`
+    : `Tests C1 to C6 against the chart of accounts ${chart.name} (${accounts}; SHA-256 in Traceability), loaded with the extraction. The ChartOfAccounts sheet holds each distinct account in reading order and the flags the tool used: "Yes", "No" or empty when the flag is unknown (another value, a blank cell or an account repeated with different flags); an empty flag does not test the side. In the Base, "Row of the debit account in ChartOfAccounts" and "Row of the credit account in ChartOfAccounts" locate the account of each side (exact MATCH over PC_CONTA), empty when the entry type has no such side (debit: double entry and debit; credit: double entry and credit), the account is empty or not in the chart; each test reads the flag of the account of the side by INDEX (PC_CC_OBRIG, PC_CC_ACEITA, PC_ITEM_OBRIG, PC_ITEM_ACEITA, PC_CLVL_ACEITA) and the cost center, item or value class of the same side (a column absent from the extraction counts as empty). C6 marks the line when the account of a side is filled and its row in ChartOfAccounts is empty (account not in the chart).`;
   const limitation = pt
     ? ' O Excel localiza a conta no plano de contas (MATCH) sem distinguir maiúsculas e minúsculas e com os curingas * e ?, enquanto a ferramenta compara o texto exato; com contas só de dígitos, como as do plano do sistema, o resultado é o mesmo.'
     : ' Excel finds the account in the chart of accounts (MATCH) without case and with the wildcards * and ?, while the tool compares the exact text; with accounts of digits only, as in the chart of the system, the result is the same.';

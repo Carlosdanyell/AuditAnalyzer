@@ -70,7 +70,7 @@ const CHART_NAMES: Record<Ct2ChartFlag | 'account', string> = {
   itemRequired: 'PC_ITEM_OBRIG',
   valueClassAccepted: 'PC_CLVL_ACEITA',
 };
-const isChartTest = (code: Ct2TestCode): code is Ct2ChartTest => (CT2_CHART_TESTS as readonly Ct2TestCode[]).includes(code);
+const isChartTest = (code: Ct2TestCode) => (CT2_CHART_TESTS as readonly Ct2TestCode[]).includes(code);
 
 const q = (name: string) => (/^[A-Za-z_][\w.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
 const str = (s: string) => `"${s.replace(/"/g, '""')}"`;
@@ -779,7 +779,7 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
     for (const code of CT2_TESTS) {
       const t = a.tests.find((x) => x.code === code)!;
       const rule = CT2_RULES[language][code];
-      // C1-C5 turned on but without a chart of accounts loaded: not applied, and not by the choice of the user.
+      // C1-C6 turned on but without a chart of accounts loaded: not applied, and not by the choice of the user.
       const noChart = isChartTest(code) && !chart && config.tests[code].enabled;
       const state = t.state === 'on' ? L.severities[t.severity] : states[noChart ? 'noChart' : t.state];
       const r = sheet.row(
@@ -1128,6 +1128,17 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
             reason = [F(`MID(${side('D', 'chartDebit', 'c:debitAccount', rule.entity[0])}&${side('C', 'chartCredit', 'c:creditAccount', rule.entity[1])},3,1000)`)];
             break;
           }
+          case 'C6': {
+            // The sides whose account is filled, counts for the entry type and has no row in PlanoContas, as in the Base.
+            const type = src('f:entryType');
+            const side = (mark: 'D' | 'C', rowId: string, accountId: string, list: 'DEB' | 'CRED') => {
+              const account = here(accountId);
+              const out = `AND(${account}<>"",OR(${typeIs(type, 'PD')},${typeIs(type, list)}),${src(rowId)}="")`;
+              return `IF(${out},"; "&${text(R.chartOut(mark, F(account)))},"")`;
+            };
+            reason = [F(`MID(${side('D', 'chartDebit', 'c:debitAccount', 'DEB')}&${side('C', 'chartCredit', 'c:creditAccount', 'CRED')},3,1000)`)];
+            break;
+          }
           default:
             reason = [L.tests[code]];
         }
@@ -1327,6 +1338,12 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
               f = yesNo(`OR(${chartSideFails(t, `${l('chartDebit')}${r}`, entity(dr))},${chartSideFails(t, `${l('chartCredit')}${r}`, entity(cr))})`);
               break;
             }
+            case 'C6':
+              // A side that counts for the entry type, with its account filled and no row in PlanoContas (01/12/2026).
+              f = yesNo(
+                `OR(AND(${D}<>"",OR(${typeIs(T_, 'PD')},${typeIs(T_, 'DEB')}),${l('chartDebit')}${r}=""),AND(${Cc}<>"",OR(${typeIs(T_, 'PD')},${typeIs(T_, 'CRED')}),${l('chartCredit')}${r}=""))`,
+              );
+              break;
             default:
               f = yesNo(`AND(ISNUMBER(${DT}${r}),OR(${DT}${r}<P_DATA_INI,${DT}${r}>P_DATA_FIM))`);
           }

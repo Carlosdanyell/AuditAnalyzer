@@ -101,7 +101,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    de origem, colunas encontradas, totais por tipo de saldo e moeda (sem somar segmentos) e as verificações CI-1, CI-2 e
    CI-4, e a **matriz de amarração**; o quadro de testes não fica mais aqui (é a lista da Análise). Desde 18/11/2026, o cartão
    **Plano de contas** (arquivo, formato, SHA-256, aba, linha do cabeçalho, contas, repetidas, com marcas diferentes,
-   marcas desconhecidas, colunas ausentes e os avisos), ou a frase de que nenhum plano foi carregado (C1–C5 não
+   marcas desconhecidas, colunas ausentes e os avisos), ou a frase de que nenhum plano foi carregado (C1–C6 não
    aplicados); o formato de cada arquivo (`.xlsx`, XML, XML em `.zip`). Visões que o módulo não oferece não aparecem no
    menu.
 4. **Visão geral** (antes "Painel"; comando `panel`) — escopo (cada arquivo e Consolidado); período por atalho (inclui os

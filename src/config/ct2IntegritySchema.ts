@@ -7,10 +7,10 @@ import ct2IntegrityDefaults from './defaults/ct2-integrity.json' with { type: 'j
  * Configuration of the CT2 integrity module (docs/REGRAS_CT2_INTEGRIDADE.md, sections 2-6): how the extraction is
  * read, which tests run with which severity, and the defaults of the execution parameters. Versioned by
  * `schemaVersion` (version 1, of Phase 9, had only the reading; version 2 had the 20 columns of Phases 9-13 and the
- * tests I3 and I4 whole; version 3, of Phase 14, had no chart of accounts; version 4 had E3 as Alerta by default; all are
- * migrated by `readCt2Config`).
+ * tests I3 and I4 whole; version 3, of Phase 14, had no chart of accounts; version 4 had E3 as Alerta by default; version 5 had no
+ * C6; all are migrated by `readCt2Config`).
  */
-export const CT2_CONFIG_VERSION = 5;
+export const CT2_CONFIG_VERSION = 6;
 const text = z.string().trim().min(1);
 
 /** Logical fields of section 2, in the order of the specification. */
@@ -63,10 +63,15 @@ const ENTITY_FIELDS: readonly Ct2Field[] = CT2_ENTITY_PAIRS.flat();
 const NOT_IN_DOCUMENT_KEY: readonly Ct2Field[] = ['balanceType', 'currency', 'line', 'companyOrigin', 'branchOrigin', 'amount', 'amountCurrency1', 'history', ...ENTITY_FIELDS];
 
 /** Tests of section 6, in the order of the specification. */
-export const CT2_TESTS = ['B1', 'B2', 'B3', 'B4', 'B5', 'I1', 'I2', 'I3a', 'I3b', 'I4a', 'I4b', 'I4c', 'I5', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'C1', 'C2', 'C3', 'C4', 'C5', 'P1', 'P2', 'P3', 'P4'] as const;
+export const CT2_TESTS = ['B1', 'B2', 'B3', 'B4', 'B5', 'I1', 'I2', 'I3a', 'I3b', 'I4a', 'I4b', 'I4c', 'I5', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'P1', 'P2', 'P3', 'P4'] as const;
 export type Ct2TestCode = (typeof CT2_TESTS)[number];
-/** Tests against the chart of accounts (version 4): they run only when a chart is loaded with the extraction. */
-export const CT2_CHART_TESTS = ['C1', 'C2', 'C3', 'C4', 'C5'] as const satisfies readonly Ct2TestCode[];
+/**
+ * Tests against the chart of accounts (version 4; C6 in version 6): they run only when a chart is loaded with the
+ * extraction.
+ */
+export const CT2_CHART_TESTS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'] as const satisfies readonly Ct2TestCode[];
+/** The chart tests that read a flag of the account (C1-C5); C6 only looks for the account. */
+export const CT2_CHART_FLAG_TESTS = ['C1', 'C2', 'C3', 'C4', 'C5'] as const satisfies readonly Ct2TestCode[];
 
 /**
  * Columns of the chart of accounts (the export of the CT1 of Protheus, version 4): the account and the flags of the
@@ -267,6 +272,21 @@ function withChartTests(tests: unknown): unknown {
 }
 
 /**
+ * Versions 4 and 5 → 6 (01/12/2026): C6 (account of the extraction absent from the chart of accounts), with its
+ * default, right after C5.
+ */
+function withAccountOutsideChart(tests: unknown): unknown {
+  if (!isObject(tests) || 'C6' in tests) return tests;
+  const out: Record<string, unknown> = {};
+  for (const [code, test] of Object.entries(tests)) {
+    out[code] = test;
+    if (code === 'C5') out.C6 = { ...ct2IntegrityDefaults.tests.C6 };
+  }
+  if (!('C6' in out)) out.C6 = { ...ct2IntegrityDefaults.tests.C6 };
+  return out;
+}
+
+/**
  * Versions 2-4 → 5 (30/11/2026): E3 (balance type other than the expected) is Info by default — during the month the
  * extraction may have the expected type and others (pre-launches); only at the close is the expected type alone
  * expected. A configuration with E3 at the old default (Alerta) takes the new one; Erro, chosen on purpose, is kept.
@@ -283,16 +303,16 @@ function withEntityColumns(columns: unknown): unknown {
 }
 
 /**
- * Validates a configuration (import, IndexedDB, worker, backup), migrating versions 1 to 4; errors in Portuguese by
+ * Validates a configuration (import, IndexedDB, worker, backup), migrating versions 1 to 5; errors in Portuguese by
  * field. Migrations from 1 to 3 add the chart of accounts and its tests (version 4) with the defaults; from 2 to 4, E3
- * at the old default becomes Info (version 5).
+ * at the old default becomes Info (version 5); from 4 and 5, C6 comes with its default (version 6).
  */
 export function readCt2Config(input: unknown): Ct2ConfigRead {
   let value = input;
   let migratedFrom: number | undefined;
   const { chart } = ct2IntegrityDefaults;
   if (isObject(input) && input.schemaVersion === 1) {
-    // Version 1 → 5: the entity columns, the tests, the parameters, the "Lcto Manual?" codes and the chart, with their defaults.
+    // Version 1 → 6: the entity columns, the tests, the parameters, the "Lcto Manual?" codes and the chart, with their defaults.
     const { tests, parameters, manualFlag } = ct2IntegrityDefaults;
     value = { ...input, schemaVersion: CT2_CONFIG_VERSION, columns: withEntityColumns(input.columns), tests, parameters, manualFlag, chart };
     migratedFrom = 1;
@@ -303,8 +323,11 @@ export function readCt2Config(input: unknown): Ct2ConfigRead {
     value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withInfoBalanceType(withChartTests(input.tests)), chart };
     migratedFrom = 3;
   } else if (isObject(input) && input.schemaVersion === 4) {
-    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withInfoBalanceType(input.tests) };
+    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withAccountOutsideChart(withInfoBalanceType(input.tests)) };
     migratedFrom = 4;
+  } else if (isObject(input) && input.schemaVersion === 5) {
+    value = { ...input, schemaVersion: CT2_CONFIG_VERSION, tests: withAccountOutsideChart(input.tests) };
+    migratedFrom = 5;
   }
   const parsed = ct2IntegrityConfigSchema.safeParse(structuredClone(value));
   if (parsed.success) return { ok: true, config: parsed.data, ...(migratedFrom !== undefined && { migratedFrom }) };

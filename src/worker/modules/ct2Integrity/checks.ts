@@ -3,7 +3,7 @@
  * level), CI-5 (exceptions = marks), CI-6 (blocks = distinct keys, counted without the order), and the alerts CI-9
  * (optional columns) and CI-10 (period). Each one recounts by a path of its own.
  */
-import { CT2_CHART_TESTS, CT2_ENTITY_PAIRS, CT2_TESTS, type Ct2Field, type Ct2IntegrityConfig, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
+import { CT2_CHART_FLAG_TESTS, CT2_ENTITY_PAIRS, CT2_TESTS, type Ct2Field, type Ct2IntegrityConfig, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
 import { INVALID_TIME, formatDay } from '../../../shared/dates';
 import { formatCents } from '../../../shared/format';
 import { CT2_TEST_INFO, type Ct2RunParameters, type Ct2TestResult } from '../../../shared/modules/ct2Integrity';
@@ -134,7 +134,7 @@ const list = (codes: readonly string[]) => (codes.length > 1 ? `${codes.slice(0,
  * otherwise the side counts as empty, as in I3a/I3b.
  */
 function chartEffect(field: Ct2Field, inAll: boolean, { present, state }: CheckInput): string {
-  const codes = CT2_CHART_TESTS.filter((c) => (CHART_RULES[c].entity as readonly Ct2Field[]).includes(field) && state(c) !== 'off');
+  const codes = CT2_CHART_FLAG_TESTS.filter((c) => (CHART_RULES[c].entity as readonly Ct2Field[]).includes(field) && state(c) !== 'off');
   if (codes.length === 0) return '';
   const pairOff = CHART_RULES[codes[0]!].entity.every((f) => !present.has(f));
   if (inAll && pairOff) return `; ${list(codes)} ${codes.length > 1 ? 'desligados' : 'desligado'}`;

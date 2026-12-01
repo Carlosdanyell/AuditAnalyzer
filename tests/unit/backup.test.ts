@@ -124,7 +124,7 @@ describe('backup version 3: the configuration of the other modules (docs/MODULOS
     if (!read.ok) return;
     const ct2 = read.modules.ct2Integrity as ReturnType<typeof ct2DefaultConfig>;
     expect(readCt2Config(ct2)).toEqual({ ok: true, config: ct2 });
-    expect(ct2.schemaVersion).toBe(5);
+    expect(ct2.schemaVersion).toBe(6);
     expect([ct2.tests.I3a, ct2.tests.I3b]).toEqual([{ enabled: true, severity: 'info' }, { enabled: true, severity: 'warning' }]);
     expect([ct2.tests.I4a, ct2.tests.I4b, ct2.tests.I4c].map((t) => t.enabled)).toEqual([false, false, false]);
     expect(ct2.columns.valueClassCredit).toEqual({ title: 'Cl Vlr Cred', aliases: ['CT2_CLVLCR'], required: false });

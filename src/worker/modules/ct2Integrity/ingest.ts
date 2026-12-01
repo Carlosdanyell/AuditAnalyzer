@@ -4,7 +4,7 @@
  * the reading invariants CI-1, CI-2, CI-4 and CI-11 and the totals of each segment. A file of the list may be the chart
  * of accounts (chart.ts), recognized by its header. Nothing here is analysis yet (Phase 10).
  */
-import { CODE_FIELDS, CT2_CHART_TESTS, CT2_FIELDS, type Ct2Field, type Ct2IntegrityConfig } from '../../../config/ct2IntegritySchema';
+import { CODE_FIELDS, CT2_CHART_FLAG_TESTS, CT2_CHART_TESTS, CT2_FIELDS, type Ct2Field, type Ct2IntegrityConfig } from '../../../config/ct2IntegritySchema';
 import { columnLabel, findChartHeaderRow, findHeaderRow, type HeaderMatch } from '../../../modules/ct2Integrity/header';
 import { INVALID_TIME, dayFromExcelSerial, parseDate } from '../../../shared/dates';
 import { centsFromBrText, centsFromNumberText } from '../../../shared/money';
@@ -328,7 +328,7 @@ async function readFile(
     const { chart, counts } = reader.finish();
     const alerts: Alert[] = read.alerts.map((a) => ({ ...a, message: `${name}: ${a.message}` }));
     if (chartMissing.length > 0) {
-      const off = CT2_CHART_TESTS.filter((code) => config.tests[code].enabled && !chart.columns.includes(CHART_RULES[code].flag));
+      const off = CT2_CHART_FLAG_TESTS.filter((code) => config.tests[code].enabled && !chart.columns.includes(CHART_RULES[code].flag));
       alerts.push({
         level: 'warning',
         message: `${name}: colunas do plano de contas ausentes: ${chartMissing.join(', ')}${off.length > 0 ? ` (${off.join(', ')} ${off.length > 1 ? 'desligados' : 'desligado'})` : ''}.`,
@@ -525,7 +525,7 @@ function orderCheckResult(problem: string | null): CheckResult {
 /** CI-11 (warning): the chart of accounts has no account repeated with other flags and no flag that is neither yes nor no. */
 function chartCheck(chart: Ct2ChartReconciliation | null): CheckResult {
   const result = (passed: boolean, message: string): CheckResult => ({ id: 'ct2-chart', label: 'Plano de contas legível', severity: 'warning', passed, message });
-  if (chart === null) return result(true, 'Nenhum plano de contas carregado: os testes C1 a C5 não foram aplicados.');
+  if (chart === null) return result(true, 'Nenhum plano de contas carregado: os testes C1 a C6 não foram aplicados.');
   const problems = [
     ...(chart.conflicting > 0
       ? [`${plural(chart.conflicting, 'conta repetida com marcas diferentes (marcas tratadas como desconhecidas)', 'contas repetidas com marcas diferentes (marcas tratadas como desconhecidas)')}`]
@@ -539,7 +539,7 @@ function chartCheck(chart: Ct2ChartReconciliation | null): CheckResult {
 }
 
 /**
- * Accounts of the extraction absent from the chart, on the sides the tests C1-C5 look at (lineSides): how many, and the
+ * Accounts of the extraction absent from the chart, on the sides the tests C1-C6 look at (lineSides): how many, and the
  * first ones in the order of their text (code units).
  */
 function missingAccounts(store: Ct2Store, chart: Ct2Chart): Ct2ChartReconciliation['missingAccounts'] {
@@ -621,11 +621,11 @@ export async function ingestCt2(
     if (count > 0) {
       chartReconciliation.alerts.push({
         level: 'warning',
-        message: `${count} ${count === 1 ? 'conta da extração não está' : 'contas da extração não estão'} no plano de contas; os testes C1 a C5 não se aplicam a ${count === 1 ? 'ela' : 'elas'}: ${sample.join(', ')}${count > sample.length ? '…' : ''}.`,
+        message: `${count} ${count === 1 ? 'conta da extração não está' : 'contas da extração não estão'} no plano de contas (plano desatualizado ou lançamento em conta inválida)${config.tests.C6.enabled ? '; as linhas estão no teste C6' : ''}; C1 a C5 não se aplicam a ${count === 1 ? 'ela' : 'elas'}: ${sample.join(', ')}${count > sample.length ? '…' : ''}.`,
       });
     }
   } else if (chartTests.length > 0) {
-    alerts.push({ level: 'warning', message: 'Plano de contas não carregado: os testes C1 a C5 não foram aplicados.' });
+    alerts.push({ level: 'warning', message: 'Plano de contas não carregado: os testes C1 a C6 não foram aplicados.' });
   }
   progress.update(files.length);
 

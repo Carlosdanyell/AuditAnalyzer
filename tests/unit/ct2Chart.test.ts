@@ -100,7 +100,7 @@ describe('chart of accounts: reading', () => {
         sheetNames: ['Plano de Contas'],
         ...CHART_EXPECTED,
         missingColumns: [],
-        missingAccounts: { count: 2, sample: ['99999998', '99999999'] },
+        missingAccounts: { count: 4, sample: ['99999995', '99999996', '99999998', '99999999'] },
       });
       expect(r!.chart!.entries.length).toBeGreaterThan(0);
       expect(r!.chart!.timings.map((t) => t.stage)).toContain('rows');
@@ -201,19 +201,19 @@ describe('chart of accounts: CI-11 and the alerts', () => {
     const { reconciliation: r } = await ingest([extraction(), chart()]);
     expect(r!.chart!.alerts.map((a) => a.message)).toEqual([
       'plano.xlsx: 1 linha do plano de contas tem valores sem conta; não entram no plano.',
-      '2 contas da extração não estão no plano de contas; os testes C1 a C5 não se aplicam a elas: 99999998, 99999999.',
+      '4 contas da extração não estão no plano de contas (plano desatualizado ou lançamento em conta inválida); as linhas estão no teste C6; C1 a C5 não se aplicam a elas: 99999995, 99999996, 99999998, 99999999.',
     ]);
     const many: Ct2Row[] = Array.from({ length: 12 }, (_, k) => ct2Line({ document: String(200 + k).padStart(6, '0'), debitAccount: `9${String(12 - k).padStart(7, '0')}` }));
     const twelve = await ingest([extraction({ rows: many }), chart()]);
     expect(twelve.reconciliation!.chart!.missingAccounts).toEqual({ count: 12, sample: Array.from({ length: 10 }, (_, k) => `9${String(k + 1).padStart(7, '0')}`) });
-    expect(twelve.reconciliation!.chart!.alerts.at(-1)!.message).toMatch(/^12 contas da extração não estão no plano de contas; os testes C1 a C5 não se aplicam a elas: 90000001, .*, 90000010…\.$/);
+    expect(twelve.reconciliation!.chart!.alerts.at(-1)!.message).toMatch(/^12 contas da extração não estão no plano de contas \(plano desatualizado ou lançamento em conta inválida\); as linhas estão no teste C6; C1 a C5 não se aplicam a elas: 90000001, .*, 90000010…\.$/);
   });
 
   it('without a chart: the C tests are off, CI-11 passes and an alert says so', async () => {
     const { reconciliation: r, summary } = await ingest([extraction()]);
     expect(r!.chart).toBeNull();
-    expect(checkOf(r!.checks, 'ct2-chart')).toMatchObject({ passed: true, message: 'Nenhum plano de contas carregado: os testes C1 a C5 não foram aplicados.' });
-    expect(r!.consolidated.alerts.map((a) => a.message)).toEqual(['Plano de contas não carregado: os testes C1 a C5 não foram aplicados.']);
+    expect(checkOf(r!.checks, 'ct2-chart')).toMatchObject({ passed: true, message: 'Nenhum plano de contas carregado: os testes C1 a C6 não foram aplicados.' });
+    expect(r!.consolidated.alerts.map((a) => a.message)).toEqual(['Plano de contas não carregado: os testes C1 a C6 não foram aplicados.']);
     expect(summary!.analysis!.tests.filter((t) => t.state === 'off').map((t) => t.code)).toEqual([...CT2_CHART_TESTS]);
     // With the C tests turned off there is nothing to warn about.
     const config = ct2DefaultConfig();
