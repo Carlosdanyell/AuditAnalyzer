@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.8.0] — 2026-12-01
+
 ### Integridade da CT2
 - **Novo teste C6 — conta fora do plano de contas** (Alerta, com o plano carregado junto com a extração): o lado do
   lançamento cuja conta não está no plano vira exceção, porque o plano está desatualizado ou houve lançamento em conta
