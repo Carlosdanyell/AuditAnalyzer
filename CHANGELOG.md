@@ -4,6 +4,15 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+### Integridade da CT2
+- **Motivo do I1 (tipo de lançamento incoerente com as contas)** cita só o que o tipo contraria: "Tipo Credito sem
+  conta C" em vez de "Tipo Credito com conta D (vazio) e conta C (vazio)" — no crédito, a conta D vazia é o esperado.
+  Débito: "sem conta D" e/ou "com conta C …"; Crédito: "sem conta C" e/ou "com conta D …"; Partida Dobrada: a conta que
+  falta; continuação de histórico: a conta ou o valor que não deveria ter; tipo fora das listas: "não reconhecido".
+  Mesmo texto no painel, no detalhe do lançamento e na coluna Motivo da aba Excecoes (por fórmula, pt e en).
+- **Motivo do I3a** nomeia o lado de cada entidade ("CC D CC01, C CC02") em vez da seta ("CC CC01 → CC02"), que se
+  lia como alteração de valor.
+
 ## [2.8.0] — 2026-12-01
 
 ### Integridade da CT2

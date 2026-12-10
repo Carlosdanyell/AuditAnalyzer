@@ -1044,8 +1044,20 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
             reason = R.noOffset(differenceText());
             break;
           case 'I1': {
+            // Only what the type gets wrong, joined by " e " (the leading one cut by MID), as entryTypeReason.
             const type = src('f:entryType');
-            reason = R.type(shown(type), shown(here('c:debitAccount')), shown(here('c:creditAccount')), F(`IF(AND(${typeIs(type, 'HIST')},${V}<>"",${V}<>0),${str(R.typeValue)}&FIXED(${V},2),"")`));
+            const T = R.type;
+            const D = here('c:debitAccount');
+            const C = here('c:creditAccount');
+            const part = (condition: string, pieces: ReasonPart[]) => `IF(${condition},${text([T.and, ...pieces])},"")`;
+            const list = (...items: string[]) => `MID(${items.join('&')},${T.and.length + 1},1000)`;
+            const noDebit = part(`${D}=""`, [T.noDebit]);
+            const noCredit = part(`${C}=""`, [T.noCredit]);
+            const withDebit = part(`${D}<>""`, [T.debit, F(D)]);
+            const withCredit = part(`${C}<>""`, [T.credit, F(C)]);
+            const withValue = part(`AND(${V}<>"",${V}<>0)`, [T.value, F(`FIXED(${V},2)`)]);
+            const which = `IF(${typeIs(type, 'PD')},${list(noDebit, noCredit)},IF(${typeIs(type, 'DEB')},${list(noDebit, withCredit)},IF(${typeIs(type, 'CRED')},${list(noCredit, withDebit)},IF(${typeIs(type, 'HIST')},${list(withDebit, withCredit, withValue)},${str(T.unknown)}))))`;
+            reason = [T.prefix, shown(type), ' ', F(which)];
             break;
           }
           case 'I2':
@@ -1056,7 +1068,7 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
             reason = [
               ...R.account(F(here('c:debitAccount'))),
               ...CT2_ENTITY_PAIRS.flatMap(([dr, cr], e) =>
-                present.has(dr) || present.has(cr) ? [F(`IF(EXACT(${side(dr)},${side(cr)}),"",${text(['; ', `${R.entities[e]!} `, shown(side(dr)), ' → ', shown(side(cr))])})`)] : [],
+                present.has(dr) || present.has(cr) ? [F(`IF(EXACT(${side(dr)},${side(cr)}),"",${text(['; ', `${R.entities[e]!} D `, shown(side(dr)), ', C ', shown(side(cr))])})`)] : [],
               ),
             ];
             break;

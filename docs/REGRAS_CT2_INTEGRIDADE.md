@@ -337,9 +337,9 @@ Alerta).
 |---|---|
 | B1, B2, B3 | `Débito <D> e crédito <C>; diferença <D−C>` |
 | B4, B5 | `Diferença <D−C>; <resultado de B4>` / `Diferença <D−C> sem compensação pelo documento vizinho do lote` |
-| I1 | `Tipo <tipo> com conta D <conta> e conta C <conta>` (com `; valor <v>` na continuação de histórico com valor) |
+| I1 | `Tipo <tipo> ` seguido só do que o tipo contraria, unido por " e ": Partida Dobrada `sem conta D` / `sem conta C`; Débito `sem conta D` / `com conta C <conta>`; Crédito `sem conta C` / `com conta D <conta>`; continuação de histórico `com conta D <conta>` / `com conta C <conta>` / `com valor <v>`; tipo fora das listas `Tipo <tipo> não reconhecido`. O lado que o tipo deixa vazio por definição não é citado (ex.: `Tipo Credito sem conta C`, nunca "conta D (vazio)") |
 | I2 | `Valor <v>` |
-| I3a | `Conta <conta> em D e C; CC <ccD> → <ccC>`: só as entidades que diferem, item (`Item <iD> → <iC>`) e classe (`Classe <cD> → <cC>`) na mesma forma, separados por "; " |
+| I3a | `Conta <conta> em D e C; CC D <ccD>, C <ccC>`: só as entidades que diferem, item (`Item D <iD>, C <iC>`) e classe (`Classe D <cD>, C <cC>`) na mesma forma, separados por "; " (cada lado nomeado; sem seta, que se lia como alteração de valor) |
 | I3b | `Conta <conta> em D e C com as mesmas entidades` |
 | I4a | `Valor gerado <Valor Moeda1> → atual <Valor>; documento com <n> linha(s) manual(is)` |
 | I4b, I4c | `Valor Moeda1 não preenchido (<origem da linha>)`, com a origem da linha manual, automática ou não identificada |
