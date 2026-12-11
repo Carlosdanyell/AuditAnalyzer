@@ -908,15 +908,15 @@ toda busca.
 
 | Código | Regra |
 |---|---|
-| CC-1 | Toda conta do perfil com fonte carregada existe no razão (senão: aviso e conta fora da análise). |
+| CC-1 | Contas do perfil com fonte carregada e sem razão na sessão ficam fora desta conciliação (informativo, D-14). |
 | CC-2 | Toda linha da competência de uma conta do perfil está em exatamente uma parcela da ponte. |
 | CC-3 | A identidade da ponte (7.5 ou 8.4) fecha em centavos, conta a conta. |
 | CC-4 | Σ das chaves F1/B1 do lado do razão = movimento de integração considerado (A: toda linha de integração com verba reconhecível, D-12); do lado da origem = esperado (A, chaves do critério, com sinal) ou linha da ponte do grupo (B). |
 | CC-5 | Mesma entrada + mesma configuração = mesma saída, qualquer que seja o formato de entrada (V-2). |
 | CC-6 | Planilha recalculada: todas as linhas do Resumo "Confere". |
 
-**Como foi implementado (Fase 15, etapa 4, `profiles/payroll/analyze.ts`):** CC-1 é aviso (a conta fica fora da
-análise); CC-2 a CC-4 bloqueiam. CC-4 (ajustada pela D-12): o lado do razão de todas as chaves soma o mesmo que as
+**Como foi implementado (Fase 15, etapa 4, `profiles/payroll/analyze.ts`):** CC-1 é informativo desde a D-14 (passa
+sempre e lista as contas sem razão); CC-2 a CC-4 bloqueiam. CC-4 (ajustada pela D-12): o lado do razão de todas as chaves soma o mesmo que as
 linhas de integração com verba reconhecível somadas à parte (critério, `settlementVerbas` e fora do critério, na
 natureza, com sinal); o lado da folha soma só as chaves do critério, com sinal, e é igual ao esperado. A comparação de
 cada chave em valor absoluto (D-11) não muda as somas. CC-4 também é conferida nas contas `netPay` (lado da folha =
@@ -966,6 +966,12 @@ classe `integration`. "Linhas de integração conferidas" conta toda linha com v
   valor absoluto.
 - **D-13 (24/11/2026):** nova situação sugerida (7.6) "Sem diferença — conferir alertas": diferença = 0, nenhum Erro e
   ao menos um Alerta.
+
+**Decisão D-14 (11/12/2026):** o usuário concilia uma conta (ou poucas) por vez: o razão da sessão não precisa trazer
+todas as contas do perfil. Conta do perfil sem razão na sessão não é alerta: a CC-1 passa e só lista essas contas; o
+Painel, a tabela de contas, as Justificativas e o Resumo da planilha mostram só as contas com razão; o Painel traz uma
+nota com as que ficaram de fora e a Rastreabilidade da planilha uma linha "Contas do perfil sem razão nesta sessão (não
+conciliadas)". Os índices das contas continuam os do perfil (o comando `account` não muda).
 
 ## 14. Perfis futuros (não implementar agora)
 

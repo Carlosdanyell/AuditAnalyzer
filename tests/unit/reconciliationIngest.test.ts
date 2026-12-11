@@ -233,13 +233,14 @@ describe('ingestion of the Conciliador (worker)', () => {
     expect(r.error!.message).toMatch(/^razao\.__r: /);
   });
 
-  it('lists an account of the profile out of the ledger as out of the analysis (CC-1, warning)', async () => {
+  it('an account of the profile without a ledger is out of this reconciliation: CC-1 informative, not counted in the figures', async () => {
     const fx = engineFixture();
     fx.ledger.accounts = fx.ledger.accounts.filter((a) => a.code !== ASSET_ACCOUNT);
     const r = await ingest(sessionFiles(fx), configOf(fx.profile));
-    expect(failing(r.reconciliation!)).toEqual(['CC-1']);
-    expect(r.reconciliation!.checks.find((c) => c.id === 'CC-1')!.severity).toBe('warning');
+    expect(failing(r.reconciliation!)).toEqual([]);
+    expect(r.reconciliation!.checks.find((c) => c.id === 'CC-1')!.message).toBe(`Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: ${ASSET_ACCOUNT}.`);
     expect(r.summary!.accounts[2]).toMatchObject({ status: 'notInLedger', expected: null, balance: null, situation: null });
-    expect(r.summary!.figures).toMatchObject({ accounts: 3, analyzed: 2 });
+    expect(r.summary!.notLoaded).toEqual([ASSET_ACCOUNT]);
+    expect(r.summary!.figures).toMatchObject({ accounts: 2, analyzed: 2 });
   });
 });

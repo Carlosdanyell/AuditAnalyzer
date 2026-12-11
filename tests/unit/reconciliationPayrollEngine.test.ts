@@ -407,7 +407,8 @@ describe('the other F1 findings and the invariants CC-1 and CC-4', () => {
       ['9.9.1.0.99.01', 'notInLedger', 'conta fora da análise — não está no razão (CC-1)'],
     ]);
     const cc1 = r.checks.find((c) => c.id === 'CC-1')!;
-    expect(cc1).toMatchObject({ passed: false, severity: 'warning', message: 'Fora da análise, sem razão: 9.9.1.0.99.01.' });
+    // Decision of 11/12/2026: information, not an alert (one account at a time).
+    expect(cc1).toMatchObject({ passed: true, severity: 'warning', message: 'Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: 9.9.1.0.99.01.' });
     expect(r.checks.filter((c) => c.id !== 'CC-1').every((c) => c.passed)).toBe(true);
   });
 
@@ -429,7 +430,7 @@ describe('the other F1 findings and the invariants CC-1 and CC-4', () => {
       ['9.9.1.0.30.01', 'notAnalyzed', 'não analisada — falta GPER070'],
       ['9.9.1.0.30.02', 'notInLedger', 'conta fora da análise — não está no razão (CC-1)'],
     ]);
-    expect(one.checks.find((c) => c.id === 'CC-1')).toMatchObject({ passed: false, message: 'Fora da análise, sem razão: 9.9.1.0.30.02.' });
+    expect(one.checks.find((c) => c.id === 'CC-1')).toMatchObject({ passed: true, message: 'Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: 9.9.1.0.30.02.' });
     // Padrão A accounts are untouched, and every blocking invariant still passes.
     expect(one.accounts.slice(0, 3).every((a) => a.status === 'analyzed')).toBe(true);
     expect(one.checks.filter((c) => c.id !== 'CC-1').every((c) => c.passed)).toBe(true);

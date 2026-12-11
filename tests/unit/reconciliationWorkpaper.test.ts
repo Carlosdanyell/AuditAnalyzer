@@ -118,12 +118,14 @@ function expectNoErrors(book: Workbook) {
 /** The workpaper equals the engine sheet by sheet and every Resumo line of an analyzed account "Confere". */
 function expectTiedOut(r: Awaited<ReturnType<typeof built>>) {
   const { book, state, L } = r;
+  // The Resumo lists the accounts of the profile with a ledger in the session (decision of 11/12/2026, D-14).
   const a = state.analysis;
+  const shown = a.accounts.filter((x) => x.status !== 'notInLedger');
   expectNoErrors(book);
   const rows = summaryRows(book, L);
   const C = L.summary.cols;
-  expect(rows.map((x) => x[C.account])).toEqual(a.accounts.map((x) => x.account));
-  a.accounts.forEach((acc, i) => {
+  expect(rows.map((x) => x[C.account])).toEqual(shown.map((x) => x.account));
+  shown.forEach((acc, i) => {
     const row = rows[i]!;
     if (acc.status !== 'analyzed') {
       expect(row[C.matches], acc.account).toBe(L.dash);
@@ -419,6 +421,18 @@ describe('Conciliador workpaper: blocking checks, justifications, accounts not a
     expect(provision['Situação sugerida']).toBe('não analisada — falta GPER070');
     expect(provision['Amarração da conta']).toBe('—');
     expect(rows.flatMap((x) => [x['Justificativa']]).filter(Boolean)).toEqual(['Conferido com a guia.']);
+  });
+
+  it('leaves out of the Resumo an account of the profile without a ledger and lists it in Rastreabilidade (decision of 11/12/2026, D-14)', async () => {
+    const fx = engineFixture();
+    fx.ledger.accounts = fx.ledger.accounts.filter((a) => a.code !== ASSET_ACCOUNT);
+    const r = await built(fx);
+    expectTiedOut(r);
+    expect(summaryRows(r.book).map((x) => x['Conta'])).toEqual([NET_ACCOUNT, VERBAS_ACCOUNT]);
+    const trace = [...r.book.sheets.get('Rastreabilidade')!.values()].map((c) => c.v);
+    const at = trace.indexOf('Contas do perfil sem razão nesta sessão (não conciliadas)');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(trace).toContain(ASSET_ACCOUNT);
   });
 
   it('writes the English workpaper with English sheets and statuses (Excel in en-US)', async () => {

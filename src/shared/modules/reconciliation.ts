@@ -298,8 +298,15 @@ export interface ReconciliationSummary {
   competence: { first: number; last: number };
   /** Scope of the payroll of the profile ("Grupo de Empresas / Todos"). */
   scopeLabel: string;
+  /**
+   * Every account of the profile, by its index in the profile (the screens show only those with a ledger in the
+   * session: `status !== 'notInLedger'`, decision of 11/12/2026).
+   */
   accounts: ReconciliationAccountRow[];
+  /** Accounts of the profile without a ledger in the session: not reconciled this time, listed apart. */
+  notLoaded: string[];
   figures: {
+    /** Accounts of the profile with a ledger in the session. */
     accounts: number;
     analyzed: number;
     noDifference: number;

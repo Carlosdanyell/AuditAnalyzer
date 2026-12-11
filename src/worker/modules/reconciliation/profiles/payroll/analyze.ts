@@ -221,11 +221,16 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
       message: scopes.scope ? `Escopo ${scopeName} encontrado (linha ${scopes.scope.labelLine}).` : `O GPER040 não tem o bloco ${scopeName}: o esperado das contas não pode ser calculado.`,
     },
     {
+      // Decision of 11/12/2026: the user reconciles one account at a time; an account of the profile without a ledger in
+      // the session is information, not an alert (it stays out of the Painel and the Resumo).
       id: 'CC-1',
-      label: 'Toda conta do perfil com fonte carregada existe no razão',
+      label: 'Contas do perfil com razão na sessão (as demais ficam fora desta conciliação)',
       severity: 'warning',
-      passed: notInLedger.length === 0,
-      message: notInLedger.length === 0 ? `${analyzed.length} conta(s) do perfil no razão.` : `Fora da análise, sem razão: ${listed(notInLedger.map((x) => x.account))}.`,
+      passed: true,
+      message:
+        notInLedger.length === 0
+          ? `${analyzed.length} conta(s) do perfil no razão.`
+          : `Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: ${listed(notInLedger.map((x) => x.account))}.`,
     },
     {
       id: 'CC-2',
