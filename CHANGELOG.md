@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.10.0] — 2026-12-11
+
 ### Interface
 - **Tamanho padrão menor no computador:** o 100% passa a ser o antigo 80% (o tamanho em que a ferramenta vinha sendo
   usada em telas pequenas). Todos os níveis acompanham, e entra o nível 150% no topo. O zoom escolhido antes é mantido
