@@ -232,7 +232,8 @@ interface ModuleSession {                               // objeto novo a cada in
     `src/shared/advancedFilter.ts`; 11/12/2026): as colunas que o filtro avançado pode usar numa tabela e, com
     `column`, os valores distintos daquela coluna de texto com as linhas de cada um (`null` quando passa do limite).
     A tabela aplica o filtro avançado recebido em `filter.advanced` (`Ct2TableFilter`); o comando `tests` aceita
-    `advanced` (um filtro por tabela) para contar com ele. Hoje só a CT2 oferece; o componente da tela é comum.
+    `advanced` (um filtro por tabela) para contar com ele. A CT2 e o Plano de contas oferecem; o componente e o estado da tela são comuns
+    (`AdvancedFilterPanel`, `useAdvancedFilters`).
   - A tabela "Exceções" da CT2 aparece na tela como **Ocorrências** (o id `ct2Exceptions` e a planilha não mudam).
 
 - **Segunda revisão do fluxo (decisões do usuário de 26/11/2026):** a Análise não tem mais coluna à esquerda e o detalhe

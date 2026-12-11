@@ -1,14 +1,14 @@
 /**
- * Side panel of a CT2 document (Phase 14, section 4.6), organized for reading on the common DetailParts (30/11/2026,
- * the same principles as the account of the Plano de contas): a header with the key and badges (origin, débito =
- * crédito or B1, lines, lines with findings), the blocks Identificação and Origem das linhas side by side, then the
- * totals by balance type and currency (with the difference), the findings of the lines (each goes to its line) and the
- * lines, with a discreet mark on manual lines and on lines with findings; "Valor Moeda1" only where it differs from
- * "Valor". A modal side panel over the screen, at every width (DetailPane; 26/11/2026).
+ * Side panel of a CT2 document (Phase 14, section 4.6), on the common DetailParts (30/11/2026), decluttered on
+ * 11/12/2026: a header with the key, the routine and badges (origin — with the lines of each origin when they differ —,
+ * débito = crédito or B1, lines with findings), the values by balance type and currency (figures; a table with more
+ * than one segment), the findings of the lines (each goes to its line; left out without findings) and the lines, with
+ * a discreet mark on lines with findings and only the columns that say something in this document; "Valor Moeda1" only
+ * where it differs from "Valor". A modal side panel over the screen, at every width (DetailPane; 26/11/2026).
  */
 import { useEffect, useState } from 'react';
 import { DetailPane } from '../../../components/DetailPane';
-import { Counters, DetailBlock, DetailGrid, DetailHeader, Fact, FactList, IssueList, type DetailIssue, type DetailTone } from '../../../components/DetailParts';
+import { Counters, DetailBlock, DetailGrid, DetailHeader, IssueList, type DetailIssue, type DetailTone } from '../../../components/DetailParts';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
@@ -52,7 +52,23 @@ function goToLine(position: number) {
   row.focus({ preventScroll: true });
 }
 
-/** The content of the panel, without effects (rendered by the tests as static markup), on the common DetailParts. */
+/** "2 manuais · 1 automática": the lines of each origin, when the document has more than one. */
+function originCounts(lines: readonly Ct2DocumentLine[]): string {
+  const words = { manual: ['manual', 'manuais'], automatic: ['automática', 'automáticas'], unidentified: ['não identificada', 'não identificadas'] } as const;
+  return (['manual', 'automatic', 'unidentified'] as const)
+    .map((o) => [o, lines.filter((l) => l.origin === o).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([o, count]) => `${n(count)} ${words[o][count === 1 ? 0 : 1]}`)
+    .join(' · ');
+}
+
+/**
+ * The content of the panel, without effects (rendered by the tests as static markup), on the common DetailParts.
+ * Decluttered on 11/12/2026: each fact once — the key in the title only, the origin in its badge (with the lines of
+ * each origin when they differ), the count of lines beside the table; the values by balance type and currency as
+ * figures (a table only with more than one segment); the columns of the lines that say nothing in this document
+ * (entities all empty, the routine of the header, the origin of a document of one origin) left out.
+ */
 export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: Ct2DocumentDetail; segments: readonly string[]; titleId: string }) {
   const several = detail.blocks.length > 1;
   const showCurrency1 = detail.lines.some(currency1Differs);
@@ -61,19 +77,21 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
   const unbalanced = detail.blocks.some((b) => b.unbalanced === true);
   const balanced = detail.blocks.length > 0 && detail.blocks.every((b) => b.unbalanced === false);
   const origins = [...new Set(detail.blocks.map((b) => b.origin))];
-  const byOrigin = (o: Ct2DocumentLine['origin']) => detail.lines.filter((l) => l.origin === o).length;
+  const lineOrigins = new Set(detail.lines.map((l) => l.origin));
+  const entities = detail.entities.filter((f) => detail.lines.some((l) => (l.entities[f] ?? '') !== ''));
+  const showRoutine = detail.routines.length > 1;
+  const showOrigin = lineOrigins.size > 1;
+  const compensations = detail.blocks.some((b) => b.compensation !== null);
   const worst = found.some((l) => l.findings.some((f) => f.group === 'exception'))
     ? 'error'
     : found.some((l) => l.findings.some((f) => f.group === 'approval'))
       ? 'warn'
       : 'neutral';
   const badges: { label: string; tone: DetailTone }[] = [
-    ...origins.map((o) => ({ label: `Origem: ${CT2_ORIGIN_LABEL[o]}`, tone: ORIGIN_TONE[o] as DetailTone })),
+    ...origins.map((o) => ({ label: `Origem: ${CT2_ORIGIN_LABEL[o]}${lineOrigins.size > 1 && origins.length === 1 ? ` (${originCounts(detail.lines)})` : ''}`, tone: ORIGIN_TONE[o] as DetailTone })),
     ...(unbalanced ? [{ label: 'Desbalanceado (B1)', tone: 'error' as const }] : balanced ? [{ label: 'Débito = crédito', tone: 'ok' as const }] : []),
-    { label: `${n(detail.totalLines)} linha(s)`, tone: 'neutral' },
-    ...(several ? [{ label: `${n(detail.blocks.length)} segmentos`, tone: 'neutral' as const }] : []),
     found.length > 0
-      ? { label: `${n(found.length)} linha(s) com achado`, tone: worst as DetailTone }
+      ? { label: `${n(found.length)} ${found.length === 1 ? 'linha com achado' : 'linhas com achado'}`, tone: worst as DetailTone }
       : { label: 'Sem achados nas linhas', tone: 'ok' as const },
   ];
   const issues: DetailIssue[] = found.flatMap((l) =>
@@ -87,97 +105,73 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
       onWhere: () => goToLine(l.position),
     })),
   );
+  const routines = detail.routines.map((r) => r || '(vazio)').join(', ');
+  const one = !several ? detail.blocks[0] : undefined;
   return (
     <>
-      <DetailHeader titleId={titleId} title={documentTitle(detail)} kicker="Lançamento contábil (CT2)" badges={badges} />
+      <DetailHeader
+        titleId={titleId}
+        title={documentTitle(detail)}
+        note={routines ? `${detail.routines.length > 1 ? 'Rotinas' : 'Rotina'}: ${routines}` : undefined}
+        badges={badges}
+      />
 
       <DetailGrid>
-        <DetailBlock title="Identificação" icon="hash">
-          <FactList>
-            <Fact label="Data" mono>
-              {formatDay(detail.day)}
-            </Fact>
-            <Fact label="Lote" mono>
-              {detail.batch}
-            </Fact>
-            <Fact label="Sub-lote" mono>
-              {detail.subBatch}
-            </Fact>
-            <Fact label="Documento" mono>
-              {detail.document}
-            </Fact>
-            <Fact label="Rotinas">{detail.routines.map((r) => r || '(vazio)').join(', ') || '—'}</Fact>
-            <Fact label="Linhas" mono>
-              {n(detail.totalLines)}
-            </Fact>
-          </FactList>
-        </DetailBlock>
-
-        <DetailBlock title="Origem das linhas" icon="layers">
-          <FactList>
-            <Fact label="Origem do documento">
-              {several
-                ? detail.blocks.map((b) => `${segments[b.segment] ?? ''}: ${CT2_ORIGIN_LABEL[b.origin]}`).join(' · ')
-                : (CT2_ORIGIN_LABEL[detail.blocks[0]?.origin ?? 'unidentified'] ?? '—')}
-            </Fact>
-          </FactList>
-          <Counters
-            items={[
-              { label: 'Manuais', value: n(byOrigin('manual')) },
-              { label: 'Automáticas', value: n(byOrigin('automatic')) },
-              { label: 'Não identificadas', value: n(byOrigin('unidentified')) },
-            ]}
-          />
-          {capped && <p className={ui.muted}>Contagem das {n(detail.lines.length)} primeiras linhas.</p>}
-        </DetailBlock>
-
-        <DetailBlock title="Por tipo de saldo e moeda" icon="table" wide>
-          <div className={ui.scroll}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th>Segmento</th>
-                  <th>Origem do documento</th>
-                  <th>Linhas</th>
-                  <th>Débito</th>
-                  <th>Crédito</th>
-                  <th>Diferença</th>
-                  <th>B1 Desbalanceado?</th>
-                  <th>B4 Compensação adjacente</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.blocks.map((b) => (
-                  <tr key={b.index}>
-                    <th scope="row">{segments[b.segment] ?? ''}</th>
-                    <td className={styles.left}>{CT2_ORIGIN_LABEL[b.origin]}</td>
-                    <td>{n(b.lines)}</td>
-                    <td className={styles.mono}>{formatCents(b.debitCents)}</td>
-                    <td className={styles.mono}>{formatCents(b.creditCents)}</td>
-                    <td className={cx(styles.mono, b.debitCents !== b.creditCents && styles.differs)}>{formatCents(b.debitCents - b.creditCents)}</td>
-                    <td>{b.unbalanced === null ? '—' : b.unbalanced ? <span className={cx(ui.pill, ui.error)}>Sim</span> : 'Não'}</td>
-                    <td className={styles.left}>{b.compensation ?? '—'}</td>
+        {one ? (
+          <DetailBlock title={`Valores · ${segments[one.segment] ?? ''}`} icon="table" wide>
+            <Counters
+              items={[
+                { label: 'Débito', value: formatCents(one.debitCents) },
+                { label: 'Crédito', value: formatCents(one.creditCents) },
+                ...(one.debitCents !== one.creditCents ? [{ label: 'Diferença', value: formatCents(one.debitCents - one.creditCents) }] : []),
+              ]}
+            />
+            {one.compensation !== null && <p className={ui.muted}>B4 Compensação adjacente: {one.compensation}</p>}
+          </DetailBlock>
+        ) : (
+          <DetailBlock title="Valores por tipo de saldo e moeda" icon="table" wide>
+            <div className={ui.scroll}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th>Segmento</th>
+                    <th>Linhas</th>
+                    <th>Débito</th>
+                    <th>Crédito</th>
+                    <th>Diferença</th>
+                    {compensations && <th>B4 Compensação adjacente</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </DetailBlock>
+                </thead>
+                <tbody>
+                  {detail.blocks.map((b) => (
+                    <tr key={b.index}>
+                      <th scope="row">
+                        {segments[b.segment] ?? ''}
+                        {origins.length > 1 && <span className={ui.muted}> · {CT2_ORIGIN_LABEL[b.origin]}</span>}
+                      </th>
+                      <td>{n(b.lines)}</td>
+                      <td className={styles.mono}>{formatCents(b.debitCents)}</td>
+                      <td className={styles.mono}>{formatCents(b.creditCents)}</td>
+                      <td className={cx(styles.mono, b.debitCents !== b.creditCents && styles.differs)}>
+                        {formatCents(b.debitCents - b.creditCents)}
+                        {b.unbalanced && <span className={cx(ui.pill, ui.error)}> B1</span>}
+                      </td>
+                      {compensations && <td className={styles.left}>{b.compensation ?? '—'}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </DetailBlock>
+        )}
 
-        <DetailBlock title="Achados nas linhas" icon="flag" wide>
-          <IssueList items={issues} empty="Nenhum achado nas linhas deste documento." />
-        </DetailBlock>
+        {issues.length > 0 && (
+          <DetailBlock title="Achados nas linhas" icon="flag" wide>
+            <IssueList items={issues} empty="" />
+          </DetailBlock>
+        )}
 
-        <DetailBlock
-          title="Linhas"
-          icon="sheet"
-          wide
-          aside={
-            <span className={styles.lineLegend}>
-              <span className={styles.manualMark}>Manual</span> linha manual · <Icon name="flag" size={12} /> linha com achado
-            </span>
-          }
-        >
+        <DetailBlock title="Linhas" icon="sheet" wide aside={<span className={ui.muted}>{`${n(detail.totalLines)} ${detail.totalLines === 1 ? 'linha' : 'linhas'}`}</span>}>
           <div className={ui.scroll}>
             <table className={cx(ui.table, styles.lines)}>
               <thead>
@@ -187,19 +181,19 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
                   <th>Tipo</th>
                   <th>Conta D</th>
                   <th>Conta C</th>
-                  {detail.entities.map((f) => (
+                  {entities.map((f) => (
                     <th key={f}>{ENTITY_HEADER[f] ?? f}</th>
                   ))}
                   <th>Valor</th>
                   {showCurrency1 && <th>Valor Moeda1</th>}
-                  <th>Rotina</th>
-                  <th>Lcto Manual?</th>
+                  {showRoutine && <th>Rotina</th>}
+                  {showOrigin && <th>Origem</th>}
                   <th>Histórico</th>
                 </tr>
               </thead>
               <tbody>
                 {detail.lines.map((l) => (
-                  <LineRow key={l.position} line={l} detail={detail} segments={segments} several={several} showCurrency1={showCurrency1} />
+                  <LineRow key={l.position} line={l} entities={entities} segments={segments} several={several} showCurrency1={showCurrency1} showRoutine={showRoutine} showOrigin={showOrigin} />
                 ))}
               </tbody>
             </table>
@@ -217,16 +211,20 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
 
 function LineRow({
   line,
-  detail,
+  entities,
   segments,
   several,
   showCurrency1,
+  showRoutine,
+  showOrigin,
 }: {
   line: Ct2DocumentLine;
-  detail: Ct2DocumentDetail;
+  entities: readonly Ct2Field[];
   segments: readonly string[];
   several: boolean;
   showCurrency1: boolean;
+  showRoutine: boolean;
+  showOrigin: boolean;
 }) {
   const found = line.findings.length > 0;
   return (
@@ -247,21 +245,23 @@ function LineRow({
         )}
         {line.line}
       </th>
-      <td>{line.entryType}</td>
+      <td className={styles.left}>{line.entryType}</td>
       <td className={cx(styles.left, styles.mono)}>{line.debitAccount}</td>
       <td className={cx(styles.left, styles.mono)}>{line.creditAccount}</td>
-      {detail.entities.map((f) => (
+      {entities.map((f) => (
         <td key={f} className={styles.left}>
           {line.entities[f] ?? ''}
         </td>
       ))}
       <td className={styles.mono}>{money(line.amountCents)}</td>
       {showCurrency1 && <td className={styles.mono}>{currency1Differs(line) ? money(line.amountCurrency1Cents) : ''}</td>}
-      <td className={styles.left}>{line.routine}</td>
-      <td className={styles.left}>
-        {line.origin === 'manual' ? <span className={styles.manualMark}>Manual</span> : LINE_ORIGIN[line.origin]}
-        {line.manualCode && <span className={ui.muted}> ({line.manualCode})</span>}
-      </td>
+      {showRoutine && <td className={styles.left}>{line.routine}</td>}
+      {showOrigin && (
+        <td className={styles.left}>
+          {line.origin === 'manual' ? <span className={styles.manualMark}>Manual</span> : LINE_ORIGIN[line.origin]}
+          {line.manualCode && <span className={ui.muted}> ({line.manualCode})</span>}
+        </td>
+      )}
       <td className={cx(styles.left, styles.historyCell)}>{line.history}</td>
     </tr>
   );

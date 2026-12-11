@@ -26,6 +26,7 @@ import { downloadBlob } from '../../download';
 import type { WorkerClient } from '../../workerClient';
 import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { TablesView, type TableRequest } from '../../views/TablesView';
+import { useAdvancedFilters } from '../../useAdvancedFilters';
 import type { WorkspaceProps } from '../workspace';
 import { ChartAccountDialog } from './ChartAccountPanel';
 import { ChartFilterBar } from './ChartFilterBar';
@@ -128,6 +129,8 @@ export function ChartWorkspace({
   const [request, setRequest] = useState<TableRequest>({ table: 'chartAccounts', filter: {} });
   const [underLabel, setUnderLabel] = useState<string | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
+  /** The advanced filter of each table (11/12/2026). */
+  const advanced = useAdvancedFilters<ChartTableId>(analysisId, tableLabel);
 
   // A new analysis starts the tables and the side panel over.
   useEffect(() => {
@@ -191,6 +194,9 @@ export function ChartWorkspace({
             ...(before.filter.search && { search: before.filter.search }),
           },
         }));
+      const table = request.table as ChartTableId;
+      const ownAdvanced = advanced.of(table);
+      const shown: TableRequest = ownAdvanced ? { ...request, filter: { ...request.filter, advanced: ownAdvanced } } : request;
       const tableOnly: ChartTableFilter = {
         ...(own.code !== undefined && { code: own.code }),
         ...(own.severity !== undefined && { severity: own.severity }),
@@ -212,8 +218,13 @@ export function ChartWorkspace({
             onChange={(next) => setRequest({ ...request, filter: { ...request.filter, chart: { ...next, ...tableOnly } } })}
             summary={summary}
             underLabel={underLabel}
-            lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
-            otherFilter={selectedKey !== null}
+            lead={
+              <>
+                <TestFilter tests={tests} selected={selectedKey} onSelect={select} />
+                {advanced.button(table)}
+              </>
+            }
+            otherFilter={selectedKey !== null || ownAdvanced !== undefined}
             search={{
               value: request.filter.search ?? '',
               onSearch: (text) =>
@@ -230,21 +241,26 @@ export function ChartWorkspace({
             fill
             client={client}
             scope={0}
-            request={request}
-            // Another table keeps the filters of the accounts and the search; the filters of a table stay with it.
-            onRequest={(r) =>
+            request={shown}
+            // Another table keeps the filters of the accounts and the search; the filters of a table stay with it (its
+            // advanced filter lives in the workspace, applied again when the table is opened).
+            onRequest={(r) => {
+              const { advanced: _drop, ...filter } = r.filter;
+              void _drop;
               setRequest(
                 r.table !== request.table
                   ? { ...r, filter: { chart: accountPart(request.filter.chart ?? {}), ...(request.filter.search && { search: request.filter.search }) } }
-                  : r,
-              )
-            }
+                  : { ...r, filter },
+              );
+            }}
+            summary={ownAdvanced ? 'filtrado por filtro avançado' : null}
             tabs={CHART_TABLES}
             originFilters={false}
             search={false}
             emptyHint="Mude a busca, o teste ou tire um dos filtros."
             onRowClick={(_row, record) => record !== null && setOpened(record)}
           />
+          {advanced.panel(client, 0, shown.filter)}
         </AnalysisLayout>
       );
     }
@@ -262,6 +278,8 @@ export function ChartWorkspace({
     );
   }
 }
+
+const tableLabel = (id: ChartTableId) => CHART_TABLES.find((t) => t.id === id)?.label ?? id;
 
 /** The filters about the account of a row (they apply to every table), without those of one table. */
 function accountPart(f: ChartTableFilter): ChartTableFilter {

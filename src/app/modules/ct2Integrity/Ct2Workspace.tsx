@@ -7,12 +7,10 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Ct2TestCode } from '../../../config/ct2IntegritySchema';
-import { AdvancedFilterButton, AdvancedFilterPanel } from '../../../components/AdvancedFilterPanel';
 import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { Ct2ReconciliationView } from '../../../components/Ct2ReconciliationView';
 import { Icon } from '../../../components/Icon';
 import ui from '../../../components/ui.module.css';
-import { conditionCount, type AdvancedFilter } from '../../../shared/advancedFilter';
 import {
   CT2_FINDING_GROUPS,
   CT2_FINDING_GROUP_LABEL,
@@ -29,6 +27,7 @@ import {
 import { ExportView } from '../../views/ExportView';
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import { CT2_EXPORT, ct2TooLarge } from '../../views/ct2Export';
+import { useAdvancedFilters } from '../../useAdvancedFilters';
 import type { WorkspaceProps } from '../workspace';
 import { MIXED_KEY, ct2AnalysisTests, ct2TestTarget } from './analysisTests';
 import { Ct2DocumentDialog } from './Ct2DocumentPanel';
@@ -64,17 +63,14 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
   const [lists, setLists] = useState<{ segments: string[]; routines: string[] }>({ segments: [], routines: [] });
   const [matrix, setMatrix] = useState<Ct2MatrixRow[] | null>(null);
   const [tests, setTests] = useState<Ct2TestsData | null>(null);
-  /** The advanced filter (11/12/2026), with the table it was built for and its expression in words; the panel open. */
-  const [advanced, setAdvanced] = useState<Partial<Record<Ct2TableId, { filter: AdvancedFilter; text: string }>>>({});
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  /** The advanced filter of each table (11/12/2026). */
+  const advanced = useAdvancedFilters<Ct2TableId>(analysisId, tableLabel);
 
   // A new analysis starts the filters, the tables and the side panel over.
   useEffect(() => {
     setFilter({});
     setRequest(FIRST);
     setOpened(null);
-    setAdvanced({});
-    setAdvancedOpen(false);
   }, [analysisId]);
 
   // The choices of the filter bar (segments and routines of the whole extraction) and the tie-out matrix.
@@ -94,7 +90,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
   }, [client, analysisId, refresh]);
 
   // The tests with their rows in each table, under the common filter (the list and the Teste filter of the Análise).
-  const advancedOn = useMemo(() => (Object.keys(advanced) as Ct2TableId[]).map((t) => ({ table: t, filter: advanced[t]!.filter })), [advanced]);
+  const advancedOn = advanced.list;
   const filterKey = JSON.stringify([filter, advancedOn]);
   useEffect(() => {
     if (view !== 'analysis') return;
@@ -140,10 +136,11 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
 
   const merged = useMemo<TableRequest>(
     () => {
-      const own = advanced[request.table as Ct2TableId];
-      return { ...request, filter: { ...ownOf(request.filter as Ct2TableFilter), ...filter, ...(own && { advanced: own.filter }) } };
+      const own = advanced.of(request.table as Ct2TableId);
+      return { ...request, filter: { ...ownOf(request.filter as Ct2TableFilter), ...filter, ...(own && { advanced: own }) } };
     },
-    [request, filter, advanced],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [request, filter, advancedOn],
   );
   // The search lives in the filter bar: it stays when another table is opened, and so does the test when the new table lists it.
   const onRequest = useCallback(
@@ -251,15 +248,10 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
             lead={
               <>
                 <TestFilter tests={analysisTests} selected={selectedKey} onSelect={selectTest} loading={tests === null} />
-                <AdvancedFilterButton
-                  active={advanced[table] ? { conditions: conditionCount(advanced[table].filter), text: advanced[table].text } : null}
-                  others={(Object.keys(advanced) as Ct2TableId[]).filter((t) => t !== table).map(tableLabel)}
-                  onOpen={() => setAdvancedOpen(true)}
-                  onRemove={() => setAdvanced(({ [table]: _drop, ...rest }) => (void _drop, rest))}
-                />
+                {advanced.button(table)}
               </>
             }
-            otherFilter={selectedKey !== null || advanced[table] !== undefined}
+            otherFilter={selectedKey !== null || advanced.of(table) !== undefined}
             tools={summary?.analysis ? <Ct2Parameters current={summary.analysis.parameters} onReapply={reapply} /> : null}
           />
           <TestNote test={selected} onClear={() => selectTest(null)} />
@@ -272,7 +264,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
             tabs={CT2_TABLES}
             originFilters={false}
             search={false}
-            summary={tableSummary(filter, own, table, lists.segments, advanced[table] !== undefined)}
+            summary={tableSummary(filter, own, table, lists.segments, advanced.of(table) !== undefined)}
             refreshKey={refresh}
             emptyHint="Mude a busca, o teste ou tire um dos filtros."
             {...(DOCUMENT_TABLES.has(table) && { onRowClick: (_row: unknown, document: number | null) => document !== null && setOpened(document) })}
@@ -322,18 +314,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
               )
             }
           />
-          {advancedOpen && (
-            <AdvancedFilterPanel
-              client={client}
-              scope={0}
-              table={table}
-              tableLabel={tableLabel(table)}
-              base={merged.filter}
-              value={advanced[table]?.filter ?? null}
-              onApply={(applied) => setAdvanced(({ [table]: _drop, ...rest }) => (void _drop, applied ? { ...rest, [table]: applied } : rest))}
-              onClose={() => setAdvancedOpen(false)}
-            />
-          )}
+          {advanced.panel(client, 0, merged.filter)}
         </AnalysisLayout>
       );
     }
