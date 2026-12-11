@@ -12,7 +12,7 @@ describe('start of the platform (docs/MODULOS.md, section 4)', () => {
 
   it('lists the tools; the file area comes with the tool opened', () => {
     expect(html).toMatch(/<h1>Ferramentas<\/h1>/);
-    expect(html).toMatch(/aria-label="Log de auditoria \(CFGR700\)"/);
+    expect(html).toMatch(/aria-label="Log de auditoria"/);
     expect(html).toMatch(/aria-label="Integridade da CT2"/);
     expect(html).not.toMatch(/type="file"/);
   });

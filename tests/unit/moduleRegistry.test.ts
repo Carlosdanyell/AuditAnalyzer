@@ -27,7 +27,7 @@ describe('module registry', () => {
     expect(getModule('cfgr700')).toBe(cfgr700Module);
     const m = cfgr700Module;
     expect(m.status).toBe('available');
-    expect(m.title).toBe('Log de auditoria (CFGR700)');
+    expect(m.title).toBe('Log de auditoria');
     expect(m.accepts).toEqual({ extensions: ['.xlsx'], maxFiles: 255 });
     expect(m.helpAnchor).toBe('cfgr700');
     expect(m.preview).toBeNull();

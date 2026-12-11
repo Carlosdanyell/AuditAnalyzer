@@ -19,7 +19,7 @@ export type ModuleConfigRead<C> =
 
 interface ModuleTexts {
   id: ModuleId;
-  /** Card title and module name at the top ("Log de auditoria (CFGR700)"). */
+  /** Card title and module name at the top ("Log de auditoria"). */
   title: string;
   /** One sentence on the card of the selector. */
   description: string;

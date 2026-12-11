@@ -126,7 +126,7 @@ export const test = base.extend<{ files: Files; ct2Files: Ct2Files; segregationF
 export { expect };
 
 /** Opens a tool from the start of the platform (docs/MODULOS.md, section 4); `page` starts on any screen. */
-export async function chooseModule(page: Page, title = 'Log de auditoria (CFGR700)'): Promise<void> {
+export async function chooseModule(page: Page, title = 'Log de auditoria'): Promise<void> {
   await page.getByRole('button', { name: 'Ferramentas', exact: true }).first().click();
   await page.getByRole('button', { name: title, exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Trilha' }).getByText(title, { exact: true })).toBeVisible();
