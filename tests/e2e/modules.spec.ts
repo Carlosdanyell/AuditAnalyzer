@@ -94,14 +94,16 @@ test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o
   await expect(page.locator('input[type=file]')).toHaveCount(0);
 });
 
-test('zoom da interface no rodapé: reduz tudo, a página continua ocupando a janela e a escolha fica gravada', async ({ page }) => {
+test('zoom da interface no rodapé: 100% é o antigo 80% no computador, reduz tudo, a página continua ocupando a janela e a escolha fica gravada', async ({ page }) => {
   await page.goto('');
   const zoom = page.getByRole('group', { name: 'Zoom da interface' });
   await expect(zoom.getByLabel('Zoom', { exact: true })).toHaveValue('100');
+  // The base of 11/12/2026: 100% on a computer screen is the former 80%.
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
   await zoom.getByRole('button', { name: 'Diminuir o zoom' }).click();
   await zoom.getByRole('button', { name: 'Diminuir o zoom' }).click();
   await expect(zoom.getByLabel('Zoom', { exact: true })).toHaveValue('80');
-  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.64');
   // The status bar stays at the bottom of the window (the heights tied to the window follow the zoom).
   const bottom = async () => {
     const box = (await page.locator('footer').boundingBox())!;
@@ -109,12 +111,44 @@ test('zoom da interface no rodapé: reduz tudo, a página continua ocupando a ja
   };
   const viewport = page.viewportSize()!.height;
   await expect.poll(bottom).toBeGreaterThanOrEqual(viewport - 2);
-  expect(await idb(page, 'uiZoom')).toBe(80);
+  expect(await idb(page, 'uiZoomLevel')).toBe(80);
   await page.reload();
   await expect(page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true })).toHaveValue('80');
-  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
-  await page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true }).selectOption('100');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.64');
+  await page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true }).selectOption('125');
   expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('');
+  // A phone keeps the size of the style sheets at 100%.
+  await page.getByRole('group', { name: 'Zoom da interface' }).getByLabel('Zoom', { exact: true }).selectOption('100');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.zoom)).toBe('');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
+});
+
+test('zoom gravado antes da nova base: 80% de antes vira o 100% de agora, com o mesmo tamanho na tela', async ({ page }) => {
+  await page.goto('');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('auditanalyzer', 2);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('config', 'readwrite');
+          tx.objectStore('config').delete('uiZoomLevel');
+          tx.objectStore('config').put(80, 'uiZoom');
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  await page.reload();
+  const zoom = page.getByRole('group', { name: 'Zoom da interface' });
+  await expect(zoom.getByLabel('Zoom', { exact: true })).toHaveValue('100');
+  expect(await page.evaluate(() => document.documentElement.style.zoom)).toBe('0.8');
+  await expect.poll(() => idb(page, 'uiZoomLevel')).toBe(100);
+  expect(await idb(page, 'uiZoom')).toBeUndefined();
 });
 
 test('Integridade da CT2: lê, reconcilia, aplica os testes e mostra a base; oferece painel, tabelas e exportação', async ({ page, ct2Files }) => {
@@ -1118,7 +1152,9 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await expect(page.getByRole('button', { name: 'Larguras automáticas' })).toBeVisible();
   await handle.focus();
   await page.keyboard.press('ArrowLeft');
-  await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before + 104));
+  // The arrow steps 16 CSS pixels: on the screen, 16 × the zoom (100% = 0.8 on a computer screen).
+  const scale = await page.evaluate(() => Number.parseFloat(document.documentElement.style.zoom) || 1);
+  await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before + 120 - 16 * scale));
   await handle.dblclick();
   await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before));
   await expect(page.getByRole('button', { name: 'Larguras automáticas' })).toHaveCount(0);

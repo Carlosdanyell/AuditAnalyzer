@@ -255,7 +255,8 @@ Fase 8 (plataforma de módulos): o banco continua na versão 2; no store `config
 | `uiTheme`, `panelSettings` (antiga, migrada e apagada), metadados das justificativas | como antes |
 | `uiTableDensity` | densidade das tabelas na tela, `comfortable` (padrão) ou `compact` (`src/app/densityStore.ts`, 25/11/2026); valor desconhecido = padrão; nunca dados da tabela |
 | `savedTableFilters` | filtros avançados salvos (`src/app/savedFiltersStore.ts`, 11/12/2026): `{ schemaVersion: 1, items }`, cada um com nome, tabela, a expressão (colunas, operadores e valores digitados), os títulos das colunas usadas e a data; até 100; item fora do formato é ignorado na leitura; nunca linhas da extração |
-| `uiZoom` | zoom da interface em porcentagem, um dos níveis 70, 75, 80, 90, 100 (padrão), 110 e 125 (`src/app/zoomStore.ts`, 30/11/2026); valor desconhecido = 100 |
+| `uiZoomLevel` | zoom da interface em porcentagem, um dos níveis 70, 75, 80, 90, 100 (padrão), 110, 125 e 150 (`src/app/zoomStore.ts`; base de 11/12/2026: no computador, 100% = o antigo 80%); valor desconhecido = 100 |
+| `uiZoom` | chave anterior do zoom (30/11/2026, escala antiga): lida uma vez, levada a `uiZoomLevel` com o mesmo tamanho na tela e apagada |
 
 `src/shared/configStorage.ts` decide, como função pura (`planConfigLoad`), o que ler e gravar; `configStore.ts` aplica
 numa única transação. Regras: na primeira abertura depois da 1.0.0, a chave antiga é copiada para a do módulo e os

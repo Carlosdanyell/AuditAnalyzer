@@ -32,7 +32,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 - Thread principal abaixo de 150 MB e sem travar: nada de processamento pesado na tela.
 - Nenhum dado do log em `localStorage`, `sessionStorage`, Cache Storage ou service worker. IndexedDB só para
   configuração e justificativas (as preferências de tema claro/escuro e da última análise usada ficam no mesmo store
-  `config`, chaves `uiTheme` e `lastModule`, a densidade das tabelas, chave `uiTableDensity`, e o zoom da interface, chave `uiZoom`; as chaves da configuração estão em `docs/ARQUITETURA.md`, seção 6).
+  `config`, chaves `uiTheme` e `lastModule`, a densidade das tabelas, chave `uiTableDensity`, e o zoom da interface, chave `uiZoomLevel`; as chaves da configuração estão em `docs/ARQUITETURA.md`, seção 6).
 - Textos em português; fontes do próprio app (`src/assets/fonts`, SIL OFL): Sora nos títulos, Geist no texto e
   Geist Mono nos números e códigos, com `Aptos, "Segoe UI", system-ui` de reserva; nada é baixado de fora.
 - Aviso permanente: "Os arquivos são processados neste computador e não são enviados para nenhum servidor."
@@ -332,11 +332,15 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 9. **Tema** — claro (padrão) e escuro, trocados na barra de status (`src/app/themeStore.ts`: `<html data-theme>`,
    preferência no IndexedDB). Cores só por tokens de `src/app/global.css`; os dois temas devem continuar legíveis.
    Animações apenas com `transform`/`opacity` e desligadas com `prefers-reduced-motion`.
-   **Zoom da interface** (30/11/2026): na barra de status, ao lado do tema, − nível + (70% a 125%, padrão 100%), para
+   **Zoom da interface** (30/11/2026): na barra de status, ao lado do tema, − nível + (70% a 150%, padrão 100%), para
    telas pequenas sem depender do zoom do navegador. Aplicado como CSS `zoom` no `<html>` (`src/app/zoomStore.ts`,
-   preferência no IndexedDB, chave `uiZoom`); toda altura ligada à janela (`vh`, `dvh`) é escrita como
-   `calc(Nvh / var(--ui-zoom, 1))`, senão sobra uma faixa vazia embaixo com zoom menor que 100%; distâncias do ponteiro
-   (arraste de coluna) são divididas pelo zoom (`currentZoom`).
+   preferência no IndexedDB, chave `uiZoomLevel`); toda medida ligada à janela (`vh`, `dvh`, `vw`) é escrita como
+   `calc(Nvh / var(--ui-zoom, 1))`, senão sobra uma faixa vazia embaixo (ou o painel fica estreito) com zoom menor que
+   100%; distâncias do ponteiro (arraste de coluna) são divididas pelo zoom (`currentZoom`). **Base (11/12/2026):** em
+   tela de computador (janela com 768 px ou mais) o 100% é o antigo 80% — cada nível é multiplicado por 0,8, aplicado
+   antes da primeira pintura (`main.tsx`) e refeito quando a janela cruza essa largura; no celular, o tamanho das folhas
+   de estilo. O nível gravado antes (chave `uiZoom`, na escala antiga) é levado ao nível com o mesmo tamanho na tela
+   (80% de antes → 100%; 100% → 125%) e a chave antiga é apagada.
    **Campos de data dos filtros** (30/11/2026, `src/components/DateInput.tsx`): o campo de data do navegador informa o
    ano dígito a dígito (0002, 0020, 0202, 2026); o campo guarda o que é digitado e só aplica ao filtro a data completa
    dentro do intervalo lido pelo app (ou o campo vazio); ao sair com uma data fora do intervalo, volta à do filtro.

@@ -4,6 +4,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+### Interface
+- **Tamanho padrão menor no computador:** o 100% passa a ser o antigo 80% (o tamanho em que a ferramenta vinha sendo
+  usada em telas pequenas). Todos os níveis acompanham, e entra o nível 150% no topo. O zoom escolhido antes é mantido
+  com o mesmo tamanho na tela (80% de antes aparece como 100%). No celular (janela com menos de 768 px), o tamanho
+  continua o das folhas de estilo. Painéis laterais e listas que dependem da largura da janela acompanham o zoom.
+
 ## [2.9.1] — 2026-12-11
 
 ### Plano de contas
