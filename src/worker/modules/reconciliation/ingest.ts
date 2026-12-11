@@ -20,6 +20,7 @@ import {
   type LedgerFileCard,
   type OtherFileCard,
   type PayrollFileCard,
+  type ProvisionFileCard,
   type ProvisionReportKind,
   type ReconciliationFileCard,
   type ReconciliationInput,
@@ -38,6 +39,8 @@ import { readSpreadsheetRows } from './formats/spreadsheetml';
 import { readSpoolLines } from './formats/text';
 import { readingDivergence, type LedgerFileReading } from './ledger';
 import { readPayrollPdf, readPayrollSpool, type PayrollSource } from './payrollSource';
+import { readProvisionPdf, readProvisionSpool, withCompetence, type ProvisionSource } from './provisionSource';
+import { PROVISION_ROWS, type ProvisionReport } from './reports/provision';
 import { analyzePayroll, type PayrollAnalysis } from './profiles/payroll/analyze';
 import { LedgerLayoutError, LedgerSheetReader, LedgerTextReader, competenceDays, ledgerBalanceType, ledgerInterval, ledgerParameter, ledgerReadingChecks, type CompetenceDays, type LedgerReading } from './reports/ctbr400';
 import type { PayrollReport } from './reports/gper040';
@@ -56,6 +59,8 @@ export interface ReconciliationIngested {
   profile: PayrollProfileConfig;
   /** The payroll of the analysis (the first GPER040 of the list). */
   payroll: PayrollSource;
+  /** The provision reports of the analysis (the first of each kind). */
+  provisions: Partial<Record<ProvisionReportKind, ProvisionSource>>;
   ledgers: LedgerFileReading[];
   analysis: PayrollAnalysis;
 }
@@ -119,14 +124,51 @@ export function payrollDivergence(a: PayrollReport, b: PayrollReport): string | 
   return null;
 }
 
+/** Two readings of a provision report: Data Base, employees and every row of every block, in order. */
+export function provisionDivergence(a: ProvisionReport, b: ProvisionReport): string | null {
+  if (a.dataBase !== b.dataBase) return `Data Base ${a.dataBase ?? '(ausente)'} ≠ ${b.dataBase ?? '(ausente)'}`;
+  const blocks = (r: ProvisionReport) => [...r.employees, ...r.branchTotals, ...(r.group ? [r.group] : [])].sort((x, y) => x.line - y.line);
+  const x = blocks(a);
+  const y = blocks(b);
+  if (x.length !== y.length) return `blocos ${formatInteger(x.length)} ≠ ${formatInteger(y.length)}`;
+  for (let i = 0; i < x.length; i++) {
+    const p = x[i]!;
+    const q = y[i]!;
+    const name = `bloco ${i + 1} (linhas ${p.line} e ${q.line})`;
+    const id = (k: typeof p) => (k.kind === 'employee' ? `colaborador ${k.branch} ${k.registration}` : `${k.kind} ${k.branch ?? ''}`);
+    if (id(p) !== id(q)) return `${name}: ${id(p)} ≠ ${id(q)}`;
+    if (p.sections.map((s) => s.name).join() !== q.sections.map((s) => s.name).join()) return `${name}: seções diferentes`;
+    for (let k = 0; k < p.sections.length; k++) {
+      for (const row of PROVISION_ROWS) {
+        const u = p.sections[k]!.rows[row]?.values.join(' ') ?? '';
+        const v = q.sections[k]!.rows[row]?.values.join(' ') ?? '';
+        if (u !== v) return `${name}, seção ${p.sections[k]!.name}, ${row}: ${u || '(ausente)'} ≠ ${v || '(ausente)'}`;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * V-3 (3.1, 3.4): the same report twice in the session is accepted only when both readings are equal. Two GPER040 are
  * always the same report (one competence per session); two ledgers are, when they share an account in the same balance
  * type (R-7 compares that account; here, in different formats, the whole reading, parameters included).
  */
-function equivalenceCheck(payrolls: readonly { name: string; source: PayrollSource }[], ledgers: readonly LedgerFileReading[]): CheckResult {
+function equivalenceCheck(
+  payrolls: readonly { name: string; source: PayrollSource }[],
+  ledgers: readonly LedgerFileReading[],
+  provisions: readonly { name: string; source: ProvisionSource }[] = [],
+): CheckResult {
   const failures: string[] = [];
   let pairs = 0;
+  for (const kind of PROVISION_KINDS) {
+    const same = provisions.filter((p) => p.source.report.kind === kind);
+    for (let i = 1; i < same.length; i++) {
+      pairs++;
+      const d = provisionDivergence(same[0]!.source.report, same[i]!.source.report);
+      if (d) failures.push(`${same[0]!.name} × ${same[i]!.name}: primeira divergência em ${d}`);
+    }
+  }
   for (let i = 1; i < payrolls.length; i++) {
     pairs++;
     const d = payrollDivergence(payrolls[0]!.source.report, payrolls[i]!.source.report);
@@ -192,6 +234,21 @@ function balanceTypeChecks(analysis: PayrollAnalysis): CheckResult[] {
       message: t3.length === 0 ? 'Toda conta do razão tem o razão real.' : t3.map((f) => `conta ${f.account}: ${f.message}`).join(' · '),
     },
   ];
+}
+
+/**
+ * Informative of 8.2: employees of the GPER040 (distinct branch × registration), of the GPER070 and of the GPER090
+ * (distinct registrations with values or a marker; in the real month, equal).
+ */
+function headcountText(employees: PayrollReport['employees'], provisions: Partial<Record<ProvisionReportKind, ProvisionSource>>): string {
+  const payroll = new Set<string>();
+  for (let i = 0; i < employees.count; i++) payroll.add(`${employees.branch[i]} ${employees.registration[i]}`);
+  const parts = [`GPER040 ${formatInteger(payroll.size)}`];
+  for (const kind of PROVISION_KINDS) {
+    const p = provisions[kind];
+    if (p) parts.push(`${PROVISION_REPORT_ROUTINES[kind]} ${formatInteger(p.reading.employees)}${p.reading.analytic ? '' : ' (sintético, sem colaboradores)'}`);
+  }
+  return `Colaboradores por relatório (informativo): ${parts.join(', ')}.`;
 }
 
 function competenceOf(report: PayrollReport, name: string): CompetenceDays & { period: string } {
@@ -282,8 +339,9 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
   const payrolls: { name: string; card: PayrollFileCard; source: PayrollSource }[] = [];
   const ledgers: { name: string; read: LedgerRead; base: Parameters<typeof ledgerCard>[0] }[] = [];
   const pdfs: { name: string; pages: number; library: string }[] = [];
-  // The provision reports recognized in the session: their accounts are held to CC-1 and wait for the reader (Phase 16).
-  const provisionReports: ProvisionReportKind[] = [];
+  // The provision reports read (GPER070, GPER090; section 8.1), in the order of the list.
+  const provisions: { name: string; fileIndex: number; source: ProvisionSource }[] = [];
+  const provisionConfig = profile.provisionReports;
   for (const [fileIndex, input] of inputs.entries()) {
     const { name, blob } = input;
     progress.begin('fileCheck', fileIndex, blob.size, 'bytes', `Conferindo ${name} (SHA-256)`);
@@ -320,13 +378,31 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
       files.push(ledgerCard(base, read, []));
     } else {
       const provision = PROVISION_KINDS.find((k) => PROVISION_REPORT_ROUTINES[k] === found?.report);
-      if (provision !== undefined && !provisionReports.includes(provision)) provisionReports.push(provision);
-      const message =
-        found === null
-          ? 'Arquivo não reconhecido como relatório do Conciliador (GPER040 ou CTBR400, no TXT do spool ou em PDF, ou o razão em XML): fica fora da análise.'
-          : `${found.report}${provision ? ` (${PROVISION_TITLES[provision]})` : ''} reconhecido: a leitura dos relatórios de provisão ainda não está disponível nesta versão; o arquivo fica fora da análise e as contas de provisão, não analisadas.`;
-      const card: OtherFileCard = { ...base, kind: 'other', report: found?.report ?? null, message };
-      files.push(card);
+      if (provision !== undefined && found!.format !== 'xml' && provisionConfig?.endMarker !== undefined) {
+        const config = { kind: provision, columns: provisionConfig[provision].columns, endMarker: provisionConfig.endMarker };
+        let source: ProvisionSource;
+        try {
+          source = found!.format === 'pdf' ? await readProvisionPdf(blob, config, {}, pdfOptions) : await readProvisionSpool(blob, config, {}, onBytes);
+        } catch (e) {
+          throw e instanceof PdfGridError ? pdfRejected(name, e) : e;
+        }
+        if (source.reading.pages !== undefined) pdfs.push({ name, pages: source.reading.pages, library: source.reading.encoding });
+        const used = !provisions.some((p) => p.source.report.kind === provision);
+        provisions.push({ name, fileIndex, source });
+        const card: ProvisionFileCard = { ...base, kind: 'provision', ...source.reading, used, checks: source.checks.map(withCode) };
+        files.push(card);
+      } else {
+        const message =
+          found === null
+            ? 'Arquivo não reconhecido como relatório do Conciliador (GPER040, GPER070, GPER090 ou CTBR400, no TXT do spool ou em PDF, ou o razão em XML): fica fora da análise.'
+            : provision !== undefined
+              ? `${found.report} (${PROVISION_TITLES[provision]}) reconhecido, mas ${
+                  found.format === 'xml' ? 'o relatório de provisão só é lido no TXT do spool ou em PDF' : 'o perfil não tem o texto de fim dos relatórios de provisão (provisionReports.endMarker)'
+                }: o arquivo fica fora da análise e as contas de provisão, não analisadas.`
+              : `${found.report} reconhecido: fica fora da análise.`;
+        const card: OtherFileCard = { ...base, kind: 'other', report: found?.report ?? null, message };
+        files.push(card);
+      }
     }
     progress.update(blob.size);
   }
@@ -345,16 +421,26 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
     const card = ledgerCard(l.base, l.read, ledgerReadingChecks(l.read.reading, competence).map(withCode));
     files[l.base.fileIndex] = card;
   }
-  const equivalence = equivalenceCheck(payrolls, ledgerFiles);
+  // P-6 against the competence of the session, now that the payroll is read.
+  for (const p of provisions) {
+    p.source = withCompetence(p.source, competence.last);
+    const card = files[p.fileIndex] as ProvisionFileCard;
+    files[p.fileIndex] = { ...card, checks: p.source.checks.map(withCode) };
+  }
+  const equivalence = equivalenceCheck(payrolls, ledgerFiles, provisions);
   const grid = gridCheck(pdfs);
   progress.update(files.length);
 
   progress.begin('checks', undefined, 1, 'steps', 'Conciliando as contas do perfil');
-  const analysis = analyzePayroll({ payroll: payroll.source.report, ledgers: ledgerFiles, profile, provisionReports });
-  const byKind = (kind: 'payroll' | 'ledger') => files.filter((f): f is PayrollFileCard | LedgerFileCard => f.kind === kind);
+  const used: Partial<Record<ProvisionReportKind, ProvisionSource>> = {};
+  for (const p of provisions) used[p.source.report.kind] ??= p.source;
+  const readings = Object.fromEntries(Object.entries(used).map(([k, v]) => [k, v.report])) as Partial<Record<ProvisionReportKind, ProvisionReport>>;
+  const analysis = analyzePayroll({ payroll: payroll.source.report, ledgers: ledgerFiles, profile, provisions: readings });
+  const byKind = (kind: 'payroll' | 'ledger' | 'provision') => files.filter((f): f is PayrollFileCard | LedgerFileCard | ProvisionFileCard => f.kind === kind);
   const checks: CheckResult[] = [
     ...merged(byKind('payroll')),
     ...merged(byKind('ledger')),
+    ...merged(byKind('provision')),
     ...analysis.ledger.checks.map(withCode),
     ...(grid ? [grid] : []),
     equivalence,
@@ -365,6 +451,7 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
   progress.closeStage();
 
   const alerts: Alert[] = files.filter((f): f is OtherFileCard => f.kind === 'other').map((f) => ({ level: 'warning', message: `${f.name}: ${f.message}` }));
+  if (provisions.length > 0) alerts.push({ level: 'info', message: headcountText(payroll.source.report.employees, used) });
   if (payrolls.length > 1) alerts.push({ level: 'info', message: `${formatInteger(payrolls.length)} arquivos do GPER040: a análise usa ${payroll.name}; os demais só são comparados com ele (V-3).` });
   const after = analysis.ledger.accounts.reduce((n, a) => n + a.after.length, 0);
   if (after > 0) alerts.push({ level: 'info', message: `${formatInteger(after)} lançamento(s) depois de ${formatDay(competence.last)}, fora da competência: listados em Achados, fora da análise.` });
@@ -379,5 +466,5 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
     totalMs: Math.round(now() - started),
   };
   const summary = reconciliationSummary(analysis, profile, checks);
-  return { reconciliation, summary, profile, payroll: payroll.source, ledgers: ledgerFiles, analysis };
+  return { reconciliation, summary, profile, payroll: payroll.source, provisions: used, ledgers: ledgerFiles, analysis };
 }

@@ -12,13 +12,15 @@
  */
 import type { PayrollProfileConfig } from '../../../../../config/reconciliationSchema';
 import { formatCents } from '../../../../../shared/format';
-import { PROVISION_REPORT_ROUTINES, type LedgerBalanceType, type ProvisionReportKind } from '../../../../../shared/modules/reconciliation';
+import { PROVISION_REPORT_ROUTINES, SUGGESTED_SITUATION_LABELS, type LedgerBalanceType, type ProvisionReportKind } from '../../../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../../../shared/protocol';
 import { buildBridge } from '../../bridge';
 import { combineLedgers, type BatchClassId, type CombinedLedger, type CombinedLedgerLine, type LedgerFileReading } from '../../ledger';
 import type { MatchItem } from '../../match/item';
 import { competenceDays, type CompetenceDays } from '../../reports/ctbr400';
 import type { PayrollReport } from '../../reports/gper040';
+import type { ProvisionReport } from '../../reports/provision';
+import { analyzeProvisionAccount, type ProvisionAccountResult } from './provision';
 import { expectedOf, payrollScopes, type ExpectedResult, type PatternAAccount } from './expected';
 import { accountFindings, suggestedSituation, type AccountFinding, type SuggestedSituation } from './findings';
 import { checkIntegration, type IntegrationResult } from './integration';
@@ -31,6 +33,8 @@ export interface PayrollAnalysisInput {
   profile: PayrollProfileConfig;
   /** The provision reports in the session (GPER070, GPER090); a Padrão B account without its report is not analyzed. */
   provisionReports?: readonly ProvisionReportKind[];
+  /** Their readings (reports/provision.ts): the Padrão B engine runs on them (8.3 to 8.5). */
+  provisions?: Partial<Record<ProvisionReportKind, ProvisionReport>>;
 }
 
 export const BATCH_CLASS_ORDER: readonly BatchClassId[] = ['integration', 'financial', 'manual', 'other'];
@@ -97,6 +101,8 @@ export interface PayrollAccountResult {
   situation: SuggestedSituation | null;
   narrative: string;
   invariants: { 'CC-2': boolean; 'CC-3': boolean; 'CC-4': boolean } | null;
+  /** Padrão B: the result of the engine of the provisions (8.3 to 8.5); null for Padrão A and when not analyzed. */
+  provision: ProvisionAccountResult | null;
 }
 
 export interface PayrollAnalysis {
@@ -150,6 +156,7 @@ function emptyResult(a: PayrollProfileConfig['accounts'][number], status: 'notIn
     situation: null,
     narrative: '',
     invariants: null,
+    provision: null,
   };
 }
 
@@ -162,7 +169,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
   const scopes = payrollScopes(payroll, scopeConfig);
   const classLabel = (id: BatchClassId) => profile.ledger.batchClasses.find((c) => c.id === id)?.label ?? (id === 'other' ? 'Outros' : id);
 
-  const provisionReports = new Set(input.provisionReports ?? []);
+  const provisionReports = new Set([...(input.provisionReports ?? []), ...(Object.keys(input.provisions ?? {}) as ProvisionReportKind[])]);
   const accounts: PayrollAccountResult[] = [];
   for (const a of profile.accounts) {
     // Section 6: an account whose source report is not in the session is not analyzed (not an error), before CC-1.
@@ -180,8 +187,15 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
       continue;
     }
     if (a.mode === 'provision') {
-      // The reader of the provisions (sections 8.1 to 8.4) comes in steps 2 and 3 of Phase 16.
-      accounts.push(emptyResult(a, 'notAnalyzed', `não analisada — a leitura do ${PROVISION_REPORT_ROUTINES[a.report]} ainda não está disponível nesta versão`));
+      const report = input.provisions?.[a.report];
+      if (!report) {
+        accounts.push(emptyResult(a, 'notAnalyzed', `não analisada — o ${PROVISION_REPORT_ROUTINES[a.report]} não foi lido`));
+        continue;
+      }
+      const provision = analyzeProvisionAccount({ account: a, view, report, reversalMarker: profile.provisionReports!.reversalMarker, period, classLabel });
+      // The engine runs (and its invariants join CC-2 to CC-4); the screen and the workpaper of Padrão B come in step 5.
+      const reason = `analisada no Padrão B (situação sugerida: ${SUGGESTED_SITUATION_LABELS[provision.situation]}); o detalhe ainda não aparece na tela nem na planilha nesta versão`;
+      accounts.push({ ...emptyResult(a, 'notAnalyzed', reason), provision });
       continue;
     }
     if (!scopes.scope) {
@@ -192,7 +206,9 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
   }
 
   const analyzed = accounts.filter((x) => x.status === 'analyzed');
+  const provisions = accounts.flatMap((x) => (x.provision ? [x.provision] : []));
   const failing = (id: 'CC-2' | 'CC-3' | 'CC-4') => analyzed.filter((x) => !x.invariants![id]);
+  const failingB = (id: 'CC-2' | 'CC-3' | 'CC-4') => provisions.filter((x) => !x.invariants[id]);
   const notInLedger = accounts.filter((x) => x.status === 'notInLedger');
   const keys = analyzed.flatMap((x) => x.integration!.keys);
   const scopeName = `${scopeConfig.level === 'groupOfCompanies' ? 'Grupo de Empresas' : 'Empresa'} / ${scopeConfig.contractType}`;
@@ -205,11 +221,16 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
       message: scopes.scope ? `Escopo ${scopeName} encontrado (linha ${scopes.scope.labelLine}).` : `O GPER040 não tem o bloco ${scopeName}: o esperado das contas não pode ser calculado.`,
     },
     {
+      // Decision of 11/12/2026: the user reconciles one account at a time; an account of the profile without a ledger in
+      // the session is information, not an alert (it stays out of the Painel and the Resumo).
       id: 'CC-1',
-      label: 'Toda conta do perfil com fonte carregada existe no razão',
+      label: 'Contas do perfil com razão na sessão (as demais ficam fora desta conciliação)',
       severity: 'warning',
-      passed: notInLedger.length === 0,
-      message: notInLedger.length === 0 ? `${analyzed.length} conta(s) do perfil no razão.` : `Fora da análise, sem razão: ${listed(notInLedger.map((x) => x.account))}.`,
+      passed: true,
+      message:
+        notInLedger.length === 0
+          ? `${analyzed.length} conta(s) do perfil no razão.`
+          : `Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: ${listed(notInLedger.map((x) => x.account))}.`,
     },
     {
       id: 'CC-2',
@@ -243,6 +264,26 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
             ),
     },
   ];
+  // Padrão B (8.3, 8.4): the same invariants over the provision accounts, in the same checks.
+  if (provisions.length > 0) {
+    const texts: Record<'CC-2' | 'CC-3' | 'CC-4', { ok: string; fail: (x: ProvisionAccountResult) => string }> = {
+      'CC-2': {
+        ok: `${provisions.length} conta(s) de provisão com cada linha da competência numa parcela`,
+        fail: (x) => `conta ${x.account}: ${x.bridge.unassigned.length} linha(s) fora da ponte, ${x.bridge.repeated.length} em mais de uma parcela`,
+      },
+      'CC-3': { ok: `a ponte do Padrão B fecha em ${provisions.length} conta(s)`, fail: (x) => `conta ${x.account}: Σ parcelas ${formatCents(x.bridge.total)}, saldo contábil ${formatCents(x.ledgerBalance)}` },
+      'CC-4': {
+        ok: `${provisions.reduce((n, x) => n + x.keys.length, 0)} chave(s) filial × linha da ponte conferem com as linhas de integração das listas e com o total do grupo`,
+        fail: (x) => `conta ${x.account}: chaves filial × linha da ponte diferentes das linhas das listas ou do total do grupo`,
+      },
+    };
+    for (const id of ['CC-2', 'CC-3', 'CC-4'] as const) {
+      const c = checks.find((x) => x.id === id)!;
+      const bad = failingB(id);
+      c.passed = c.passed && bad.length === 0;
+      c.message = `${c.message} Padrão B: ${bad.length === 0 ? `${texts[id].ok}.` : `${listed(bad.map(texts[id].fail))}.`}`;
+    }
+  }
   return {
     period,
     competence,
@@ -359,5 +400,6 @@ function analyzeAccount(
       'CC-3': b.total === ledgerBalance,
       'CC-4': integration.ledgerTotal === integration.checkedLinesTotal && integration.payrollTotal === expected.amount,
     },
+    provision: null,
   };
 }

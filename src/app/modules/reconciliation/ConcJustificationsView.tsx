@@ -45,7 +45,7 @@ export function ConcJustificationsView({ summary, justifications, loaded, onSave
           </p>
         )}
       </section>
-      {summary.accounts.map((a) => (
+      {summary.accounts.filter((a) => a.status !== 'notInLedger').map((a) => (
         <AccountJustification
           key={a.index}
           row={a}

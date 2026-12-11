@@ -125,8 +125,9 @@ export function reconciliationSummary(analysis: PayrollAnalysis, profile: Payrol
     competence: analysis.competence,
     scopeLabel: scopeLabel(profile),
     accounts: analysis.accounts.map((a, i) => accountRow(a, i, findings)),
+    notLoaded: analysis.accounts.filter((a) => a.status === 'notInLedger').map((a) => a.account),
     figures: {
-      accounts: analysis.accounts.length,
+      accounts: analysis.accounts.filter((a) => a.status !== 'notInLedger').length,
       analyzed: analyzed.length,
       noDifference: analyzed.filter((a) => a.difference === 0).length,
       withDifference: analyzed.filter((a) => a.difference !== 0).length,

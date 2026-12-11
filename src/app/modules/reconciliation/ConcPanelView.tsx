@@ -54,6 +54,9 @@ function Amount({ value, label, onClick }: { value: number | null; label: string
   );
 }
 
+/** Decision of 11/12/2026: one account at a time; an account of the profile without a ledger in the session is not listed. */
+const inSession = (a: ReconciliationSummary['accounts'][number]) => a.status !== 'notInLedger';
+
 export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary: ReconciliationSummary; onOpenTable: OpenTable; onOpenAccount: (index: number) => void }) {
   const preEntry = summary.accounts.some((a) => a.balancePreEntry !== null);
   return (
@@ -94,12 +97,18 @@ export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary
               </tr>
             </thead>
             <tbody>
-              {summary.accounts.map((a) => (
+              {summary.accounts.filter(inSession).map((a) => (
                 <AccountRow key={a.index} row={a} preEntry={preEntry} onOpenTable={onOpenTable} onOpenAccount={onOpenAccount} />
               ))}
             </tbody>
           </table>
         </div>
+        {summary.notLoaded.length > 0 && (
+          <p className={ui.note}>
+            {summary.notLoaded.length === 1 ? 'Conta do perfil sem razão nesta sessão, fora desta conciliação' : `${summary.notLoaded.length} contas do perfil sem razão nesta sessão, fora desta conciliação`}:{' '}
+            {summary.notLoaded.join(', ')}.
+          </p>
+        )}
         {summary.workpaperStatuses.length > 0 && <p className={ui.note}>A situação do seu papel de trabalho é escolhida em Justificativas; a situação sugerida é só uma indicação.</p>}
       </section>
       <Findings summary={summary} onOpenTable={onOpenTable} />

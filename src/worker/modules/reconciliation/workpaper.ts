@@ -365,7 +365,11 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
 
   // ════════ Resumo ════════
   const accountsFirst = 7;
-  const accountsLast = accountsFirst + analysis.accounts.length - 1;
+  // Only the accounts of the profile with a ledger in the session (decision of 11/12/2026: one account at a time); the
+  // others are listed in Rastreabilidade.
+  const shown = analysis.accounts.filter((a) => a.status !== 'notInLedger');
+  const notLoaded = analysis.accounts.filter((a) => a.status === 'notInLedger').map((a) => a.account);
+  const accountsLast = accountsFirst + shown.length - 1;
   const tiesFirst = accountsLast + 4;
   const PAYROLL_TIES = 6;
   {
@@ -395,7 +399,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     for (const j of input.justifications) if (!justificationOf.has(j.account)) justificationOf.set(j.account, j);
     const IN = (id: string) => INTEGRATION.range(id);
     const tieRange = `$J$${tiesFirst}:$J$${tiesFirst + PAYROLL_TIES - 1}`;
-    analysis.accounts.forEach((a, i) => {
+    shown.forEach((a, i) => {
       const r = accountsFirst + i;
       if (sheet.nextRow !== r) throw new Error(`Resumo: linha ${sheet.nextRow} no lugar de ${r}`);
       const j = justificationOf.get(a.account);
@@ -443,7 +447,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
         { height },
       );
     });
-    if (analysis.accounts.length > 0) statusRule(sheet, `O${accountsFirst}:O${accountsLast}`, `O${accountsFirst}`, L.matches, L.check);
+    if (shown.length > 0) statusRule(sheet, `O${accountsFirst}:O${accountsLast}`, `O${accountsFirst}`, L.matches, L.check);
 
     // 2. The tie-outs of the workbook (section 10): the payroll of the scope (the first rows, in every account's
     // "Confere"), then the integration, the bridge and the ledger as a whole.
@@ -763,6 +767,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     trace.kv(TR.scope, `GPER040 · ${scopeText}`);
     trace.kv(TR.configHash, input.configHash);
     trace.kv(TR.accounts, String(profile.accounts.length));
+    trace.kv(TR.notLoaded, notLoaded.length === 0 ? TR.none : notLoaded.join(', '));
     if (failed.length) trace.confirmed(TR.confirmed.replace('{when}', input.generatedAt));
     trace.heading(TR.configDiff);
     // The accounts of the profile are on Criterios: one line here instead of the whole list.
@@ -773,9 +778,28 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     trace.heading(TR.files);
     trace.headRow(TR.fileCols);
     for (const f of reconciliation.files) {
-      const role = f.kind === 'payroll' ? (f.used ? TR.roles.payroll : TR.roles.comparedPayroll) : f.kind === 'ledger' ? TR.roles.ledger : TR.roles.other;
+      const role =
+        f.kind === 'payroll'
+          ? f.used
+            ? TR.roles.payroll
+            : TR.roles.comparedPayroll
+          : f.kind === 'ledger'
+            ? TR.roles.ledger
+            : f.kind === 'provision'
+              ? f.used
+                ? TR.roles.provision
+                : TR.roles.comparedProvision
+              : TR.roles.other;
       const interval =
-        f.kind === 'ledger' ? (f.interval ? TR.interval(formatDay(f.interval.from), formatDay(f.interval.to)) : L.dash) : f.kind === 'payroll' && f.period ? TR.competence(`${f.period.slice(4)}/${f.period.slice(0, 4)}`) : L.dash;
+        f.kind === 'ledger'
+          ? f.interval
+            ? TR.interval(formatDay(f.interval.from), formatDay(f.interval.to))
+            : L.dash
+          : f.kind === 'payroll' && f.period
+            ? TR.competence(`${f.period.slice(4)}/${f.period.slice(0, 4)}`)
+            : f.kind === 'provision' && f.dataBase
+              ? TR.competence(f.dataBase.slice(3))
+              : L.dash;
       sheet.row(
         [
           { v: f.name, s: T.text },

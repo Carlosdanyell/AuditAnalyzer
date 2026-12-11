@@ -7,6 +7,9 @@ import { payrollSpool } from '../synthetic/payrollFixture';
 import { ledgerSpool } from '../synthetic/ledgerFixture';
 import { ASSET_ACCOUNT, NET_ACCOUNT, VERBAS_ACCOUNT, engineFixture } from '../synthetic/payrollLedgerFixture';
 import { provisionProfileFile } from '../synthetic/reconciliationProfile';
+import { spoolPdf } from '../synthetic/pdfFixture';
+import { provisionFixtureDescription, provisionSpool } from '../synthetic/provisionFixture';
+import type { ProvisionFileCard } from '../../src/shared/modules/reconciliation';
 import { configOf, screenFixture, sessionFiles, type SessionFile } from '../synthetic/reconciliationSession';
 
 /**
@@ -151,7 +154,7 @@ describe('ingestion of the Conciliador (worker)', () => {
     expect(r.summary!.blocking).toBeGreaterThan(0);
   });
 
-  it('needs a payroll and a ledger; a file of the provisions (Phase 16) is listed, not read', async () => {
+  it('needs a payroll and a ledger; a file of the provisions is listed, not read, when the profile has no end text', async () => {
     const fx = engineFixture();
     const [payroll, ledger] = sessionFiles(fx);
     const onlyPayroll = await ingest([payroll!, stranger], configOf(fx.profile));
@@ -163,7 +166,7 @@ describe('ingestion of the Conciliador (worker)', () => {
     const r = await ingest([payroll!, ledger!, provision], configOf(fx.profile));
     expect(r.reconciliation!.files[2]).toMatchObject({ kind: 'other', report: 'GPER070' });
     expect(r.reconciliation!.alerts[0]!.message).toBe(
-      'GPER070.##R: GPER070 (provisão de férias) reconhecido: a leitura dos relatórios de provisão ainda não está disponível nesta versão; o arquivo fica fora da análise e as contas de provisão, não analisadas.',
+      'GPER070.##R: GPER070 (provisão de férias) reconhecido, mas o perfil não tem o texto de fim dos relatórios de provisão (provisionReports.endMarker): o arquivo fica fora da análise e as contas de provisão, não analisadas.',
     );
   });
 
@@ -176,9 +179,49 @@ describe('ingestion of the Conciliador (worker)', () => {
     const provision = { name: 'ferias.__r', bytes: new TextEncoder().encode('*****\r\n* EMPRESA X   SIGA /GPER070/v.12   Pagina: 1 *\r\n*****\r\n') };
     const other = { name: '13o.__r', bytes: new TextEncoder().encode('*****\r\n* EMPRESA X   SIGA /GPER090/v.12   Pagina: 1 *\r\n*****\r\n') };
     // With the GPER070 (and a GPER090 the profile does not use), the account is held to CC-1: it is not in the ledger.
+    // Both are read; without blocks nor end line, their reading fails P-5, P-6 and P-8 (blocking, on the board).
     const withReport = await ingest([payroll!, ledger!, provision, other], configOf(profile));
     expect(withReport.summary!.accounts[3]).toMatchObject({ status: 'notInLedger' });
-    expect(withReport.reconciliation!.alerts.map((a) => a.message.split(' reconhecido:')[0])).toEqual(['ferias.__r: GPER070 (provisão de férias)', '13o.__r: GPER090 (provisão de 13º salário)']);
+    expect(withReport.reconciliation!.files.slice(2).map((f) => [f.kind, f.report])).toEqual([
+      ['provision', 'GPER070'],
+      ['provision', 'GPER090'],
+    ]);
+    expect(failing(withReport.reconciliation!)).toEqual(expect.arrayContaining(['P-5', 'P-6', 'P-8']));
+  });
+
+  it('reads the GPER070 and GPER090 (TXT and PDF): P-1 to P-8 on the board, V-3 between formats, the headcount informative', async () => {
+    const fx = engineFixture();
+    const vacation = provisionSpool(provisionFixtureDescription('vacation'));
+    const thirteenth = provisionSpool(provisionFixtureDescription('thirteenth'));
+    const files = [
+      ...sessionFiles(fx),
+      { name: 'ferias.__r', bytes: vacation.bytes },
+      { name: 'ferias.pdf', bytes: spoolPdf(vacation.bytes, { spread: 1 }) },
+      { name: '13o.__r', bytes: thirteenth.bytes },
+    ];
+    const r = await ingest(files, configOf(provisionProfileFile()));
+    expect(r.error).toBeNull();
+    const cards = r.reconciliation!.files.filter((f): f is ProvisionFileCard => f.kind === 'provision');
+    expect(cards.map((c) => [c.name, c.report, c.format, c.used])).toEqual([
+      ['ferias.__r', 'GPER070', 'text', true],
+      ['ferias.pdf', 'GPER070', 'pdf', false],
+      ['13o.__r', 'GPER090', 'text', true],
+    ]);
+    for (const c of cards) expect(c.checks.filter((x) => !x.passed)).toEqual([]);
+    const board = r.reconciliation!.checks;
+    for (const code of ['P-1', 'P-2', 'P-3', 'P-4', 'P-5', 'P-6', 'P-7', 'P-8', 'V-1']) expect(board.find((c) => c.id === code), code).toMatchObject({ passed: true });
+    expect(board.find((c) => c.id === 'V-3')!.message).toContain('1 par(es)');
+    expect(r.reconciliation!.alerts.map((a) => a.message)).toContain('Colaboradores por relatório (informativo): GPER040 8, GPER070 8, GPER090 8.');
+  });
+
+  it('P-6 against the competence of the payroll; V-3 fails when the two formats of a provision report differ', async () => {
+    const fx = engineFixture();
+    const d = provisionFixtureDescription('vacation');
+    const other = provisionSpool({ ...d, dataBase: '30/09/2026' });
+    const changed = provisionSpool({ ...d, employees: d.employees.slice(1) });
+    const r = await ingest([...sessionFiles(fx), { name: 'a.__r', bytes: other.bytes }, { name: 'b.__r', bytes: changed.bytes }], configOf(provisionProfileFile()));
+    expect(r.reconciliation!.checks.find((c) => c.id === 'P-6')!.message).toContain('a.__r: ');
+    expect(failing(r.reconciliation!)).toEqual(expect.arrayContaining(['P-6', 'V-3']));
   });
 
   it('stops on a ledger whose layout is not the documented one (title out of position)', async () => {
@@ -190,13 +233,14 @@ describe('ingestion of the Conciliador (worker)', () => {
     expect(r.error!.message).toMatch(/^razao\.__r: /);
   });
 
-  it('lists an account of the profile out of the ledger as out of the analysis (CC-1, warning)', async () => {
+  it('an account of the profile without a ledger is out of this reconciliation: CC-1 informative, not counted in the figures', async () => {
     const fx = engineFixture();
     fx.ledger.accounts = fx.ledger.accounts.filter((a) => a.code !== ASSET_ACCOUNT);
     const r = await ingest(sessionFiles(fx), configOf(fx.profile));
-    expect(failing(r.reconciliation!)).toEqual(['CC-1']);
-    expect(r.reconciliation!.checks.find((c) => c.id === 'CC-1')!.severity).toBe('warning');
+    expect(failing(r.reconciliation!)).toEqual([]);
+    expect(r.reconciliation!.checks.find((c) => c.id === 'CC-1')!.message).toBe(`Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: ${ASSET_ACCOUNT}.`);
     expect(r.summary!.accounts[2]).toMatchObject({ status: 'notInLedger', expected: null, balance: null, situation: null });
-    expect(r.summary!.figures).toMatchObject({ accounts: 3, analyzed: 2 });
+    expect(r.summary!.notLoaded).toEqual([ASSET_ACCOUNT]);
+    expect(r.summary!.figures).toMatchObject({ accounts: 2, analyzed: 2 });
   });
 });

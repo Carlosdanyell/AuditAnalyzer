@@ -139,7 +139,7 @@ export class ReconciliationTables {
       col('findings', 'Achados (Erro / Alerta / Info)', 'text', 160),
     ];
     const rows = this.summary.accounts
-      .filter((r) => f.account === undefined || f.account === r.index)
+      .filter((r) => r.status !== 'notInLedger' && (f.account === undefined || f.account === r.index))
       .map((r): Row => {
         const a = this.analysis.accounts[r.index]!;
         return {

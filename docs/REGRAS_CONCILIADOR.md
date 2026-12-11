@@ -510,9 +510,9 @@ type PayrollAccount = {
   e na baixa por férias (vacationRelease)."); colunas do relatório: exatamente 8 títulos, cada um não vazio.
 - Conta `provision`, nesta ordem: relatório (GPER070 para `vacation`, GPER090 para `thirteenth`) fora da sessão →
   "não analisada — falta <relatório>" (antes da CC-1); sem `endMarker` → "não analisada — falta o texto de fim…"; fora
-  do razão → CC-1 ("conta fora da análise"); senão, até as etapas 2 e 3, "não analisada — a leitura do <relatório>
-  ainda não está disponível nesta versão". A ingestão passa ao motor os relatórios de provisão reconhecidos (aviso
-  "GPER070 (provisão de férias) reconhecido: a leitura … ainda não está disponível nesta versão…").
+  do razão → CC-1 ("conta fora da análise"); senão, até a etapa 3, "não analisada — o <relatório> foi lido, mas o
+  motor do Padrão B ainda não está disponível nesta versão". Desde a etapa 2 a ingestão lê os relatórios de provisão
+  (8.2, "Como foi implementado").
 - Modelo do perfil (`src/config/templates/reconciliation-payroll.json`, botão "Baixar modelo do perfil"): códigos
   inventados, uma conta de cada modo, `provisionReports` completo e um `"$comment"` em português; importa sem erro nem
   aviso (testado). Os títulos das colunas e o marcador de estorno que o editor da tela usa ao criar a primeira conta de
@@ -682,6 +682,34 @@ Colunas (ordem; conferir com o cabeçalho):
 Informativo entre relatórios: quantidade de colaboradores do GPER070, do GPER090 e de funcionários do GPER040
 (no real, iguais).
 
+**Como foi implementado (Fase 16, etapa 2, `reports/provision.ts`, `reports/provisionChecks.ts`, `provisionSource.ts`,
+`ingest.ts`):**
+- Um leitor, duas configurações: `{ kind, columns, endMarker }` vêm do perfil (`provisionReports.<kind>.columns` e
+  `provisionReports.endMarker`). Tipos de linha na ordem da tabela de 8.1; `Data Base` também é lida das linhas de
+  cabeçalho (`*`) e, no PDF, do texto proporcional da página (identificação). Depois da linha de fim, nada é lido (as
+  linhas são só contadas).
+- Linha de valores: os tokens do fim da linha que casam `-?\d+,\d\d`; exatamente 8 = linha de valores (rótulo = texto
+  antes do primeiro dos 8); 1 a 7 ou mais de 8 = linha desconhecida. A linha `No Mes-Baixa` é contada e ignorada.
+- Seções: a mesma seção impressa de novo em seguida (quebra de página) continua a seção; uma seção que reaparece depois
+  de outra no mesmo bloco é P-8. No 13º, a seção única `TOTAL` abre na linha de títulos ou, sem ela, na primeira linha
+  de valores do bloco. Linha de valores antes de qualquer seção nas férias é P-8.
+- Títulos das colunas: cada título do perfil precisa aparecer, em ordem, na linha da seção (férias) ou na de títulos
+  (13º); senão, P-8 ("títulos das colunas diferentes do perfil").
+- P-1 no 13º: quando a linha fecharia somando a 1ª parcela, a mensagem diz que o sinal da 1ª parcela não foi
+  verificado (parar e perguntar, 8.2). P-4 compara, por filial, a seção efetiva do total com a soma das seções efetivas
+  dos colaboradores; colaborador de filial sem total também falha. P-5 compara cada seção do total do grupo com a soma
+  da mesma seção nos totais de filial (seção ausente = zero). P-6 é conferida de novo na ingestão contra o último dia
+  da competência do GPER040. **Fato acrescentado:** a falta da linha de fim (`endMarker`) é P-8 (o arquivo pode estar
+  incompleto); total de filial repetido é P-4; total do grupo repetido é P-5.
+- Relatório sintético (só totais) = nenhum bloco de colaborador; P-4 passa com "Não se aplica".
+- Ingestão: GPER070/GPER090 em TXT ou PDF são lidos quando o perfil tem `provisionReports.endMarker`; sem ele (ou em
+  XML) o arquivo fica fora da análise com aviso. O primeiro de cada relatório é o da análise; outro do mesmo relatório
+  é comparado com ele (V-3, `provisionDivergence`: Data Base, blocos, seções e linhas, em ordem). A Reconciliação de
+  leitura mostra um cartão por arquivo (relatório, analítico ou sintético, Data Base, colaboradores, sem valores,
+  demitidos no mês, marcadores, filiais, linha de fim) e a família "Leitura das provisões (P)" no quadro; o informativo
+  de contagem entre GPER040, GPER070 e GPER090 entra nos avisos. A Rastreabilidade da planilha lista o arquivo com o
+  papel "Provisão da análise".
+
 ### 8.3 Casamento com o razão (B1), por filial e linha da ponte
 
 Para cada conta `provision`, com a coluna `column` do relatório:
@@ -729,6 +757,34 @@ Identidade fecha em centavos (CC-3).
 > líquidas dos estornos "{marcador}" lançados a débito; {a baixa por férias gozadas (R$ …) corresponde às verbas …;}
 > a baixa por rescisão (R$ {BX_RESCIS}) corresponde às verbas {terminationRelease}. As transferências entre filiais
 > (R$ {entrada} de entrada e R$ {saída} de saída) se anulam no total do grupo e não geram lançamento contábil.
+
+**Como foi implementado (Fase 16, etapa 3, `profiles/payroll/provision.ts`, chamado por `analyze.ts`):**
+- Valores na natureza da conta, como no Padrão A. Lado do relatório: total efetivo (8.1) de cada filial e do grupo, na
+  coluna `column` da conta. Lado do razão, por `FILIAL CTB`, só linhas de integração da competência: provisão do mês =
+  Σ na natureza das verbas `accrual` (= créditos − débitos numa conta credora); baixas = −Σ na natureza das verbas
+  `vacationRelease` e `terminationRelease`. Chave filial × linha da ponte sem linha no razão e com relatório zero não é
+  listada; filial só no razão compara com zero. B1a compara com sinal (sem o valor absoluto da D-11).
+- B1c: linha de verba `accrual` que reduz o saldo (débito numa conta credora) sem o `reversalMarker` no histórico, ou
+  que aumenta com ele. B1d: linha de integração sem verba reconhecível. B3 aparece como achado (Alerta) quando a
+  diferença ≠ 0, como o F2 no Padrão A.
+- Parcelas da ponte, em ordem: saldo atual do relatório; saldo inicial − ANTER; provisão do mês (razão − relatório);
+  baixa por férias e baixa por rescisão (relatório − razão, que é o "−(razão − relatório)" de 8.4); integração de
+  verbas fora das listas (B1b); **integração sem verba reconhecível (B1d), parcela própria**; demais movimentos por
+  classe de lote; transferências (saída − entrada). Toda linha da competência fica numa parcela (CC-2) e a soma é o
+  saldo contábil (CC-3), em centavos.
+- Situação sugerida (7.6): "parcela não identificada" do Padrão B = a parcela das linhas sem verba reconhecível (B1d)
+  com valor ≠ 0. Com diferença, sem Erro e sem ela: "Com diferença — composição identificada"; com ela: "Com
+  diferença — conferir". B1a: "Erro de integração". Diferença zero com B1b, B1c, B1d ou B2: "Sem diferença — conferir
+  alertas".
+- Texto do critério: o de 8.5; cada linha da movimentação diz "corresponde às verbas …" quando todas as filiais da
+  linha batem e "não corresponde às verbas …, que somam R$ … no razão" quando não; a baixa por férias só aparece em
+  conta de férias com `vacationRelease`; sem transferências no mês: "Não houve transferências entre filiais no mês.";
+  com entrada ≠ saída: "… não se anulam no total do grupo.".
+- CC-2 a CC-4 do quadro passam a somar as contas do Padrão B (a mensagem acrescenta "Padrão B: …"). CC-4 do Padrão B:
+  por linha da ponte, Σ do lado do razão das chaves = Σ das linhas de integração da lista e Σ do lado do relatório =
+  linha do total do grupo.
+- Até a etapa 5 (tela e planilha), a conta de provisão analisada continua "não analisada" no Painel, com a situação
+  sugerida no motivo; o resultado completo fica em `PayrollAccountResult.provision`.
 
 ---
 
@@ -852,15 +908,15 @@ toda busca.
 
 | Código | Regra |
 |---|---|
-| CC-1 | Toda conta do perfil com fonte carregada existe no razão (senão: aviso e conta fora da análise). |
+| CC-1 | Contas do perfil com fonte carregada e sem razão na sessão ficam fora desta conciliação (informativo, D-14). |
 | CC-2 | Toda linha da competência de uma conta do perfil está em exatamente uma parcela da ponte. |
 | CC-3 | A identidade da ponte (7.5 ou 8.4) fecha em centavos, conta a conta. |
 | CC-4 | Σ das chaves F1/B1 do lado do razão = movimento de integração considerado (A: toda linha de integração com verba reconhecível, D-12); do lado da origem = esperado (A, chaves do critério, com sinal) ou linha da ponte do grupo (B). |
 | CC-5 | Mesma entrada + mesma configuração = mesma saída, qualquer que seja o formato de entrada (V-2). |
 | CC-6 | Planilha recalculada: todas as linhas do Resumo "Confere". |
 
-**Como foi implementado (Fase 15, etapa 4, `profiles/payroll/analyze.ts`):** CC-1 é aviso (a conta fica fora da
-análise); CC-2 a CC-4 bloqueiam. CC-4 (ajustada pela D-12): o lado do razão de todas as chaves soma o mesmo que as
+**Como foi implementado (Fase 15, etapa 4, `profiles/payroll/analyze.ts`):** CC-1 é informativo desde a D-14 (passa
+sempre e lista as contas sem razão); CC-2 a CC-4 bloqueiam. CC-4 (ajustada pela D-12): o lado do razão de todas as chaves soma o mesmo que as
 linhas de integração com verba reconhecível somadas à parte (critério, `settlementVerbas` e fora do critério, na
 natureza, com sinal); o lado da folha soma só as chaves do critério, com sinal, e é igual ao esperado. A comparação de
 cada chave em valor absoluto (D-11) não muda as somas. CC-4 também é conferida nas contas `netPay` (lado da folha =
@@ -910,6 +966,12 @@ classe `integration`. "Linhas de integração conferidas" conta toda linha com v
   valor absoluto.
 - **D-13 (24/11/2026):** nova situação sugerida (7.6) "Sem diferença — conferir alertas": diferença = 0, nenhum Erro e
   ao menos um Alerta.
+
+**Decisão D-14 (11/12/2026):** o usuário concilia uma conta (ou poucas) por vez: o razão da sessão não precisa trazer
+todas as contas do perfil. Conta do perfil sem razão na sessão não é alerta: a CC-1 passa e só lista essas contas; o
+Painel, a tabela de contas, as Justificativas e o Resumo da planilha mostram só as contas com razão; o Painel traz uma
+nota com as que ficaram de fora e a Rastreabilidade da planilha uma linha "Contas do perfil sem razão nesta sessão (não
+conciliadas)". Os índices das contas continuam os do perfil (o comando `account` não muda).
 
 ## 14. Perfis futuros (não implementar agora)
 

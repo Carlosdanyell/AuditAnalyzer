@@ -72,6 +72,38 @@ export interface PayrollFileReading {
   paymentNumber: string | null;
 }
 
+/** Reconciliation of the reading of one GPER070 or GPER090 file (Reconciliação de leitura; sections 8.1 and 8.2). */
+export interface ProvisionFileReading {
+  report: 'GPER070' | 'GPER090';
+  /** Key of the report in the profile (`vacation`, `thirteenth`). */
+  provision: ProvisionReportKind;
+  format: ReconciliationFormat;
+  /** Decoding used (4.1); for a PDF, the library that read its text. */
+  encoding: 'utf-8' | 'windows-1252' | `pdf.js ${string}`;
+  bytes: number;
+  pages?: number;
+  lines: number;
+  lineTypes: Record<string, number>;
+  unknownOutsideBlocks: number;
+  unknownLines: number[];
+  /** Analytic (employees and totals) or synthetic (totals only; P-4 does not apply). */
+  analytic: boolean;
+  /** "Data Base" (dd/mm/aaaa), the competence of the report. */
+  dataBase: string | null;
+  /** Employee blocks, distinct registrations and distinct branch × registration (a transfer prints the employee twice). */
+  employeeBlocks: number;
+  employees: number;
+  employeeBranches: number;
+  /** Employees without any values line (observed with `CONGELADO`). */
+  withoutValues: number;
+  /** Markers before "DATA ADMISSAO:" (`CONGELADO`, `TRANSFERENCIA`), by text. */
+  markers: Record<string, number>;
+  dismissedInMonth: number;
+  branches: string[];
+  endLine: number | null;
+  afterEnd: number;
+}
+
 /** Balance types of a ledger extraction, by its parameter 06 (section 5.7): real and pre-entry. */
 export const LEDGER_BALANCE_TYPES = ['1', '9'] as const;
 export type LedgerBalanceType = (typeof LEDGER_BALANCE_TYPES)[number];
@@ -168,14 +200,22 @@ export interface LedgerFileCard extends ReconciliationFileBase {
   checks: CheckResult[];
 }
 
-/** A file the analysis does not read: not recognized, or a report of Phase 16 (provisions). Warning only. */
+/** A GPER070 or GPER090 of the session: the reading (8.1) and its invariants P-1 to P-8. */
+export interface ProvisionFileCard extends ReconciliationFileBase, ProvisionFileReading {
+  kind: 'provision';
+  /** The report of the analysis is the first one of its kind; another one is only compared with it (V-3). */
+  used: boolean;
+  checks: CheckResult[];
+}
+
+/** A file the analysis does not read: not recognized, or a provision report the profile cannot read. Warning only. */
 export interface OtherFileCard extends ReconciliationFileBase {
   kind: 'other';
   report: ReconciliationReport | null;
   message: string;
 }
 
-export type ReconciliationFileCard = PayrollFileCard | LedgerFileCard | OtherFileCard;
+export type ReconciliationFileCard = PayrollFileCard | LedgerFileCard | ProvisionFileCard | OtherFileCard;
 
 /** An account of the combined ledger view (5.5, 5.7), natural side not applied (credit positive). */
 export interface LedgerViewAccount {
@@ -258,8 +298,15 @@ export interface ReconciliationSummary {
   competence: { first: number; last: number };
   /** Scope of the payroll of the profile ("Grupo de Empresas / Todos"). */
   scopeLabel: string;
+  /**
+   * Every account of the profile, by its index in the profile (the screens show only those with a ledger in the
+   * session: `status !== 'notInLedger'`, decision of 11/12/2026).
+   */
   accounts: ReconciliationAccountRow[];
+  /** Accounts of the profile without a ledger in the session: not reconciled this time, listed apart. */
+  notLoaded: string[];
   figures: {
+    /** Accounts of the profile with a ledger in the session. */
     accounts: number;
     analyzed: number;
     noDifference: number;

@@ -407,7 +407,8 @@ describe('the other F1 findings and the invariants CC-1 and CC-4', () => {
       ['9.9.1.0.99.01', 'notInLedger', 'conta fora da análise — não está no razão (CC-1)'],
     ]);
     const cc1 = r.checks.find((c) => c.id === 'CC-1')!;
-    expect(cc1).toMatchObject({ passed: false, severity: 'warning', message: 'Fora da análise, sem razão: 9.9.1.0.99.01.' });
+    // Decision of 11/12/2026: information, not an alert (one account at a time).
+    expect(cc1).toMatchObject({ passed: true, severity: 'warning', message: 'Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: 9.9.1.0.99.01.' });
     expect(r.checks.filter((c) => c.id !== 'CC-1').every((c) => c.passed)).toBe(true);
   });
 
@@ -429,20 +430,20 @@ describe('the other F1 findings and the invariants CC-1 and CC-4', () => {
       ['9.9.1.0.30.01', 'notAnalyzed', 'não analisada — falta GPER070'],
       ['9.9.1.0.30.02', 'notInLedger', 'conta fora da análise — não está no razão (CC-1)'],
     ]);
-    expect(one.checks.find((c) => c.id === 'CC-1')).toMatchObject({ passed: false, message: 'Fora da análise, sem razão: 9.9.1.0.30.02.' });
+    expect(one.checks.find((c) => c.id === 'CC-1')).toMatchObject({ passed: true, message: 'Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: 9.9.1.0.30.02.' });
     // Padrão A accounts are untouched, and every blocking invariant still passes.
     expect(one.accounts.slice(0, 3).every((a) => a.status === 'analyzed')).toBe(true);
     expect(one.checks.filter((c) => c.id !== 'CC-1').every((c) => c.passed)).toBe(true);
   });
 
-  it('a Padrão B account with its report and its ledger waits for the reader of the provisions (Phase 16, steps 2-3); without the end text, it says so', async () => {
+  it('a Padrão B account recognized without its reading is not analyzed; without the end text, it says so', async () => {
     const f = fixture((x) => {
       const copy = structuredClone(accountOf(x, NET_ACCOUNT));
       x.ledger.accounts.push({ ...copy, code: '9.9.1.0.30.01' });
     });
     f.profile = provisionProfileFile();
     const r = await run(f, { provisionReports: ['vacation'] });
-    expect(acc(r, '9.9.1.0.30.01')).toMatchObject({ status: 'notAnalyzed', reason: 'não analisada — a leitura do GPER070 ainda não está disponível nesta versão', bridge: null, situation: null });
+    expect(acc(r, '9.9.1.0.30.01')).toMatchObject({ status: 'notAnalyzed', reason: 'não analisada — o GPER070 não foi lido', bridge: null, situation: null });
     expect(r.checks.every((c) => c.passed)).toBe(true);
     const reports = f.profile.provisionReports!;
     f.profile = { ...f.profile, provisionReports: { scope: reports.scope, reversalMarker: reports.reversalMarker, vacation: reports.vacation, thirteenth: reports.thirteenth } };
