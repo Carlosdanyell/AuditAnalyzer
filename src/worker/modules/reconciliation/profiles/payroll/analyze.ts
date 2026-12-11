@@ -181,7 +181,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
     }
     if (a.mode === 'provision') {
       // The reader of the provisions (sections 8.1 to 8.4) comes in steps 2 and 3 of Phase 16.
-      accounts.push(emptyResult(a, 'notAnalyzed', `não analisada — a leitura do ${PROVISION_REPORT_ROUTINES[a.report]} ainda não está disponível nesta versão`));
+      accounts.push(emptyResult(a, 'notAnalyzed', `não analisada — o ${PROVISION_REPORT_ROUTINES[a.report]} foi lido, mas o motor do Padrão B ainda não está disponível nesta versão`));
       continue;
     }
     if (!scopes.scope) {

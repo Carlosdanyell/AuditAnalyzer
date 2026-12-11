@@ -15,6 +15,7 @@ import {
   type LedgerFileCard,
   type OtherFileCard,
   type PayrollFileCard,
+  type ProvisionFileCard,
   type ReconciliationReconciliation,
   type ReconciliationSummary,
 } from '../../../shared/modules/reconciliation';
@@ -34,6 +35,7 @@ const balance = (cents: number) => (cents === 0 ? formatCents(0) : `${formatCent
 /** Families of the board, in order; a code goes to the first family whose prefix it has. */
 export const INVARIANT_FAMILIES: { id: string; label: string; prefixes: string[] }[] = [
   { id: 'L', label: 'Leitura da folha (L)', prefixes: ['L-'] },
+  { id: 'P', label: 'Leitura das provisões (P)', prefixes: ['P-'] },
   { id: 'R', label: 'Leitura do razão e equivalência (R, V)', prefixes: ['R-', 'V-'] },
   { id: 'T', label: 'Tipos de saldo (T)', prefixes: ['T'] },
   { id: 'CC', label: 'Motor da conciliação (F2, CC)', prefixes: ['F2', 'CC-'] },
@@ -52,6 +54,7 @@ export function invariantBoard(checks: readonly CheckResult[]): { id: string; la
 export function ConcReconciliationView({ data, summary, preview }: { data: ReconciliationReconciliation; summary: ReconciliationSummary | null; preview: string | null }) {
   const payrolls = data.files.filter((f): f is PayrollFileCard => f.kind === 'payroll');
   const ledgers = data.files.filter((f): f is LedgerFileCard => f.kind === 'ledger');
+  const provisions = data.files.filter((f): f is ProvisionFileCard => f.kind === 'provision');
   const others = data.files.filter((f): f is OtherFileCard => f.kind === 'other');
   const tiles: StatusTile[] = [
     { icon: 'sheet', label: 'Arquivos', value: n(data.files.length) },
@@ -86,6 +89,14 @@ export function ConcReconciliationView({ data, summary, preview }: { data: Recon
           </h2>
           {payrolls.map((f) => (
             <PayrollCard key={f.fileIndex} file={f} />
+          ))}
+          {provisions.length > 0 && (
+            <h2 className={styles.sideTitle} id="conc-provision-files">
+              Provisões de férias e 13º (GPER070, GPER090)
+            </h2>
+          )}
+          {provisions.map((f) => (
+            <ProvisionCard key={f.fileIndex} file={f} />
           ))}
         </section>
         <section className={styles.side} aria-labelledby="conc-ledger-files">
@@ -239,6 +250,48 @@ function PayrollCard({ file }: { file: PayrollFileCard }) {
           </table>
         </div>
       </details>
+      <FileChecks checks={file.checks} />
+    </section>
+  );
+}
+
+const PROVISION_TITLES = { vacation: 'Provisão de férias', thirteenth: 'Provisão de 13º salário' } as const;
+
+function ProvisionCard({ file }: { file: ProvisionFileCard }) {
+  const markers = Object.entries(file.markers).sort(([a], [b]) => (a < b ? -1 : 1));
+  return (
+    <section className={ui.card} aria-label={`Leitura de ${file.name}`}>
+      <FileHead file={file} badge={`${file.report} · ${FORMAT_LABELS[file.format]}`} />
+      <dl className={styles.facts}>
+        <dt>Relatório</dt>
+        <dd>
+          {PROVISION_TITLES[file.provision]}, {file.analytic ? 'analítico' : 'sintético (só totais)'}
+        </dd>
+        <dt>Uso na análise</dt>
+        <dd>{file.used ? 'Relatório da análise' : 'Comparado com o relatório da análise (V-3)'}</dd>
+        <dt>Data Base</dt>
+        <dd>{file.dataBase ?? '—'}</dd>
+        <dt>Codificação</dt>
+        <dd>{ENCODING_LABELS[file.encoding] ?? file.encoding}</dd>
+        <dt>{file.format === 'pdf' ? 'Linhas (texto reconstruído do PDF)' : 'Linhas'}</dt>
+        <dd>
+          {n(file.lines)} ({n(file.unknownOutsideBlocks)} desconhecida(s) fora dos blocos; fim na linha {file.endLine === null ? '—' : n(file.endLine)}, {n(file.afterEnd)} depois dele)
+        </dd>
+        {file.pages !== undefined && (
+          <>
+            <dt>Páginas</dt>
+            <dd>{n(file.pages)}</dd>
+          </>
+        )}
+        <dt>Colaboradores</dt>
+        <dd>
+          {n(file.employees)} ({n(file.employeeBlocks)} bloco(s); {n(file.withoutValues)} sem valores; {n(file.dismissedInMonth)} demitido(s) no mês)
+        </dd>
+        <dt>Marcadores</dt>
+        <dd>{markers.length === 0 ? 'nenhum' : markers.map(([m, c]) => `${m} ${n(c)}`).join(' · ')}</dd>
+        <dt>Filiais</dt>
+        <dd>{file.branches.join(', ') || '—'}</dd>
+      </dl>
       <FileChecks checks={file.checks} />
     </section>
   );

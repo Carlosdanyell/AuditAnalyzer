@@ -442,7 +442,7 @@ describe('the other F1 findings and the invariants CC-1 and CC-4', () => {
     });
     f.profile = provisionProfileFile();
     const r = await run(f, { provisionReports: ['vacation'] });
-    expect(acc(r, '9.9.1.0.30.01')).toMatchObject({ status: 'notAnalyzed', reason: 'não analisada — a leitura do GPER070 ainda não está disponível nesta versão', bridge: null, situation: null });
+    expect(acc(r, '9.9.1.0.30.01')).toMatchObject({ status: 'notAnalyzed', reason: 'não analisada — o GPER070 foi lido, mas o motor do Padrão B ainda não está disponível nesta versão', bridge: null, situation: null });
     expect(r.checks.every((c) => c.passed)).toBe(true);
     const reports = f.profile.provisionReports!;
     f.profile = { ...f.profile, provisionReports: { scope: reports.scope, reversalMarker: reports.reversalMarker, vacation: reports.vacation, thirteenth: reports.thirteenth } };

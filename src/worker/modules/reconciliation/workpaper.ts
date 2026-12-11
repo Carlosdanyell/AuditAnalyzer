@@ -773,9 +773,28 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     trace.heading(TR.files);
     trace.headRow(TR.fileCols);
     for (const f of reconciliation.files) {
-      const role = f.kind === 'payroll' ? (f.used ? TR.roles.payroll : TR.roles.comparedPayroll) : f.kind === 'ledger' ? TR.roles.ledger : TR.roles.other;
+      const role =
+        f.kind === 'payroll'
+          ? f.used
+            ? TR.roles.payroll
+            : TR.roles.comparedPayroll
+          : f.kind === 'ledger'
+            ? TR.roles.ledger
+            : f.kind === 'provision'
+              ? f.used
+                ? TR.roles.provision
+                : TR.roles.comparedProvision
+              : TR.roles.other;
       const interval =
-        f.kind === 'ledger' ? (f.interval ? TR.interval(formatDay(f.interval.from), formatDay(f.interval.to)) : L.dash) : f.kind === 'payroll' && f.period ? TR.competence(`${f.period.slice(4)}/${f.period.slice(0, 4)}`) : L.dash;
+        f.kind === 'ledger'
+          ? f.interval
+            ? TR.interval(formatDay(f.interval.from), formatDay(f.interval.to))
+            : L.dash
+          : f.kind === 'payroll' && f.period
+            ? TR.competence(`${f.period.slice(4)}/${f.period.slice(0, 4)}`)
+            : f.kind === 'provision' && f.dataBase
+              ? TR.competence(f.dataBase.slice(3))
+              : L.dash;
       sheet.row(
         [
           { v: f.name, s: T.text },

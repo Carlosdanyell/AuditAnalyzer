@@ -510,9 +510,9 @@ type PayrollAccount = {
   e na baixa por férias (vacationRelease)."); colunas do relatório: exatamente 8 títulos, cada um não vazio.
 - Conta `provision`, nesta ordem: relatório (GPER070 para `vacation`, GPER090 para `thirteenth`) fora da sessão →
   "não analisada — falta <relatório>" (antes da CC-1); sem `endMarker` → "não analisada — falta o texto de fim…"; fora
-  do razão → CC-1 ("conta fora da análise"); senão, até as etapas 2 e 3, "não analisada — a leitura do <relatório>
-  ainda não está disponível nesta versão". A ingestão passa ao motor os relatórios de provisão reconhecidos (aviso
-  "GPER070 (provisão de férias) reconhecido: a leitura … ainda não está disponível nesta versão…").
+  do razão → CC-1 ("conta fora da análise"); senão, até a etapa 3, "não analisada — o <relatório> foi lido, mas o
+  motor do Padrão B ainda não está disponível nesta versão". Desde a etapa 2 a ingestão lê os relatórios de provisão
+  (8.2, "Como foi implementado").
 - Modelo do perfil (`src/config/templates/reconciliation-payroll.json`, botão "Baixar modelo do perfil"): códigos
   inventados, uma conta de cada modo, `provisionReports` completo e um `"$comment"` em português; importa sem erro nem
   aviso (testado). Os títulos das colunas e o marcador de estorno que o editor da tela usa ao criar a primeira conta de
@@ -681,6 +681,34 @@ Colunas (ordem; conferir com o cabeçalho):
 
 Informativo entre relatórios: quantidade de colaboradores do GPER070, do GPER090 e de funcionários do GPER040
 (no real, iguais).
+
+**Como foi implementado (Fase 16, etapa 2, `reports/provision.ts`, `reports/provisionChecks.ts`, `provisionSource.ts`,
+`ingest.ts`):**
+- Um leitor, duas configurações: `{ kind, columns, endMarker }` vêm do perfil (`provisionReports.<kind>.columns` e
+  `provisionReports.endMarker`). Tipos de linha na ordem da tabela de 8.1; `Data Base` também é lida das linhas de
+  cabeçalho (`*`) e, no PDF, do texto proporcional da página (identificação). Depois da linha de fim, nada é lido (as
+  linhas são só contadas).
+- Linha de valores: os tokens do fim da linha que casam `-?\d+,\d\d`; exatamente 8 = linha de valores (rótulo = texto
+  antes do primeiro dos 8); 1 a 7 ou mais de 8 = linha desconhecida. A linha `No Mes-Baixa` é contada e ignorada.
+- Seções: a mesma seção impressa de novo em seguida (quebra de página) continua a seção; uma seção que reaparece depois
+  de outra no mesmo bloco é P-8. No 13º, a seção única `TOTAL` abre na linha de títulos ou, sem ela, na primeira linha
+  de valores do bloco. Linha de valores antes de qualquer seção nas férias é P-8.
+- Títulos das colunas: cada título do perfil precisa aparecer, em ordem, na linha da seção (férias) ou na de títulos
+  (13º); senão, P-8 ("títulos das colunas diferentes do perfil").
+- P-1 no 13º: quando a linha fecharia somando a 1ª parcela, a mensagem diz que o sinal da 1ª parcela não foi
+  verificado (parar e perguntar, 8.2). P-4 compara, por filial, a seção efetiva do total com a soma das seções efetivas
+  dos colaboradores; colaborador de filial sem total também falha. P-5 compara cada seção do total do grupo com a soma
+  da mesma seção nos totais de filial (seção ausente = zero). P-6 é conferida de novo na ingestão contra o último dia
+  da competência do GPER040. **Fato acrescentado:** a falta da linha de fim (`endMarker`) é P-8 (o arquivo pode estar
+  incompleto); total de filial repetido é P-4; total do grupo repetido é P-5.
+- Relatório sintético (só totais) = nenhum bloco de colaborador; P-4 passa com "Não se aplica".
+- Ingestão: GPER070/GPER090 em TXT ou PDF são lidos quando o perfil tem `provisionReports.endMarker`; sem ele (ou em
+  XML) o arquivo fica fora da análise com aviso. O primeiro de cada relatório é o da análise; outro do mesmo relatório
+  é comparado com ele (V-3, `provisionDivergence`: Data Base, blocos, seções e linhas, em ordem). A Reconciliação de
+  leitura mostra um cartão por arquivo (relatório, analítico ou sintético, Data Base, colaboradores, sem valores,
+  demitidos no mês, marcadores, filiais, linha de fim) e a família "Leitura das provisões (P)" no quadro; o informativo
+  de contagem entre GPER040, GPER070 e GPER090 entra nos avisos. A Rastreabilidade da planilha lista o arquivo com o
+  papel "Provisão da análise".
 
 ### 8.3 Casamento com o razão (B1), por filial e linha da ponte
 
