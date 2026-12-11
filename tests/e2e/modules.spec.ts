@@ -463,6 +463,87 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, contagem antes de aplicar, por tabela e salvo; a linha clicada fica destacada', async ({ page, ct2Files }) => {
+  const nav = await analyzeEngine(page, ct2Files);
+  await nav.getByRole('button', { name: 'Análise', exact: true }).click();
+  const tables = page.getByRole('navigation', { name: 'Tabelas' });
+  await tables.getByRole('button', { name: 'Base' }).click();
+  const all = await page.getByText(/^[\d.]+ linha\(s\)$/).textContent();
+
+  // (Tipo Lcto igual a "credito" E Cta Credito vazio) OU (Tipo Lcto na lista XYZ)
+  await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Filtro avançado · Base' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 1 do grupo 1' }).selectOption('f:entryType');
+  await panel.getByLabel('Valor da condição 1 do grupo 1', { exact: true }).fill('credito');
+  await panel.getByRole('button', { name: 'Adicionar condição ao grupo 1' }).click();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 2 do grupo 1' }).selectOption('f:creditAccount');
+  await panel.getByRole('combobox', { name: 'Operador da condição 2 do grupo 1' }).selectOption({ label: 'vazio' });
+  await panel.getByRole('button', { name: 'Adicionar grupo' }).click();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 1 do grupo 2' }).selectOption('f:entryType');
+  await panel.getByRole('combobox', { name: 'Operador da condição 1 do grupo 2' }).selectOption({ label: 'na lista' });
+  await panel.getByRole('group', { name: 'Valores da condição 1 do grupo 2' }).getByRole('checkbox', { name: /^XYZ/ }).check();
+  await panel.getByRole('group', { name: 'Ligar os grupos por' }).getByRole('button', { name: 'OU' }).click();
+  await expect(panel.getByText(/^\(Tipo Lcto\s+igual a “credito” E Cta Credito\s+vazio\) OU \(Tipo Lcto\s+na lista \(XYZ\)\)$/)).toBeVisible();
+  // The rows that pass, counted by the worker before applying.
+  const count = panel.locator('p', { hasText: 'linha(s) da tabela passam' });
+  await expect(count).toBeVisible();
+  const passing = (await count.locator('strong').textContent())!;
+  expect(Number(passing.replace(/\./g, ''))).toBeGreaterThan(0);
+  // Saved in this browser, then applied: the chip names the conditions and the table has those rows.
+  await panel.getByRole('textbox', { name: 'Nome do filtro a salvar' }).fill('Créditos sem conta C');
+  await panel.getByRole('button', { name: 'Salvar filtro' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Filtro “Créditos sem conta C” salvo neste navegador.');
+  await panel.getByRole('button', { name: 'Aplicar filtro' }).click();
+  await expect(panel).toHaveCount(0);
+  const chip = page.getByRole('button', { name: /^Editar o filtro avançado:/ });
+  await expect(chip).toHaveText('Filtro avançado: 3 condições');
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+
+  // Each table keeps its own filter: Documentos has none; back on the Base, it applies again.
+  await tables.getByRole('button', { name: 'Documentos' }).click();
+  await expect(chip).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Filtro avançado', exact: true })).toHaveAttribute('title', /Também há filtro avançado em: Base/);
+  await tables.getByRole('button', { name: 'Base' }).click();
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+
+  // Removed, every row is back; the saved filter brings it again.
+  await page.getByRole('button', { name: 'Remover filtro avançado' }).click();
+  await expect(page.getByText(all!, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
+  await panel.getByRole('button', { name: 'Usar o filtro Créditos sem conta C' }).click();
+  await expect(panel.getByRole('checkbox', { name: /^XYZ/ })).toBeChecked();
+  await panel.getByRole('button', { name: 'Aplicar filtro' }).click();
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  // An incomplete condition cannot be applied and says what is missing.
+  await chip.click();
+  await panel.getByRole('button', { name: 'Adicionar condição ao grupo 2' }).click();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 2 do grupo 2' }).selectOption('f:amount');
+  await panel.getByRole('combobox', { name: 'Operador da condição 2 do grupo 2' }).selectOption({ label: 'maior que' });
+  await panel.getByLabel('Valor da condição 2 do grupo 2', { exact: true }).fill('12.34');
+  await expect(panel.getByText(/: use o formato 1\.234,56\.$/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Aplicar filtro' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+
+  // The row clicked stays highlighted after its document panel closes.
+  const rows = page.locator('[role=row][tabindex="0"]');
+  await rows.nth(1).click();
+  const dialog = page.getByRole('dialog', { name: /^Documento \d+ · lote / });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'false');
+  // The mark of the selection (a bar on the left edge, over the colour of the row); not on the other rows.
+  const mark = (n: number) => rows.nth(n).evaluate((r) => getComputedStyle(r).boxShadow);
+  expect(await mark(1)).toMatch(/inset/);
+  expect(await mark(0)).toBe('none');
+  // Another table, filter or sort: no row is selected.
+  await tables.getByRole('button', { name: 'Documentos' }).click();
+  await expect(page.locator('[role=row][aria-selected=true]')).toHaveCount(0);
+});
+
 test('Integridade da CT2: o plano de contas vai na lista com a extração; a Leitura o mostra e a Análise traz o C1', async ({ page, ct2Files }) => {
   await page.goto('');
   await chooseModule(page, CT2);

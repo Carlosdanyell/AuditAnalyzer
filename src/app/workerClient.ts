@@ -45,6 +45,7 @@ export class WorkerClient {
   query(command: Query<'analyze'>): Promise<Answer<'analyzed'>>;
   query(command: Query<'overview'>): Promise<Answer<'overview'>>;
   query(command: Query<'tests'>): Promise<Answer<'tests'>>;
+  query(command: Query<'fields'>): Promise<Answer<'fields'>>;
   query(command: Query<'document'>): Promise<Answer<'document'>>;
   query(command: Query<'account'>): Promise<Answer<'account'>>;
   query(command: Query<'chartAccount'>): Promise<Answer<'chartAccount'>>;
@@ -54,6 +55,7 @@ export class WorkerClient {
       | Query<'segmentPanel'>
       | Query<'overview'>
       | Query<'tests'>
+      | Query<'fields'>
       | Query<'document'>
       | Query<'account'>
       | Query<'chartAccount'>

@@ -689,6 +689,22 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
   ficam **fora** das contagens e da tabela (não têm origem, rotina, conta nem valor de linha). Além do filtro comum, as
   tabelas têm busca (na barra de filtros da Análise; mantida ao trocar de tabela), **Teste**, grupo (Ocorrências), "só
   lotes com intervenção manual" (Lotes) e documento (Base, usado por "Ver na Base").
+- **Filtro avançado (11/12/2026; `src/shared/advancedFilter.ts`, aplicado em `tables.ts`):** condições "coluna, operador,
+  valor" sobre **qualquer coluna da tabela aberta** (na Base, também as demais colunas da extração, mesmo com "Mostrar
+  todas as colunas" desligado, e as colunas Sim/Não dos testes, o que permite combinar testes, como "I1 = Sim e I2 =
+  Não"). Dentro de um grupo as condições se ligam por E (todas) ou OU (ao menos uma); os grupos se ligam entre si por E
+  ou OU — um nível de parênteses. Operadores: texto — igual a, diferente de, contém, não contém, começa com, na lista,
+  vazio, não vazio; valor, número e data — igual a, diferente de, maior que, maior ou igual a, menor que, menor ou igual
+  a, entre (extremos incluídos), vazio, não vazio. Regras de comparação: o texto é comparado sem diferenciar maiúsculas
+  e acentos (como a busca), sem os espaços das pontas; "na lista" compara o texto exato, escolhido entre os valores da
+  coluna (até 300 valores distintos; acima disso a coluna não oferece lista); valores em centavos inteiros, datas como
+  número de dia, sem fuso; **célula vazia passa em "diferente de" e "não contém"** e nunca em comparação de valor. O
+  filtro avançado se soma ao filtro comum, ao Teste, à busca e aos filtros próprios da tabela **por E**, é avaliado no
+  worker sobre as mesmas células que a tela mostra e **cada tabela guarda o seu** (as colunas diferem); o filtro Teste
+  conta as linhas de cada tabela com o filtro avançado dela, e os documentos mistos com o de Documentos — o número da
+  lista continua igual ao total da tabela que ele abre (`tests/unit/ct2AdvancedFilter.test.ts`). Coluna inexistente ou
+  condição incompleta é recusada com mensagem. Medido com 1 milhão de linhas sintéticas: 0,1 a 0,3 s por filtro;
+  "contém" no histórico, 0,9 s.
 - **Filtro Teste (25/11/2026, na barra desde 26/11/2026; comando `tests`, `src/worker/modules/ct2Integrity/testList.ts`):**
   os testes com nível em grupos — Erro, Alerta (as exceções), Conferir com aprovação (I4a e os
   documentos mistos) e Informativo —, cada um com o número de linhas que a escolha abre; os sem ocorrência, desligados

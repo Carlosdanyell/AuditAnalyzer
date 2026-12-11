@@ -66,8 +66,11 @@ export const ct2IntegrityWorker: WorkerModule = {
         overview(filter) {
           return ct2Overview(base, analysis, index(), filter ?? {}, holidaySet);
         },
-        tests(filter) {
-          return ct2TestList(base, analysis, tables(), filter ?? {}, segments(), index());
+        tests(filter, advanced) {
+          return ct2TestList(base, analysis, tables(), filter ?? {}, segments(), index(), advanced);
+        },
+        fields(table, column) {
+          return tables().fields(table as Ct2TableId, column);
         },
         document(d) {
           return ct2Document(base, analysis, segments(), d);

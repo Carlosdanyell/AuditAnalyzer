@@ -3,6 +3,7 @@
  * the invariants (section 8), the totals of the Base and the board of tests (section 6). They carry
  * `module: 'ct2Integrity'`; the CFGR700 payloads carry no mark, so their content does not change.
  */
+import type { AdvancedFilter } from '../advancedFilter';
 import type { Ct2Field, Ct2Severity, Ct2TestCode } from '../../config/ct2IntegritySchema';
 import type { Alert, CheckResult, EntryIntegrity, InputFormat, Stage } from '../protocol';
 import type { Reconciliation, Summary } from './cfgr700';
@@ -325,6 +326,14 @@ export interface Ct2TableFilter extends Ct2Filter {
   document?: number;
   /** Base: every column of the extraction (otherwise the mapped ones and the tests). */
   allColumns?: boolean;
+  /** The advanced filter of this table (11/12/2026): conditions on any of its columns, joined by E and OU. */
+  advanced?: AdvancedFilter;
+}
+
+/** An advanced filter with the table it was built for (Análise): the Teste filter counts follow it on that table. */
+export interface Ct2AdvancedOn {
+  table: Ct2TableId;
+  filter: AdvancedFilter;
 }
 
 /** Common filter applied by a table (Phase 14, section 4.1). */

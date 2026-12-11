@@ -4,7 +4,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.9.0] — 2026-12-11
+
 ### Integridade da CT2
+- **Filtro avançado** nas tabelas da Análise, num painel à parte (como o filtro do browse do sistema): condições sobre
+  qualquer coluna da tabela — na Base, também as demais colunas da extração e as colunas Sim/Não dos testes —, com E e
+  OU dentro de cada grupo e entre os grupos (um nível de parênteses). Operadores por tipo: igual, diferente, contém, não
+  contém, começa com, na lista (com os valores da coluna e as linhas de cada um), vazio, não vazio; para valor, número e
+  data, maior, menor, entre. Mostra a expressão por extenso e quantas linhas passam antes de aplicar; soma com os
+  filtros da barra por E; cada tabela guarda o seu; o filtro Teste conta com ele. Filtros podem ser salvos com nome no
+  navegador (só a definição, nunca dados).
 - **Motivo do I1 (tipo de lançamento incoerente com as contas)** cita só o que o tipo contraria: "Tipo Credito sem
   conta C" em vez de "Tipo Credito com conta D (vazio) e conta C (vazio)" — no crédito, a conta D vazia é o esperado.
   Débito: "sem conta D" e/ou "com conta C …"; Crédito: "sem conta C" e/ou "com conta D …"; Partida Dobrada: a conta que
@@ -12,6 +21,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   Mesmo texto no painel, no detalhe do lançamento e na coluna Motivo da aba Excecoes (por fórmula, pt e en).
 - **Motivo do I3a** nomeia o lado de cada entidade ("CC D CC01, C CC02") em vez da seta ("CC CC01 → CC02"), que se
   lia como alteração de valor.
+
+### Interface
+- **Linha selecionada destacada** em todas as tabelas: a linha clicada (ou aberta com Enter) fica marcada enquanto o
+  detalhe está aberto e depois de fechá-lo; outra tabela, filtro ou ordenação tira o destaque.
+- **Explicações longas recolhidas** em "Saiba mais" (abre com um clique ou pelo teclado): no filtro avançado, no quadro
+  de contas e no razão do Conciliador e nos totais da leitura da CT2, como já era na Visão geral da CT2. Avisos e erros
+  continuam visíveis.
 
 ## [2.8.0] — 2026-12-01
 

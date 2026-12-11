@@ -2,7 +2,8 @@
  * What the worker needs from an analysis module (docs/MODULOS.md, section 3). The handler keeps one session at a
  * time and calls it for every query; it never compares module ids.
  */
-import type { Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2TestsData } from '../../shared/modules/ct2Integrity';
+import type { TableFields } from '../../shared/advancedFilter';
+import type { Ct2AdvancedOn, Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2TestsData } from '../../shared/modules/ct2Integrity';
 import type { ReconciliationAccountDetail } from '../../shared/modules/reconciliation';
 import type { ChartAccountDetail } from '../../shared/modules/chartOfAccounts';
 import type {
@@ -48,7 +49,9 @@ export interface ModuleSession {
   /** Composition of the extraction under the common filter (CT2). */
   overview?(filter: Ct2Filter): Ct2Overview;
   /** The tests with their rows in each table under the common filter (CT2, Análise). */
-  tests?(filter: Ct2Filter): Ct2TestsData;
+  tests?(filter: Ct2Filter, advanced?: Ct2AdvancedOn[]): Ct2TestsData;
+  /** The columns of a table for the advanced filter and the distinct values of one of them. */
+  fields?(table: AnyTableId, column?: string): TableFields;
   /** The lines of a document block's key in every segment (CT2). */
   document?(index: number): Ct2DocumentDetail;
   /** An account of the profile in detail (Conciliador, side panel). */
