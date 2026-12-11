@@ -46,6 +46,25 @@ export interface TableFields {
   values?: { value: string; count: number }[] | null;
 }
 
+/** Above this many distinct texts a column offers no list of values ("na lista"). */
+export const FIELD_VALUES_LIMIT = 300;
+
+/**
+ * The distinct texts of a column over `rows` rows, in code-unit order ('' = empty first), with the rows of each; null
+ * above FIELD_VALUES_LIMIT values.
+ */
+export function distinctValues(rows: number, cell: (row: number) => Cell): { value: string; count: number }[] | null {
+  const counts = new Map<string, number>();
+  for (let k = 0; k < rows; k++) {
+    const v = cell(k);
+    const text = v === null ? '' : String(v);
+    const n = counts.get(text);
+    if (n === undefined && counts.size >= FIELD_VALUES_LIMIT) return null;
+    counts.set(text, (n ?? 0) + 1);
+  }
+  return [...counts.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([value, count]) => ({ value, count }));
+}
+
 export const ADVANCED_FILTER_LIMITS = { groups: 10, conditions: 20, values: 500, text: 200 } as const;
 
 const TEXT_OPERATORS: readonly TextOperator[] = ['eq', 'ne', 'contains', 'notContains', 'startsWith', 'in', 'empty', 'notEmpty'];

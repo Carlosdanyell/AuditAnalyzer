@@ -236,6 +236,11 @@ e sem autofiltro.
      descrição complementar, faixa do início da existência). As escolhas valem na hora; conta e estrutura, com Enter
      ou Aplicar. Os filtros são da conta da linha (`CHART_ACCOUNT_FILTERS`): valem para as três tabelas e continuam ao
      trocar de aba; numa tabela, a linha sem conta (CVD órfão, ocorrência do arquivo) sai quando há filtro de conta.
+     **Filtro avançado** (11/12/2026; o mesmo da CT2, `src/shared/advancedFilter.ts`, regras de comparação na seção 9
+     de `docs/REGRAS_CT2_INTEGRIDADE.md`): condições sobre qualquer coluna da tabela aberta, com E e OU dentro de cada
+     grupo e entre os grupos, num painel à parte; soma com os filtros da conta, o Teste e a busca por E; cada tabela
+     guarda o seu; avaliado no worker sobre as mesmas células da tabela (`tables.ts`, comando `fields` para as colunas e
+     os valores de uma coluna de texto). Testado em `tests/unit/chartOfAccountsAdvancedFilter.test.ts`.
      Tabelas (paginadas pelo worker, ordenação, colunas): **Plano de contas** (as 22 colunas, a linha do arquivo e os
      códigos de erro e alerta da conta), **Vínculos CVD** (todo registro CVD e o uso: usado, repetido A05, órfão A04)
      e **Ocorrências**. Uma linha abre a conta.

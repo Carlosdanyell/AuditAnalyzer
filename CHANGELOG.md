@@ -4,6 +4,20 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.9.1] — 2026-12-11
+
+### Plano de contas
+- **Filtro avançado** nas tabelas da Análise (Plano de contas, Vínculos CVD e Ocorrências), o mesmo da CT2: condições
+  sobre qualquer coluna, com E e OU, contagem antes de aplicar, filtros salvos; soma com os filtros das contas e a
+  busca por E; cada tabela guarda o seu.
+
+### Integridade da CT2
+- **Detalhe do lançamento sem redundância:** cada informação aparece uma vez. Saem os blocos Identificação (repetia o
+  título) e Origem das linhas (repetia a etiqueta), a etiqueta de linhas (a contagem fica ao lado da tabela) e as
+  colunas de origem e B1 da tabela por segmento. Com um segmento, os valores aparecem como números (débito, crédito
+  e a diferença só se houver); com mais de um, a tabela. Achados só quando há. Na tabela de linhas, só as colunas que
+  dizem algo no documento (entidades com valor, rotina com mais de uma, origem quando as linhas diferem).
+
 ## [2.9.0] — 2026-12-11
 
 ### Integridade da CT2

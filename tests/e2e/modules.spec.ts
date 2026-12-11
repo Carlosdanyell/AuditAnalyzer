@@ -402,7 +402,7 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
   const dialog = page.getByRole('dialog', { name: /^Documento \d+ · lote / });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
-  await expect(dialog.getByText('Por tipo de saldo e moeda')).toBeVisible();
+  await expect(dialog.getByRole('region', { name: /^Valores/ })).toBeVisible();
   expect((await grid.boundingBox())!.width).toBe(before.width);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -424,7 +424,7 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
 
   // "Ver na Base": the lines of the document, as many as the panel says.
   await row.click();
-  const total = await dialog.locator('dt', { hasText: 'Linhas' }).locator('xpath=following-sibling::dd').textContent();
+  const total = /^([\d.]+) linhas?$/.exec((await dialog.getByRole('region', { name: 'Linhas' }).getByText(/^[\d.]+ linhas?$/).textContent())!)![1];
   await dialog.getByRole('button', { name: 'Ver na Base' }).click();
   await expect(page.getByText('Linhas de um documento')).toBeVisible();
   await expect(page.getByText(`${total} linha(s)`, { exact: true })).toBeVisible();
@@ -1003,6 +1003,49 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   expect(rows.map((x) => x.status)).toEqual(['Confere', 'Confere', 'Confere']);
   expect(rows[0]!.justification).toBe('Verba lançada manualmente e compensada no mês.');
   await expect(page.getByText(/^Planilha gerada em/)).toBeVisible();
+});
+
+test('Plano de contas: filtro avançado com E e OU sobre as colunas da tabela, como na CT2; cada tabela guarda o seu', async ({ page }, testInfo) => {
+  const csv = testInfo.outputPath('plano-sintetico.csv');
+  writeFileSync(csv, encodeWindows1252(chartCsv()));
+  await page.goto('');
+  await chooseModule(page, CHART);
+  await page.locator('input[type=file]').first().setInputFiles([csv]);
+  await page.getByRole('button', { name: 'Analisar' }).click();
+  const nav = page.getByRole('navigation', { name: 'Visões' });
+  await expect(nav).toBeVisible({ timeout: 60_000 });
+  await nav.getByRole('button', { name: 'Análise', exact: true }).click();
+  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
+
+  // (Nível igual a 4 E Tipo na lista Analítica) OU (Conta começa com 42)
+  await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Filtro avançado · Plano de contas' });
+  await panel.getByRole('combobox', { name: 'Coluna da condição 1 do grupo 1' }).selectOption({ label: 'Nível' });
+  await panel.getByLabel('Valor da condição 1 do grupo 1', { exact: true }).fill('4');
+  await panel.getByRole('button', { name: 'Adicionar condição ao grupo 1' }).click();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 2 do grupo 1' }).selectOption({ label: 'Tipo' });
+  await panel.getByRole('combobox', { name: 'Operador da condição 2 do grupo 1' }).selectOption({ label: 'na lista' });
+  await panel.getByRole('group', { name: 'Valores da condição 2 do grupo 1' }).getByRole('checkbox', { name: /^Anal/ }).check();
+  await panel.getByRole('button', { name: 'Adicionar grupo' }).click();
+  await panel.getByRole('combobox', { name: 'Coluna da condição 1 do grupo 2' }).selectOption({ label: 'Conta' });
+  await panel.getByRole('combobox', { name: 'Operador da condição 1 do grupo 2' }).selectOption({ label: 'começa com' });
+  await panel.getByLabel('Valor da condição 1 do grupo 2', { exact: true }).fill('42');
+  await panel.getByRole('group', { name: 'Ligar os grupos por' }).getByRole('button', { name: 'OU' }).click();
+  const count = panel.locator('p', { hasText: 'linha(s) da tabela passam' });
+  await expect(count).toContainText('de 39');
+  const passing = (await count.locator('strong').textContent())!;
+  expect(Number(passing)).toBeGreaterThan(2);
+  await panel.getByRole('button', { name: 'Aplicar filtro' }).click();
+  await expect(page.getByRole('button', { name: /^Editar o filtro avançado:/ })).toHaveText('Filtro avançado: 3 condições');
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText('filtrado por filtro avançado')).toBeVisible();
+  // Another table has its own; back on the accounts, the filter applies again.
+  await page.getByRole('button', { name: 'Vínculos CVD', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Editar o filtro avançado:/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Plano de contas', exact: true }).click();
+  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Remover filtro avançado' }).click();
+  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
 });
 
 test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o filtro Teste, painel lateral); baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {

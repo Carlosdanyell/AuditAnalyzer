@@ -15,7 +15,7 @@ import {
   type Ct2TableFilter,
   type Ct2TableId,
 } from '../../../shared/modules/ct2Integrity';
-import { compileAdvancedFilter, type AdvancedFilter, type TableFields } from '../../../shared/advancedFilter';
+import { compileAdvancedFilter, distinctValues, type AdvancedFilter, type TableFields } from '../../../shared/advancedFilter';
 import type { Cell, ColumnSpec, Sort } from '../../../shared/protocol';
 import { compensationText, documentOriginOf, type Ct2Analysis } from './analysis';
 import { applicableFilter, filterIndex, filterKey, itemPasses, sameKeyDocuments, selectCt2, type Ct2FilterIndex, type Ct2Selection } from './filter';
@@ -84,8 +84,6 @@ const yesNo = (v: boolean) => (v ? 'Sim' : 'Não');
 /** Fields of the Base shown by default: the mapped ones (section 2). */
 const MAIN_FIELDS: readonly Ct2Field[] = CT2_FIELDS;
 
-/** Above this many distinct texts a column offers no list of values to the advanced filter ("na lista"). */
-export const FIELD_VALUES_LIMIT = 300;
 
 
 export class Ct2Tables {
@@ -183,16 +181,7 @@ export class Ct2Tables {
     const spec = columns.find((c) => c.id === column);
     if (!spec) throw new Error(`A coluna ${column} não existe nesta tabela.`);
     if (spec.type !== 'text') return { columns, values: null };
-    const counts = new Map<string, number>();
-    for (let k = 0; k < def.rows; k++) {
-      const v = def.cell(k, column);
-      const text = v === null ? '' : String(v);
-      const n = counts.get(text);
-      if (n === undefined && counts.size >= FIELD_VALUES_LIMIT) return { columns, values: null };
-      counts.set(text, (n ?? 0) + 1);
-    }
-    const values = [...counts.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([value, count]) => ({ value, count }));
-    return { columns, values };
+    return { columns, values: distinctValues(def.rows, (k) => def.cell(k, column)) };
   }
 
   /** The selection of a common filter, kept for the last few filters. */

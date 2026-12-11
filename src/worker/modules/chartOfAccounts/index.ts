@@ -31,6 +31,10 @@ export const chartOfAccountsWorker: WorkerModule = {
           tables ??= new ChartTables(state);
           return tables.page(table as ChartTableId, filter, sort, offset, limit);
         },
+        fields(table, column) {
+          tables ??= new ChartTables(state);
+          return tables.fields(table as ChartTableId, column);
+        },
         chartAccount(index) {
           lineToRecord ??= new Map(state.lines.map((line, i) => [line, i]));
           return chartAccountDetail(state, index, lineToRecord);

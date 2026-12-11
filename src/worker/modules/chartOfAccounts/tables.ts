@@ -6,6 +6,7 @@
  * side panel. Search ignores case and accents; sorting is stable. Rows are built per filter and cached.
  */
 import { CHART_ACCOUNT_FILTERS, CHART_CODE_FINDINGS, CHART_CVD_USE_LABELS, type ChartCode, type ChartFlag, type ChartIssue, type ChartTableFilter, type ChartTableId } from '../../../shared/modules/chartOfAccounts';
+import { compileAdvancedFilter, conditionCount, distinctValues, type TableFields } from '../../../shared/advancedFilter';
 import type { AnyTableFilter, Cell, ColumnSpec, Sort } from '../../../shared/protocol';
 import type { ChartIngested } from './ingest';
 import { descendantsOf } from './tree';
@@ -71,12 +72,18 @@ export class ChartTables {
   page(table: ChartTableId, filter: AnyTableFilter | undefined, sort: Sort | undefined, offset: number, limit: number): { columns: ColumnSpec[]; rows: Cell[][]; total: number; documents: (number | null)[] } {
     const own = filter?.chart ?? {};
     const search = filter?.search?.trim() ? normalize(filter.search.trim()) : null;
-    const key = JSON.stringify([table, own, search, sort ?? null]);
+    const advanced = filter?.advanced && conditionCount(filter.advanced) > 0 ? filter.advanced : null;
+    const key = JSON.stringify([table, own, search, advanced, sort ?? null]);
     let entry = this.cache.get(key);
     if (!entry) {
-      const built = table === 'chartCvd' ? this.cvd(own) : table === 'chartIssues' ? this.issues(own) : this.accounts(own);
+      const built = this.build(table, own);
       let order = built.rows.map((_, i) => i);
       if (search) order = order.filter((i) => built.searched.some((c) => normalize(String(built.rows[i]!.cells[c] ?? '')).includes(search)));
+      // The advanced filter (11/12/2026), over the cells of the table; throws on a column it does not have.
+      if (advanced) {
+        const passes = compileAdvancedFilter(advanced, built.columns, (i, c) => built.rows[i]!.cells[c] ?? null);
+        order = order.filter(passes);
+      }
       if (sort) {
         const dir = sort.direction === 'desc' ? -1 : 1;
         const value = (i: number) => built.rows[i]!.cells[sort.column] ?? null;
@@ -100,6 +107,19 @@ export class ChartTables {
       total: order.length,
       documents: slice.map((i) => built.rows[i]!.record),
     };
+  }
+
+  private build(table: ChartTableId, own: ChartTableFilter): Built {
+    return table === 'chartCvd' ? this.cvd(own) : table === 'chartIssues' ? this.issues(own) : this.accounts(own);
+  }
+
+  /** The columns of a table for the advanced filter and, with a text column, its distinct values over the whole table. */
+  fields(table: ChartTableId, column?: string): TableFields {
+    const built = this.build(table, {});
+    if (column === undefined) return { columns: built.columns };
+    const spec = built.columns.find((c) => c.id === column);
+    if (!spec) throw new Error(`A coluna ${column} não existe nesta tabela.`);
+    return { columns: built.columns, values: spec.type === 'text' ? distinctValues(built.rows.length, (i) => built.rows[i]!.cells[column] ?? null) : null };
   }
 
   /**

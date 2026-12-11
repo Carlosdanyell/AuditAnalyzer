@@ -330,10 +330,11 @@ describe('side panel of a document', () => {
     blocks: [{ index: 7, segment: 0, origin: 'mixed', lines: 2, debitCents: 250_00, creditCents: 250_00, unbalanced: false, compensation: null }],
     entities: ['costCenterDebit', 'costCenterCredit'],
     lines: [
-      line({ position: 10, line: '001' }),
+      line({ position: 10, line: '001', entities: { costCenterDebit: 'CC01' } }),
       line({
         position: 11,
         line: '002',
+        entities: { costCenterDebit: '200' },
         origin: 'manual',
         manualCode: '1',
         routine: 'CTBA102',
@@ -350,10 +351,11 @@ describe('side panel of a document', () => {
     expect(documentTitle(detail)).toBe('Documento 000007 · lote 000100/001 · 07/09/2026');
     expect(html).toContain('id="t"');
     expect(html).toContain('Documento 000007 · lote 000100/001 · 07/09/2026');
-    expect(html).toContain('CTBA102, CTBANFE');
-    expect(html).toContain('Misto');
+    expect(html).toContain('Rotinas: CTBA102, CTBANFE');
     expect(html).toContain('250,00');
-    expect(html).toContain('CC D');
+    // Only the entity columns with a value in this document.
+    expect(html).toContain('>CC D<');
+    expect(html).not.toContain('>CC C<');
   });
 
   it('marks the manual line and the line with a finding, with its reason', () => {
@@ -363,23 +365,47 @@ describe('side panel of a document', () => {
     expect(html).toContain('Valor gerado 120,00 → atual 150,00');
   });
 
-  it('is organized as the detail of an account (30/11/2026): badges, blocks, difference by segment, findings that go to their line', () => {
-    for (const badge of ['Origem: Misto', 'Débito = crédito', '2 linha(s)', '1 linha(s) com achado']) expect(html, badge).toContain(badge);
-    for (const block of ['Identificação', 'Origem das linhas', 'Por tipo de saldo e moeda', 'Achados nas linhas', 'Linhas']) {
-      expect(html, block).toContain(`aria-label="${block}"`);
-    }
-    expect(html).toContain('>Diferença<');
+  it('says each fact once (11/12/2026): badges, values, findings that go to their line, the lines', () => {
+    for (const badge of ['Origem: Misto (1 manual · 1 automática)', 'Débito = crédito', '1 linha com achado']) expect(html, badge).toContain(badge);
+    for (const block of ['Valores · Saldo 1 · Moeda 01', 'Achados nas linhas', 'Linhas']) expect(html, block).toContain(`aria-label="${block}"`);
+    // The key is in the title only; the origin and the count of lines are not repeated in blocks of their own.
+    for (const gone of ['Identificação', 'Origem das linhas', 'Origem do documento', 'Lançamento contábil', 'linha manual', '2 linha(s)', 'B1 Desbalanceado?']) expect(html, gone).not.toContain(gone);
+    expect(html).toContain('2 linhas');
+    // Balanced: no difference figure.
+    expect(html).not.toContain('>Diferença<');
     expect(html).toContain('Valor alterado após a geração');
     // The finding names its line and goes to the row with that id.
     expect(html).toMatch(/<button[^>]*>linha 002<\/button>/);
     expect(html).toContain('id="ct2-doc-line-11"');
-    // One line of each origin is counted.
-    expect(html).toMatch(/Manuais<\/dt><dd>1</);
+    // A mixed document keeps the origin of each line (one routine column, since the lines have two).
+    expect(html).toContain('>Origem<');
+    expect(html).toContain('>Rotina<');
     const unbalanced = renderToStaticMarkup(
       <Ct2DocumentDetailView detail={{ ...detail, blocks: [{ ...detail.blocks[0]!, creditCents: 200_00, unbalanced: true }] }} segments={['Saldo 1 · Moeda 01']} titleId="t" />,
     );
     expect(unbalanced).toContain('Desbalanceado (B1)');
+    expect(unbalanced).toContain('>Diferença<');
     expect(unbalanced).toContain('50,00');
+    // One origin, one routine, no finding: no Origem or Rotina column, no findings block.
+    const plain = renderToStaticMarkup(
+      <Ct2DocumentDetailView
+        detail={{ ...detail, routines: ['CTBA102'], blocks: [{ ...detail.blocks[0]!, origin: 'automatic' }], lines: [detail.lines[0]!, { ...detail.lines[0]!, position: 12, line: '003' }] }}
+        segments={['Saldo 1 · Moeda 01']}
+        titleId="t"
+      />,
+    );
+    for (const gone of ['>Origem<', '>Rotina<', 'aria-label="Achados nas linhas"']) expect(plain, gone).not.toContain(gone);
+    expect(plain).toContain('Sem achados nas linhas');
+    expect(plain).toContain('Rotina: CTBA102');
+  });
+
+  it('shows a table of values with more than one segment', () => {
+    const two = renderToStaticMarkup(
+      <Ct2DocumentDetailView detail={{ ...detail, blocks: [detail.blocks[0]!, { ...detail.blocks[0]!, index: 8, segment: 1, compensation: 'Sem compensação' }] }} segments={['Saldo 1 · Moeda 01', 'Saldo 9 · Moeda 01']} titleId="t" />,
+    );
+    expect(two).toContain('aria-label="Valores por tipo de saldo e moeda"');
+    expect(two).toContain('B4 Compensação adjacente');
+    expect(two).toContain('Saldo 9 · Moeda 01');
   });
 
   it('shows Valor Moeda1 only where it differs from Valor', () => {

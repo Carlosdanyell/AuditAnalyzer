@@ -221,11 +221,18 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    · lote <lote>/<sub> · dd/mm/aaaa". **Organização (30/11/2026, comum às ferramentas: `src/components/DetailParts.tsx`):**
    cabeçalho com a identificação e etiquetas que resumem a linha (CT2: origem, "Débito = crédito" ou "Desbalanceado
    (B1)", linhas, linhas com achado; Plano de contas: tipo, nível, situação, natureza, erros e alertas); depois blocos
-   de fatos lado a lado (rótulo à esquerda, valor à direita; códigos e números em Geist Mono) — CT2: Identificação e
-   Origem das linhas (contadores manuais, automáticas, não identificadas); por fim os blocos largos — CT2: Por tipo de
-   saldo e moeda (débito, crédito, **diferença** e B1/B4), **Achados nas linhas** (código e grupo, nome do teste, motivo
-   e "linha N", que leva à linha na tabela e a destaca) e Linhas (marca discreta, não vermelha, nas manuais; marca de
-   achado, com o motivo no título da linha, nas com achado; "Valor Moeda1" visível quando difere de "Valor"). Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
+   de fatos lado a lado (rótulo à esquerda, valor à direita; códigos e números em Geist Mono). **CT2, sem redundância
+   (11/12/2026): cada informação aparece uma vez.** A chave (documento, lote, sub-lote, data) só no título; abaixo, a
+   rotina ("Rotina: X" ou "Rotinas: X, Y"); etiquetas: a origem (com as linhas de cada origem quando diferem, ex.
+   "Origem: Misto (1 manual · 2 automáticas)"), "Débito = crédito" ou "Desbalanceado (B1)" e "N linha(s) com achado"
+   ou "Sem achados nas linhas". Blocos: **Valores · <segmento>** com Débito, Crédito e, só se diferente de zero,
+   Diferença (e a compensação B4 quando houver); com mais de um segmento, a tabela "Valores por tipo de saldo e moeda"
+   (segmento, linhas, débito, crédito, diferença com a marca B1, B4 só se houver); **Achados nas linhas** só quando
+   há achado (código e grupo, nome do teste, motivo e "linha N", que leva à linha na tabela e a destaca); **Linhas**
+   com a contagem ao lado e só as colunas que dizem algo neste documento — entidades com algum valor, "Valor Moeda1"
+   quando difere de "Valor", Rotina com mais de uma rotina, Origem (com a marca discreta das manuais) quando as linhas
+   têm origens diferentes; marca de achado, com o motivo no título da linha. Sem os blocos Identificação e Origem das
+   linhas, que repetiam o título e as etiquetas. Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
    "Fechar o documento". Abre por clique ou Enter numa linha de Ocorrências, Documentos ou Base, e pelos botões da Visão
    geral (lotes com intervenção manual).
 4d. **Filtro avançado** (`AdvancedFilterPanel`, `src/components/AdvancedFilterPanel.tsx`; CT2, na Análise; 11/12/2026) —
@@ -248,7 +255,9 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    fecham sem aplicar. Aplicado, o botão vira o chip **"Filtro avançado: N condições"** (a expressão no título; clique
    edita; "Remover filtro avançado"); a linha de resumo da tabela inclui "filtro avançado". Cada tabela guarda o seu:
    ao trocar de tabela o chip some e volta com ela; o título do botão nomeia as outras tabelas com filtro. Regras de
-   comparação na seção 9 de `docs/REGRAS_CT2_INTEGRIDADE.md`.
+   comparação na seção 9 de `docs/REGRAS_CT2_INTEGRIDADE.md`. **Plano de contas** (11/12/2026): o mesmo botão e painel
+   na Análise, sobre as colunas de Plano de contas, Vínculos CVD e Ocorrências, somado aos filtros das contas e à busca
+   por E (estado comum em `src/app/useAdvancedFilters.tsx`).
 4e. **Linha selecionada** (`TablesView`, todas as tabelas com linha clicável; 11/12/2026) — a linha clicada (ou aberta
    com Enter) fica destacada (`aria-selected="true"`, fundo de seleção e a barra de destaque na borda esquerda, nos dois
    temas) enquanto o detalhe está aberto e depois de fechá-lo, para o leitor não perder o lugar; outra tabela, filtro
