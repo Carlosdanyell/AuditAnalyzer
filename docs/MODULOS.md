@@ -50,7 +50,7 @@ worker):
 ```ts
 interface ModuleDescriptor {            // tela e worker
   id: 'cfgr700' | 'ct2Integrity' | 'reconciliation';
-  title: string;                        // "Log de auditoria (CFGR700)", "Integridade da CT2"
+  title: string;                        // "Log de auditoria", "Integridade da CT2"
   description: string;                  // uma frase no seletor de análises
   icon: 'auditLog' | 'ledger' | 'reconcile';   // ícone do cartão no início (components/Icon)
   highlights: string[];                 // dois ou três destaques curtos do cartão

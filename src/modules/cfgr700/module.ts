@@ -21,7 +21,7 @@ export const CFGR700_STEPS: ProgressSteps = { stages: PIPELINE_STAGES.map((id) =
 export const cfgr700Module: AvailableModule<AnalyzerConfig> = {
   status: 'available',
   id: 'cfgr700',
-  title: 'Log de auditoria (CFGR700)',
+  title: 'Log de auditoria',
   shortTitle: 'CFGR700',
   description: 'Exclusões, alterações e postagens dos lançamentos, por período e origem.',
   input: 'Relatório CFGR700 da CT2 · .xlsx',

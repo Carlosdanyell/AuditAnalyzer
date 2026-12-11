@@ -14,7 +14,7 @@ import { readWorkbookData } from '../support/xlsxStyles';
 import { profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
 import { analyze, chooseModule, expect, showReadingDetails, test } from './fixtures';
 
-const CFGR700 = 'Log de auditoria (CFGR700)';
+const CFGR700 = 'Log de auditoria';
 const CT2 = 'Integridade da CT2';
 const CONC = 'Conciliador';
 const CHART = 'Plano de contas';

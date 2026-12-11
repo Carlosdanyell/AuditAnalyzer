@@ -12,7 +12,7 @@ describe('tool cards', () => {
 
   it('offers one button per tool, named by its title, with its description as the tooltip', () => {
     const html = render();
-    expect(html).toMatch(/<button[^>]*aria-label="Log de auditoria \(CFGR700\)"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Log de auditoria"/);
     expect(html).toMatch(/<button[^>]*aria-label="Integridade da CT2"/);
     for (const m of MODULES) expect(html).toContain(`title="${m.description}"`);
     expect(html).toMatch(/<button[^>]*aria-label="Conciliador"/);
