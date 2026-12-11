@@ -43,18 +43,19 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 
 ## Telas e comportamentos obrigatórios
 
-0. **Início da plataforma — Ferramentas** (`docs/MODULOS.md`, seção 4) — um cartão por ferramenta, lado a lado (um
-   por linha em tela estreita): o ícone da ferramenta (traço branco sobre azul-marinho, com o ponto vermelho da marca),
-   o código curto, as marcas de situação (discretas, contornadas), o título, a descrição (uma frase), dois ou três
-   destaques curtos do que ela responde (`highlights` do descritor), o arquivo esperado numa linha compacta ("Lê …"),
-   o link "Manual desta análise" e o botão visual "Abrir"; três cartões lado a lado em tela larga, um por linha a 390 px;
-   cada ferramenta tem um acento discreto (faixa superior, código e tiques dos destaques) vindo do descritor (`accent`,
-   cores `--tool-*`, nunca vermelho; padrão steel), sem comparar ids de módulo; o cartão inteiro
+0. **Início da plataforma — Ferramentas** (`docs/MODULOS.md`, seção 4) — desde 11/12/2026 um **ladrilho de
+   aplicativo** por ferramenta, compacto e centrado: o ícone da ferramenta (traço branco sobre azul-marinho, com o ponto
+   vermelho da marca), o título (até duas linhas), o código curto e as marcas de situação (discretas, contornadas);
+   nada de destaques, linha "Lê …" ou botão "Abrir" no ladrilho. A descrição (uma frase) é a dica (`title`) do botão;
+   na análise aberta a dica começa por "Voltar à análise". O manual da ferramenta é um botão redondo pequeno (ícone de
+   ajuda, nome acessível "Manual desta análise") no canto superior direito. Ladrilhos de ~170–190 px lado a lado em
+   tela larga, dois por linha a 390 px; cada ferramenta tem um acento discreto (faixa superior e código) vindo do
+   descritor (`accent`, cores `--tool-*`, nunca vermelho; padrão steel), sem comparar ids de módulo; o ladrilho inteiro
    é um botão com o título da ferramenta e abre o espaço de trabalho dela (a área de arquivos só existe ali). O
-   cartão sobe levemente ao passar o mouse (sem movimento com `prefers-reduced-motion`); o da análise aberta tem a borda
+   ladrilho sobe levemente ao passar o mouse (sem movimento com `prefers-reduced-motion`); o da análise aberta tem a borda
    azul e a faixa superior vermelha (no lugar do acento). A última usada (`lastModule`,
    gravada ao Analisar) tem a marca "Última usada"; a ferramenta com análise carregada tem "Análise aberta" e
-   "Voltar à análise". Ferramenta "Em breve" não abre; em prévia tem o selo "Prévia" e o aviso do
+   a dica "Voltar à análise". Ferramenta "Em breve" não abre; em prévia tem o selo "Prévia" e o aviso do
    que já faz, no espaço de trabalho e na reconciliação. Voltar às Ferramentas mantém a análise; abrir outra
    ferramenta encerra a análise aberta (o worker guarda uma por vez). Desde a Fase 15 são três ferramentas: Log de
    auditoria (CFGR700), Integridade da CT2 e **Conciliador** (`CONC`, ícone de dois lados que se encontram), este em

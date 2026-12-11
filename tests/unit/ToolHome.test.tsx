@@ -5,16 +5,16 @@ import { cfgr700Module } from '../../src/modules/cfgr700/module';
 import { MODULES } from '../../src/modules/registry';
 import type { ComingSoonModule } from '../../src/modules/types';
 
-/** Start of the platform (docs/MODULOS.md, section 4): one card per tool, with its icon and highlights. */
+/** Start of the platform (docs/MODULOS.md, section 4): one compact app tile per tool: icon, name, code, state. */
 describe('tool cards', () => {
   const render = (props: Partial<Parameters<typeof ToolHome>[0]> = {}) =>
     renderToStaticMarkup(<ToolHome modules={MODULES} lastUsed={null} open={null} onOpen={() => {}} helpBase="/AuditAnalyzer/" {...props} />);
 
-  it('offers one button per tool, named by its title, with what it reads', () => {
+  it('offers one button per tool, named by its title, with its description as the tooltip', () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*aria-label="Log de auditoria \(CFGR700\)"/);
     expect(html).toMatch(/<button[^>]*aria-label="Integridade da CT2"/);
-    expect(html).toContain('Relatório CFGR700 da CT2 · .xlsx');
+    for (const m of MODULES) expect(html).toContain(`title="${m.description}"`);
     expect(html).toMatch(/<button[^>]*aria-label="Conciliador"/);
     expect(html).toMatch(/<button[^>]*aria-label="Plano de contas"/);
     // Only the Conciliador is in preview (Phase 15); a tool in preview gets the mark.
@@ -23,25 +23,22 @@ describe('tool cards', () => {
     expect(inPreview.match(/>Prévia</g)).toHaveLength(2);
   });
 
-  it('shows each tool as a card with its own icon and what it does best', () => {
+  it('shows each tool as a compact app tile: icon, name and code, without long texts', () => {
     const html = render();
     expect(html).toContain('data-icon="auditLog"');
     expect(html).toContain('data-icon="ledger"');
     expect(html).toContain('data-icon="reconcile"');
     expect(html).toContain('data-icon="accounts"');
     for (const m of MODULES) {
-      expect(m.highlights.length).toBeGreaterThanOrEqual(2);
-      expect(m.highlights.length).toBeLessThanOrEqual(3);
-      for (const h of m.highlights) expect(html).toContain(h);
+      expect(html).toContain(`>${m.title}</h2>`);
+      if (m.status === 'available') expect(html).toContain(`>${m.shortTitle}</span>`);
+      // The tile is an app icon (11/12/2026): no highlights, no input line and no "Abrir" button on it.
+      for (const h of m.highlights) expect(html).not.toContain(h);
+      expect(html).not.toContain(`>${m.description}<`);
     }
-    // The call to open the tool is visible on every card (the button over the card carries the name).
-    expect(html.match(/>Abrir</g)).toHaveLength(MODULES.length);
-    // Short texts on the card (25/11/2026): one sentence, short highlights and a compact format line.
-    for (const m of MODULES) {
-      expect(m.description.length, m.id).toBeLessThanOrEqual(100);
-      expect(m.input.length, m.id).toBeLessThanOrEqual(70);
-      for (const h of m.highlights) expect(h.length, h).toBeLessThanOrEqual(48);
-    }
+    expect(html).not.toContain('>Abrir<');
+    expect(html).not.toContain('>Lê<');
+    for (const m of MODULES) expect(m.description.length, m.id).toBeLessThanOrEqual(100);
   });
 
   it('gives each tool its accent from the descriptor (steel when absent), never by comparing ids', () => {
@@ -59,8 +56,9 @@ describe('tool cards', () => {
     expect(plain.match(/data-accent="steel"/g)).toHaveLength(MODULES.length);
   });
 
-  it('links each tool to its section of the manual', () => {
+  it('links each tool to its section of the manual, from a small named button', () => {
     const html = render();
+    expect(html.match(/aria-label="Manual desta análise"/g)).toHaveLength(MODULES.length);
     expect(html).toMatch(/href="\/AuditAnalyzer\/ajuda\.html#cfgr700"/);
     expect(html).toMatch(/href="\/AuditAnalyzer\/ajuda\.html#ct2"/);
     expect(html).toMatch(/href="\/AuditAnalyzer\/ajuda\.html#reconciliation"/);
@@ -71,7 +69,7 @@ describe('tool cards', () => {
     expect(render({ lastUsed: 'ct2Integrity' })).toContain('Última usada');
     const open = render({ lastUsed: 'cfgr700', open: { id: 'cfgr700', label: 'Análise aberta' } });
     expect(open).toContain('Análise aberta');
-    expect(open).toContain('Voltar à análise');
+    expect(open).toMatch(/title="Voltar à análise — /);
     expect(open).not.toContain('Última usada');
   });
 
