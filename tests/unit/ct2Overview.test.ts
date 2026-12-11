@@ -5,7 +5,7 @@ import { CT2_ORIGINS, type Ct2Filter, type Ct2Origin } from '../../src/shared/mo
 import { analyzeCt2, ct2SummaryAnalysis, documentOriginOf, documentRef } from '../../src/worker/modules/ct2Integrity/analysis';
 import { ct2Document } from '../../src/worker/modules/ct2Integrity/document';
 import { filterIndex } from '../../src/worker/modules/ct2Integrity/filter';
-import { findingAt, findingReason } from '../../src/worker/modules/ct2Integrity/findings';
+import { entryTypeReason, findingAt, findingReason } from '../../src/worker/modules/ct2Integrity/findings';
 import { ingestCt2 } from '../../src/worker/modules/ct2Integrity/ingest';
 import { ct2Overview } from '../../src/worker/modules/ct2Integrity/overview';
 import { ct2Panel } from '../../src/worker/modules/ct2Integrity/panel';
@@ -78,7 +78,7 @@ describe('CT2 Phase 14: origin, findings and reasons', async () => {
       const f = findingAt(analysis, n);
       reasons.set(f.code, [...(reasons.get(f.code) ?? []), findingReason(base, analysis, f.code, f.item)]);
     }
-    expect(reasons.get('I3a')).toEqual(['Conta 11101001 em D e C; CC CC01 → CC02', 'Conta 11101001 em D e C; Item IT01 → IT02']);
+    expect(reasons.get('I3a')).toEqual(['Conta 11101001 em D e C; CC D CC01, C CC02', 'Conta 11101001 em D e C; Item D IT01, C IT02']);
     expect(reasons.get('I3b')).toEqual(['Conta 11101001 em D e C com as mesmas entidades', 'Conta 11101001 em D e C com as mesmas entidades']);
     expect(reasons.get('I4a')).toEqual(['Valor gerado 9,00 → atual 10,00; documento com 2 linha(s) manual(is)', 'Valor gerado 10,00 → atual 8,00; documento com 1 linha(s) manual(is)']);
     expect(reasons.get('I4b')).toEqual(['Valor Moeda1 não preenchido (manual)', 'Valor Moeda1 não preenchido (manual)']);
@@ -87,15 +87,30 @@ describe('CT2 Phase 14: origin, findings and reasons', async () => {
     expect(reasons.get('B4')![2]).toBe('Diferença 10,00; sem compensação');
     expect(reasons.get('E4')).toEqual(['Moeda 02; esperada 01', 'Moeda 02; esperada 01']);
     expect(reasons.get('E6')).toEqual(['Dia não útil (feriado)', 'Dia não útil (sábado)']);
-    expect(reasons.get('I1')![0]).toBe('Tipo Partida Dobrada com conta D 11101001 e conta C (vazio)');
+    expect(reasons.get('I1')![0]).toBe('Tipo Partida Dobrada sem conta C');
     for (const [code, texts] of reasons) expect(texts.every((t) => t !== ''), code).toBe(true);
+  });
+
+  it('names in I1 only what the entry type gets wrong, never the side it leaves empty on purpose', () => {
+    const NaN_ = Number.NaN;
+    expect(entryTypeReason(3, 'Credito', '', '', NaN_)).toBe('Tipo Credito sem conta C');
+    expect(entryTypeReason(3, 'Credito', '11101001', '', 500)).toBe('Tipo Credito sem conta C e com conta D 11101001');
+    expect(entryTypeReason(3, 'Credito', '11101001', '21101001', 500)).toBe('Tipo Credito com conta D 11101001');
+    expect(entryTypeReason(2, 'Debito', '', '', NaN_)).toBe('Tipo Debito sem conta D');
+    expect(entryTypeReason(2, 'Debito', '11101001', '21101001', 500)).toBe('Tipo Debito com conta C 21101001');
+    expect(entryTypeReason(1, 'Partida Dobrada', '', '', 500)).toBe('Tipo Partida Dobrada sem conta D e sem conta C');
+    expect(entryTypeReason(1, 'Partida Dobrada', '', '21101001', 500)).toBe('Tipo Partida Dobrada sem conta D');
+    expect(entryTypeReason(4, 'Cont.Hist', '', '', 1000)).toBe('Tipo Cont.Hist com valor 10,00');
+    expect(entryTypeReason(4, 'Cont.Hist', '11101001', '21101001', 0)).toBe('Tipo Cont.Hist com conta D 11101001 e com conta C 21101001');
+    expect(entryTypeReason(0, 'XYZ', '11101001', '', 500)).toBe('Tipo XYZ não reconhecido');
+    expect(entryTypeReason(0, '', '', '', NaN_)).toBe('Tipo (vazio) não reconhecido');
   });
 
   it('cites every entity that differs, joined by "; "', async () => {
     const two = await engine([ct2Line({ creditAccount: '11101001', costCenterDebit: 'CC01', costCenterCredit: 'CC02', valueClassDebit: '', valueClassCredit: 'CV09' })]);
     const f = findingAt(two.analysis, 0);
     expect(f.code).toBe('I3a');
-    expect(findingReason(two.base, two.analysis, 'I3a', f.item)).toBe('Conta 11101001 em D e C; CC CC01 → CC02; Classe (vazio) → CV09');
+    expect(findingReason(two.base, two.analysis, 'I3a', f.item)).toBe('Conta 11101001 em D e C; CC D CC01, C CC02; Classe D (vazio), C CV09');
   });
 
   it('adds the composition to the summary', () => {

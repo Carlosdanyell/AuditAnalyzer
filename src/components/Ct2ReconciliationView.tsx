@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { Alerts, Checks, RunStatus, ZipIntegrity, type StatusTile } from './ReconciliationParts';
 import { cx } from './cx';
 import ui from './ui.module.css';
+import { More } from './More';
 import styles from './ReconciliationView.module.css';
 
 const n = formatInteger;
@@ -328,10 +329,7 @@ function BaseSummary({ summary }: { summary: Ct2Summary }) {
           </tbody>
         </table>
       </div>
-      <p className={ui.muted}>
-        Partida dobrada soma nos dois lados; continuação de histórico e tipo não reconhecido, em nenhum. Valores ilegíveis ficam
-        fora das somas.
-      </p>
+      <More>Partida dobrada soma nos dois lados; continuação de histórico e tipo não reconhecido, em nenhum. Valores ilegíveis ficam fora das somas.</More>
     </section>
   );
 }

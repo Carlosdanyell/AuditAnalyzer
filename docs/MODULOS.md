@@ -228,6 +228,11 @@ interface ModuleSession {                               // objeto novo a cada in
     (`Ct2TestEntry.tables`: Ocorrências e a tabela do nível), a regra (`CT2_RULES`) e os documentos mistos. É o que a
     lista e o filtro Teste mostram; um módulo que não o oferece recebe "não oferecido" do despacho. O CFGR700 e o
     Conciliador montam a lista com o que já recebem (`panel` e o resumo).
+  - **Comando `fields`** (opcional; `ModuleSession.fields(table, column?)`, resposta `fields` com `TableFields`,
+    `src/shared/advancedFilter.ts`; 11/12/2026): as colunas que o filtro avançado pode usar numa tabela e, com
+    `column`, os valores distintos daquela coluna de texto com as linhas de cada um (`null` quando passa do limite).
+    A tabela aplica o filtro avançado recebido em `filter.advanced` (`Ct2TableFilter`); o comando `tests` aceita
+    `advanced` (um filtro por tabela) para contar com ele. Hoje só a CT2 oferece; o componente da tela é comum.
   - A tabela "Exceções" da CT2 aparece na tela como **Ocorrências** (o id `ct2Exceptions` e a planilha não mudam).
 
 - **Segunda revisão do fluxo (decisões do usuário de 26/11/2026):** a Análise não tem mais coluna à esquerda e o detalhe

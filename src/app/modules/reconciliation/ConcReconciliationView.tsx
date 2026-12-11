@@ -20,6 +20,7 @@ import {
 } from '../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../shared/protocol';
 import { competenceText } from './labels';
+import { More } from '../../../components/More';
 import styles from './ConcScreens.module.css';
 
 const n = formatInteger;
@@ -337,7 +338,7 @@ function LedgerView({ data }: { data: ReconciliationReconciliation }) {
         </span>
         Razão por conta: real (1) e pré-lançamento (9) combinados
       </h2>
-      <p className={ui.muted}>Saldos como o razão imprime (crédito C, débito D). O motor usa a visão combinada; o saldo inicial da competência soma as linhas anteriores a ela.</p>
+      <More>Saldos como o razão imprime (crédito C, débito D). O motor usa a visão combinada; o saldo inicial da competência soma as linhas anteriores a ela.</More>
       <div className={ui.scroll}>
         <table className={ui.table}>
           <thead>

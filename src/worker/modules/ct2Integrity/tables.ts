@@ -15,6 +15,7 @@ import {
   type Ct2TableFilter,
   type Ct2TableId,
 } from '../../../shared/modules/ct2Integrity';
+import { compileAdvancedFilter, type AdvancedFilter, type TableFields } from '../../../shared/advancedFilter';
 import type { Cell, ColumnSpec, Sort } from '../../../shared/protocol';
 import { compensationText, documentOriginOf, type Ct2Analysis } from './analysis';
 import { applicableFilter, filterIndex, filterKey, itemPasses, sameKeyDocuments, selectCt2, type Ct2FilterIndex, type Ct2Selection } from './filter';
@@ -28,6 +29,8 @@ import { lineOrdinal } from './values';
 interface TableDef {
   rows: number;
   columns(filter: Ct2TableFilter): ColumnSpec[];
+  /** Every column the advanced filter can use (Base: the extra ones of the extraction too); default columns({}). */
+  filterColumns?(): ColumnSpec[];
   cell(k: number, column: string): Cell;
   /** Rows that pass the common filter (the part of it the table applies). */
   passes(k: number, selection: Ct2Selection): boolean;
@@ -80,6 +83,10 @@ const yesNo = (v: boolean) => (v ? 'Sim' : 'Não');
 
 /** Fields of the Base shown by default: the mapped ones (section 2). */
 const MAIN_FIELDS: readonly Ct2Field[] = CT2_FIELDS;
+
+/** Above this many distinct texts a column offers no list of values to the advanced filter ("na lista"). */
+export const FIELD_VALUES_LIMIT = 300;
+
 
 export class Ct2Tables {
   private readonly defs: Record<Ct2TableId, TableDef>;
@@ -134,13 +141,15 @@ export class Ct2Tables {
    * Rows of each table with each test under the common filter (the part each table applies, without its own filters):
    * the totals the tables show when opened with that test (the list and the Teste filter of the Análise).
    */
-  testCounts(filter: Ct2Filter): Record<Ct2TableId, Map<Ct2TestCode, number>> {
+  testCounts(filter: Ct2Filter, advanced: readonly { table: Ct2TableId; filter: AdvancedFilter }[] = []): Record<Ct2TableId, Map<Ct2TestCode, number>> {
     const out = {} as Record<Ct2TableId, Map<Ct2TestCode, number>>;
     for (const table of Object.keys(this.defs) as Ct2TableId[]) {
       const def = this.defs[table];
       const counts = new Map<Ct2TestCode, number>();
       out[table] = counts;
-      const rows = this.rows(table, def, filter, undefined);
+      // An advanced filter counts on the table it was built for only.
+      const own = advanced.find((x) => x.table === table);
+      const rows = this.rows(table, def, own ? { ...filter, advanced: own.filter } : filter, undefined);
       if (def.testOf) {
         for (const k of rows) {
           const code = def.testOf(k);
@@ -162,6 +171,30 @@ export class Ct2Tables {
     return out;
   }
 
+  /**
+   * The columns the advanced filter can use on a table and, with a column, its distinct texts in code-unit order ('' =
+   * empty first) with the rows of each, over the whole table: the choices of "na lista".
+   */
+  fields(table: Ct2TableId, column?: string): TableFields {
+    const def = this.defs[table];
+    if (!def) throw new Error(`Tabela ${table} não existe nesta análise.`);
+    const columns = def.filterColumns ? def.filterColumns() : def.columns({});
+    if (column === undefined) return { columns };
+    const spec = columns.find((c) => c.id === column);
+    if (!spec) throw new Error(`A coluna ${column} não existe nesta tabela.`);
+    if (spec.type !== 'text') return { columns, values: null };
+    const counts = new Map<string, number>();
+    for (let k = 0; k < def.rows; k++) {
+      const v = def.cell(k, column);
+      const text = v === null ? '' : String(v);
+      const n = counts.get(text);
+      if (n === undefined && counts.size >= FIELD_VALUES_LIMIT) return { columns, values: null };
+      counts.set(text, (n ?? 0) + 1);
+    }
+    const values = [...counts.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([value, count]) => ({ value, count }));
+    return { columns, values };
+  }
+
   /** The selection of a common filter, kept for the last few filters. */
   private selection(filter: Ct2Filter): Ct2Selection {
     const key = filterKey(filter);
@@ -181,7 +214,8 @@ export class Ct2Tables {
       intervention: table === 'ct2Batches' ? filter.intervention === true : false,
       document: table === 'ct2Base' ? (filter.document ?? null) : null,
     };
-    const key = JSON.stringify([table, filterKey(common), own, filter.test ?? null, filter.search?.trim() || null, sort ?? null]);
+    const advanced = filter.advanced && filter.advanced.groups.some((g) => g.conditions.length > 0) ? filter.advanced : null;
+    const key = JSON.stringify([table, filterKey(common), own, filter.test ?? null, filter.search?.trim() || null, advanced, sort ?? null]);
     const cached = this.cache.get(key);
     if (cached) {
       this.cache.delete(key);
@@ -191,11 +225,14 @@ export class Ct2Tables {
     const kept: number[] = [];
     const needle = filter.search?.trim() ? normalize(filter.search.trim()) : null;
     const selection = Object.keys(common).length > 0 ? this.selection(common) : null;
+    // Throws on a column the table does not have or an incomplete condition (the screen shows the message).
+    const passesAdvanced = advanced ? compileAdvancedFilter(advanced, def.filterColumns ? def.filterColumns() : def.columns({}), (k, c) => def.cell(k, c)) : null;
     const keep = (k: number) => {
       if (selection && !def.passes(k, selection)) return;
       if (filter.test && !def.has(k, filter.test)) return;
       if (def.only && !def.only(k, filter)) return;
       if (needle && !def.searched.some((c) => normalize(String(def.cell(k, c) ?? '')).includes(needle))) return;
+      if (passesAdvanced && !passesAdvanced(k)) return;
       kept.push(k);
     };
     if (own.document !== null) {
@@ -557,6 +594,7 @@ export class Ct2Tables {
     return {
       rows: base.order.length,
       columns: (filter) => (filter.allColumns ? all : main),
+      filterColumns: () => all,
       passes: (p, s) => s.line[p] === 1,
       has: (p, code) => (lineMarks[p]! & BIT[code]) !== 0,
       marks: lineMarks,

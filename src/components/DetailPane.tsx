@@ -24,10 +24,14 @@ interface Props {
   onClose: () => void;
   /** Class of the body (the module's spacing of its content). */
   bodyClassName?: string | undefined;
+  /** narrow: a tool beside the table (the advanced filter, 11/12/2026), lighter backdrop, about a third of the width. */
+  size?: 'wide' | 'narrow';
+  /** Fixed at the bottom of the panel (the buttons of a form). */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
-export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bodyClassName, children }: Props) {
+export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bodyClassName, size = 'wide', footer, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
 
@@ -62,7 +66,7 @@ export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bod
 
   return (
     <div
-      className={styles.overlay}
+      className={cx(styles.overlay, size === 'narrow' && styles.light)}
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return;
         // No focus to the page behind: the focus goes back to the row.
@@ -70,7 +74,7 @@ export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bod
         onClose();
       }}
     >
-      <div ref={panel} className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
+      <div ref={panel} className={cx(styles.sheet, size === 'narrow' && styles.narrow)} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
         <div className={styles.bar}>
           <span className={ui.muted}>{kind}</span>
           <span className={styles.actions}>
@@ -81,6 +85,7 @@ export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bod
           </span>
         </div>
         <div className={cx(styles.body, bodyClassName)}>{children}</div>
+        {footer && <div className={styles.footer}>{footer}</div>}
       </div>
     </div>
   );

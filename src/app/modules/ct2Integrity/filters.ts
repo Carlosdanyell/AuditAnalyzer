@@ -51,6 +51,8 @@ export function commonOf(filter: Ct2TableFilter): Ct2Filter {
 export function ownOf(filter: Ct2TableFilter): Ct2TableFilter {
   const own: Ct2TableFilter = { ...filter };
   for (const key of CT2_FILTER_KEYS) delete own[key];
+  // The advanced filter lives in the workspace, with the table it was built for (merged into the request there).
+  delete own.advanced;
   return own;
 }
 

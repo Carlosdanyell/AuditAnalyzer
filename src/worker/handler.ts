@@ -162,9 +162,22 @@ export function createCommandHandler(
           return;
         }
         try {
-          post({ type: 'tests', requestId: command.requestId, data: session.tests(command.filter) });
+          post({ type: 'tests', requestId: command.requestId, data: session.tests(command.filter, command.advanced) });
         } catch (e) {
           post(errorEvent(e, 'panel', command.requestId));
+        }
+        return;
+      }
+
+      case 'fields': {
+        if (!session || !session.fields) {
+          post({ type: 'error', stage: 'page', message: session ? NOT_OFFERED : NO_SESSION, requestId: command.requestId });
+          return;
+        }
+        try {
+          post({ type: 'fields', requestId: command.requestId, data: session.fields(command.table, command.column) });
+        } catch (e) {
+          post(errorEvent(e, 'page', command.requestId));
         }
         return;
       }

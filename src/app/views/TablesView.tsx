@@ -195,6 +195,11 @@ export function TablesView({
   const [, setVersion] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastQuery = useRef('');
+  /**
+   * The row last clicked (or opened with Enter), highlighted until another table, filter or sort (11/12/2026): the
+   * reader keeps the place of the line whose detail was opened. A module that names the row (selectedKey) decides it.
+   */
+  const [clicked, setClicked] = useState<number | null>(null);
 
   // The density saved on this computer, read once per session.
   useEffect(() => {
@@ -256,7 +261,10 @@ export function TablesView({
     requested.current = new Set();
     setTotal(null);
     // A refresh of the same query keeps the scroll position.
-    if (!sameQuery) scrollRef.current?.scrollTo({ top: 0 });
+    if (!sameQuery) {
+      scrollRef.current?.scrollTo({ top: 0 });
+      setClicked(null);
+    }
     loadPage(0, generation.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -491,7 +499,7 @@ export function TablesView({
             const row = pages.current.get(Math.floor(item.index / PAGE))?.[item.index % PAGE];
             const document = documentPages.current.get(Math.floor(item.index / PAGE))?.[item.index % PAGE] ?? null;
             const docAt = columns.findIndex((c) => c.id === 'documento');
-            const selected = !!row && selectedKey != null && docAt >= 0 && row[docAt] === selectedKey;
+            const selected = !!row && (selectedKey !== undefined ? selectedKey !== null && docAt >= 0 && row[docAt] === selectedKey : clicked === item.index);
             return (
               <div
                 key={item.key}
@@ -501,10 +509,15 @@ export function TablesView({
                 tabIndex={onRowClick && row ? 0 : undefined}
                 className={`${styles.row} ${item.index % 2 ? styles.odd : ''} ${onRowClick ? styles.clickable : ''} ${selected ? styles.selected : ''}`}
                 style={{ transform: `translateY(${item.start}px)`, height: rowHeight }}
-                onClick={() => row && onRowClick?.(Object.fromEntries(columns.map((c, i) => [c.id, row[i] ?? null])), document)}
+                onClick={() => {
+                  if (!row || !onRowClick) return;
+                  setClicked(item.index);
+                  onRowClick(Object.fromEntries(columns.map((c, i) => [c.id, row[i] ?? null])), document);
+                }}
                 onKeyDown={(e) => {
                   if (row && onRowClick && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
+                    setClicked(item.index);
                     onRowClick(Object.fromEntries(columns.map((c, i) => [c.id, row[i] ?? null])), document);
                   }
                 }}

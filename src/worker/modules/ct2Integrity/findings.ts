@@ -65,6 +65,33 @@ export function findingLabel(base: Ct2Ingested, a: Ct2Analysis, level: ItemLevel
 }
 
 /**
+ * Reason of I1 (10/12/2026): only what the entry type gets wrong — the account it needs and is empty, the account it
+ * must not have and has, the amount of a history continuation — never the account the type leaves empty on purpose.
+ * "Tipo Credito sem conta C", "Tipo Debito sem conta D e com conta C 2110", "Tipo Cont.Hist com valor 10,00",
+ * "Tipo XYZ não reconhecido". `type` is the stored code (values.ts: 1 double entry, 2 debit, 3 credit, 4 history).
+ */
+export function entryTypeReason(type: number, typeText: string, debit: string, credit: string, amount: number): string {
+  const parts: string[] = [];
+  const needs = (account: string, side: 'D' | 'C') => account === '' && parts.push(`sem conta ${side}`);
+  const mustNotHave = (account: string, side: 'D' | 'C') => account !== '' && parts.push(`com conta ${side} ${account}`);
+  if (type === 1) {
+    needs(debit, 'D');
+    needs(credit, 'C');
+  } else if (type === 2) {
+    needs(debit, 'D');
+    mustNotHave(credit, 'C');
+  } else if (type === 3) {
+    needs(credit, 'C');
+    mustNotHave(debit, 'D');
+  } else if (type === 4) {
+    mustNotHave(debit, 'D');
+    mustNotHave(credit, 'C');
+    if (!Number.isNaN(amount) && amount !== 0) parts.push(`com valor ${formatCents(amount)}`);
+  } else return `Tipo ${shown(typeText)} não reconhecido`;
+  return `Tipo ${shown(typeText)} ${parts.join(' e ')}`;
+}
+
+/**
  * Reason of an occurrence of a test (section 3.5): I3a/I3b with the account and the entities that differ, I4a with the
  * value generated and the manual lines of the document, I4b/I4c with the origin of the line, C1-C6 with the account and
  * the entity of each side that fails; the others a short description of the condition with its values. `item` is the
@@ -92,18 +119,16 @@ export function findingReason(base: Ct2Ingested, a: Ct2Analysis, code: Ct2TestCo
     }
     case 'B5':
       return `Diferença ${formatCents(b.documentDebit[item]! - b.documentCredit[item]!)} sem compensação pelo documento vizinho do lote`;
-    case 'I1': {
-      const amount = base.store.amount.get(i);
-      const value = base.store.entryType.get(i) === 4 && !Number.isNaN(amount) && amount !== 0 ? `; valor ${formatCents(amount)}` : '';
-      return `Tipo ${shown(text('entryType'))} com conta D ${shown(text('debitAccount'))} e conta C ${shown(text('creditAccount'))}${value}`;
-    }
+    case 'I1':
+      return entryTypeReason(base.store.entryType.get(i), text('entryType'), text('debitAccount'), text('creditAccount'), base.store.amount.get(i));
     case 'I2':
       return `Valor ${money(base.store.amount.get(i))}`;
     case 'I3a': {
+      // Each side named (10/12/2026): "CC D CC01, C (vazio)", never an arrow that reads as a change.
       const differ = CT2_ENTITY_PAIRS.flatMap(([dr, cr], n) => {
         const d = text(dr);
         const c = text(cr);
-        return d === c ? [] : [`${ENTITY_NAMES[n]} ${shown(d)} → ${shown(c)}`];
+        return d === c ? [] : [`${ENTITY_NAMES[n]} D ${shown(d)}, C ${shown(c)}`];
       });
       return [`Conta ${text('debitAccount')} em D e C`, ...differ].join('; ');
     }

@@ -36,6 +36,10 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 - Textos em português; fontes do próprio app (`src/assets/fonts`, SIL OFL): Sora nos títulos, Geist no texto e
   Geist Mono nos números e códigos, com `Aptos, "Segoe UI", system-ui` de reserva; nada é baixado de fora.
 - Aviso permanente: "Os arquivos são processados neste computador e não são enviados para nenhum servidor."
+- Explicação longa (mais de uma linha: como ler um quadro, como funciona um filtro, de onde vem um número) fica
+  **recolhida** em "Saiba mais" (ou um rótulo próprio, como "Como funciona"), `More` em `src/components/More.tsx`
+  (`<details>` nativo: abre pelo teclado e pelo leitor de tela); a tela mostra os dados primeiro (11/12/2026).
+  Avisos e erros, que pedem ação, continuam visíveis.
 
 ## Telas e comportamentos obrigatórios
 
@@ -224,6 +228,31 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    achado, com o motivo no título da linha, nas com achado; "Valor Moeda1" visível quando difere de "Valor"). Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
    "Fechar o documento". Abre por clique ou Enter numa linha de Ocorrências, Documentos ou Base, e pelos botões da Visão
    geral (lotes com intervenção manual).
+4d. **Filtro avançado** (`AdvancedFilterPanel`, `src/components/AdvancedFilterPanel.tsx`; CT2, na Análise; 11/12/2026) —
+   à parte da tabela, como o filtro do browse do sistema: o botão **"Filtro avançado"** na barra, depois do Teste, abre
+   um painel lateral estreito por cima da tabela (`DetailPane` com `size="narrow"`, cerca de 38% da largura, fundo menos
+   escuro; a tela inteira no celular), nome "Filtro avançado · <tabela>". A explicação fica recolhida em "Como
+   funciona". Conteúdo: **grupos** (caixas "Grupo N") com
+   as condições — combobox "Coluna da condição N do grupo M" (todas as colunas da tabela), "Operador da …" (os do tipo
+   da coluna) e o valor (texto com sugestões dos valores da coluna; valor em 1.234,56; data no campo de data; "entre"
+   com dois campos; "na lista" com caixas de marcar, procura e a quantidade de linhas de cada valor) e "Remover a …";
+   "Ligar as condições por" E | OU (com duas ou mais condições), "Adicionar condição ao grupo N", "Remover grupo N",
+   "Adicionar grupo" e, com dois ou mais grupos, "Ligar os grupos por" E | OU; entre as caixas, o conector por extenso.
+   Abaixo, **Expressão** por extenso (cada grupo entre parênteses quando há mais de um) e, contadas pelo worker com os
+   demais filtros da tabela, "N de M linha(s) da tabela passam" — ou a lista do que falta ("Valor: use o formato
+   1.234,56."), e então "Aplicar filtro" fica desabilitado. **Filtros salvos desta tabela**: nome, "Salvar filtro"
+   (mesmo nome na mesma tabela substitui), "Usar" (carrega no painel para conferir e aplicar; coluna inexistente na
+   extração é deixada de fora e nomeada) e "Excluir"; gravados no navegador (chave `savedTableFilters`), só a definição
+   (dito em "Saiba mais").
+   Rodapé fixo: "Limpar condições", "Cancelar" e "Aplicar filtro" (aplica e fecha). Esc, o fundo ou o botão de fechar
+   fecham sem aplicar. Aplicado, o botão vira o chip **"Filtro avançado: N condições"** (a expressão no título; clique
+   edita; "Remover filtro avançado"); a linha de resumo da tabela inclui "filtro avançado". Cada tabela guarda o seu:
+   ao trocar de tabela o chip some e volta com ela; o título do botão nomeia as outras tabelas com filtro. Regras de
+   comparação na seção 9 de `docs/REGRAS_CT2_INTEGRIDADE.md`.
+4e. **Linha selecionada** (`TablesView`, todas as tabelas com linha clicável; 11/12/2026) — a linha clicada (ou aberta
+   com Enter) fica destacada (`aria-selected="true"`, fundo de seleção e a barra de destaque na borda esquerda, nos dois
+   temas) enquanto o detalhe está aberto e depois de fechá-lo, para o leitor não perder o lugar; outra tabela, filtro
+   ou ordenação tira o destaque. O CFGR700 continua destacando pela chave do documento (justificativas).
 5. **Tabelas** (`page`; no centro da Análise desde 25/11/2026) — tabela, busca, ordenação, filtros vindos da Visão geral e do filtro Teste, paginação e rolagem virtualizada;
    colunas definidas pelo worker (tipos: texto, inteiro, dinheiro em centavos, data, data/hora). Desde 25/11/2026
    (`TablesView`, comum a todos os módulos; na Análise com `fill`, item 4a): cabeçalho fixo; números, valores e datas à direita em Geist Mono com

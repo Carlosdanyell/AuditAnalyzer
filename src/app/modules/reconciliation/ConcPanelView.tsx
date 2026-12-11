@@ -22,6 +22,7 @@ import {
 } from '../../../shared/modules/reconciliation';
 import { concAnalysisTests } from './analysisTests';
 import { competenceText, money } from './labels';
+import { More } from '../../../components/More';
 import styles from './ConcScreens.module.css';
 
 export type OpenTable = (table: ReconciliationTableId, conc: ReconciliationTableFilter) => void;
@@ -70,10 +71,10 @@ export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary
             Folha: {summary.scopeLabel} · {formatDay(summary.competence.first)} a {formatDay(summary.competence.last)}
           </span>
         </div>
-        <p className={ui.muted}>
+        <More>
           Valores na natureza de cada conta. Diferença = esperado − saldo contábil (suporte − contábil); qualquer diferença aparece, a partir de R$ 0,01. Cada número abre a
           tabela que o compõe; a diferença abre a ponte da conta.
-        </p>
+        </More>
         <div className={ui.scroll}>
           <table className={cx(ui.table, styles.accounts)} aria-label="Contas do perfil">
             <thead>

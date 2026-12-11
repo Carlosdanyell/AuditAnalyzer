@@ -22,6 +22,26 @@
   animation: slide-in 220ms var(--ease) both;
 }
 
+.light {
+  background: rgb(10 17 28 / 22%);
+}
+
+.narrow {
+  width: clamp(440px, 38vw, 660px);
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .bar {
   display: flex;
   flex: none;

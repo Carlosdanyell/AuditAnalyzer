@@ -21,6 +21,7 @@ import { ct2AnalysisResult } from './analysisTests';
 import { ChartSwitch, DayColumns, OriginLegend, RoutineBars } from './Ct2Charts';
 import { DEBIT_UNAVAILABLE, dayColumns, manualShare, measureText, routineBars, valueSegment, type DayMeasure, type RoutineMeasure } from './charts';
 import { isEmptyFilter, isLineLevel, withFilter } from './filters';
+import { More } from '../../../components/More';
 import styles from './Ct2Screens.module.css';
 
 const n = formatInteger;
@@ -284,18 +285,6 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
 }
 
 /** Secondary explanation of a panel, folded under "Saiba mais". */
-export function More({ children }: { children: React.ReactNode }) {
-  return (
-    <details className={styles.more}>
-      <summary>
-        <Icon name="info" size={14} />
-        Saiba mais
-      </summary>
-      <p>{children}</p>
-    </details>
-  );
-}
-
 /** A number of the selection: a button that opens its table, when it opens one. */
 function SelectionNumber({ value, unit, name, onOpen }: { value: number; unit: string; name: string; onOpen: (() => void) | undefined }) {
   return (
