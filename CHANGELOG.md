@@ -4,6 +4,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.9.1] — 2026-12-11
+
 ### Plano de contas
 - **Filtro avançado** nas tabelas da Análise (Plano de contas, Vínculos CVD e Ocorrências), o mesmo da CT2: condições
   sobre qualquer coluna, com E e OU, contagem antes de aplicar, filtros salvos; soma com os filtros das contas e a
