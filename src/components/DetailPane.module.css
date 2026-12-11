@@ -13,7 +13,7 @@
 .sheet {
   display: flex;
   flex-direction: column;
-  width: clamp(560px, 60vw, 1100px);
+  width: clamp(560px, calc(60vw / var(--ui-zoom, 1)), 1100px);
   max-width: 100%;
   height: 100%;
   background: var(--surface);
@@ -27,7 +27,7 @@
 }
 
 .narrow {
-  width: clamp(440px, 38vw, 660px);
+  width: clamp(440px, calc(38vw / var(--ui-zoom, 1)), 660px);
 }
 
 .footer {
