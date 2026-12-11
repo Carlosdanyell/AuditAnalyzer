@@ -758,6 +758,34 @@ Identidade fecha em centavos (CC-3).
 > a baixa por rescisão (R$ {BX_RESCIS}) corresponde às verbas {terminationRelease}. As transferências entre filiais
 > (R$ {entrada} de entrada e R$ {saída} de saída) se anulam no total do grupo e não geram lançamento contábil.
 
+**Como foi implementado (Fase 16, etapa 3, `profiles/payroll/provision.ts`, chamado por `analyze.ts`):**
+- Valores na natureza da conta, como no Padrão A. Lado do relatório: total efetivo (8.1) de cada filial e do grupo, na
+  coluna `column` da conta. Lado do razão, por `FILIAL CTB`, só linhas de integração da competência: provisão do mês =
+  Σ na natureza das verbas `accrual` (= créditos − débitos numa conta credora); baixas = −Σ na natureza das verbas
+  `vacationRelease` e `terminationRelease`. Chave filial × linha da ponte sem linha no razão e com relatório zero não é
+  listada; filial só no razão compara com zero. B1a compara com sinal (sem o valor absoluto da D-11).
+- B1c: linha de verba `accrual` que reduz o saldo (débito numa conta credora) sem o `reversalMarker` no histórico, ou
+  que aumenta com ele. B1d: linha de integração sem verba reconhecível. B3 aparece como achado (Alerta) quando a
+  diferença ≠ 0, como o F2 no Padrão A.
+- Parcelas da ponte, em ordem: saldo atual do relatório; saldo inicial − ANTER; provisão do mês (razão − relatório);
+  baixa por férias e baixa por rescisão (relatório − razão, que é o "−(razão − relatório)" de 8.4); integração de
+  verbas fora das listas (B1b); **integração sem verba reconhecível (B1d), parcela própria**; demais movimentos por
+  classe de lote; transferências (saída − entrada). Toda linha da competência fica numa parcela (CC-2) e a soma é o
+  saldo contábil (CC-3), em centavos.
+- Situação sugerida (7.6): "parcela não identificada" do Padrão B = a parcela das linhas sem verba reconhecível (B1d)
+  com valor ≠ 0. Com diferença, sem Erro e sem ela: "Com diferença — composição identificada"; com ela: "Com
+  diferença — conferir". B1a: "Erro de integração". Diferença zero com B1b, B1c, B1d ou B2: "Sem diferença — conferir
+  alertas".
+- Texto do critério: o de 8.5; cada linha da movimentação diz "corresponde às verbas …" quando todas as filiais da
+  linha batem e "não corresponde às verbas …, que somam R$ … no razão" quando não; a baixa por férias só aparece em
+  conta de férias com `vacationRelease`; sem transferências no mês: "Não houve transferências entre filiais no mês.";
+  com entrada ≠ saída: "… não se anulam no total do grupo.".
+- CC-2 a CC-4 do quadro passam a somar as contas do Padrão B (a mensagem acrescenta "Padrão B: …"). CC-4 do Padrão B:
+  por linha da ponte, Σ do lado do razão das chaves = Σ das linhas de integração da lista e Σ do lado do relatório =
+  linha do total do grupo.
+- Até a etapa 5 (tela e planilha), a conta de provisão analisada continua "não analisada" no Painel, com a situação
+  sugerida no motivo; o resultado completo fica em `PayrollAccountResult.provision`.
+
 ---
 
 ## 9. Tela

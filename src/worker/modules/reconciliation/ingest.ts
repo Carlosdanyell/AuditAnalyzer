@@ -434,7 +434,8 @@ export async function ingestReconciliation(inputs: IngestInput[], config: Reconc
   progress.begin('checks', undefined, 1, 'steps', 'Conciliando as contas do perfil');
   const used: Partial<Record<ProvisionReportKind, ProvisionSource>> = {};
   for (const p of provisions) used[p.source.report.kind] ??= p.source;
-  const analysis = analyzePayroll({ payroll: payroll.source.report, ledgers: ledgerFiles, profile, provisionReports: Object.keys(used) as ProvisionReportKind[] });
+  const readings = Object.fromEntries(Object.entries(used).map(([k, v]) => [k, v.report])) as Partial<Record<ProvisionReportKind, ProvisionReport>>;
+  const analysis = analyzePayroll({ payroll: payroll.source.report, ledgers: ledgerFiles, profile, provisions: readings });
   const byKind = (kind: 'payroll' | 'ledger' | 'provision') => files.filter((f): f is PayrollFileCard | LedgerFileCard | ProvisionFileCard => f.kind === kind);
   const checks: CheckResult[] = [
     ...merged(byKind('payroll')),
