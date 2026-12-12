@@ -43,15 +43,17 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 
 ## Telas e comportamentos obrigatórios
 
-0. **Início da plataforma — Ferramentas** (`docs/MODULOS.md`, seção 4) — desde 11/12/2026 um **ladrilho de
-   aplicativo** por ferramenta, compacto e centrado: o ícone da ferramenta (traço branco sobre azul-marinho, com o ponto
-   vermelho da marca), o título (até duas linhas), o código curto e as marcas de situação (discretas, contornadas);
-   nada de destaques, linha "Lê …" ou botão "Abrir" no ladrilho. A descrição (uma frase) é a dica (`title`) do botão;
-   na análise aberta a dica começa por "Voltar à análise". O manual da ferramenta é um botão redondo pequeno (ícone de
-   ajuda, nome acessível "Manual desta análise") no canto superior direito. Ladrilhos de ~170–190 px lado a lado em
-   tela larga, dois por linha a 390 px; cada ferramenta tem um acento discreto (faixa superior e código) vindo do
-   descritor (`accent`, cores `--tool-*`, nunca vermelho; padrão steel), sem comparar ids de módulo; o ladrilho inteiro
-   é um botão com o título da ferramenta e abre o espaço de trabalho dela (a área de arquivos só existe ali). O
+0. **Início da plataforma — Ferramentas** (`docs/MODULOS.md`, seção 4) — um **ladrilho de aplicativo** por
+   ferramenta (11/12/2026, equilibrado em 12/12/2026): o ícone da ferramenta (64 px, traço branco sobre azul-marinho,
+   com o ponto vermelho da marca), o título, a descrição de uma frase visível (até três linhas) e um rodapé levemente
+   tingido com o acento, com o código curto à esquerda e as marcas de situação (discretas, contornadas) à direita;
+   nada de destaques, linha "Lê …" ou botão "Abrir" no ladrilho. Na análise aberta a dica (`title`) do botão é
+   "Voltar à análise". O manual da ferramenta é um botão redondo pequeno (ícone de ajuda, nome acessível "Manual desta
+   análise") no canto superior direito. Ladrilhos de ~230–265 px lado a lado em tela larga; a 390 px, um por linha e
+   deitado (ícone à esquerda, título e descrição ao lado, rodapé embaixo); cada ferramenta tem um acento discreto
+   (faixa superior, código e fundo do rodapé) vindo do descritor (`accent`, cores `--tool-*`, nunca vermelho; padrão
+   steel), sem comparar ids de módulo; o ladrilho inteiro é um botão com o título da ferramenta e abre o espaço de
+   trabalho dela (a área de arquivos só existe ali). O
    ladrilho sobe levemente ao passar o mouse (sem movimento com `prefers-reduced-motion`); o da análise aberta tem a borda
    azul e a faixa superior vermelha (no lugar do acento). A última usada (`lastModule`,
    gravada ao Analisar) tem a marca "Última usada"; a ferramenta com análise carregada tem "Análise aberta" e

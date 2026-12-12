@@ -5,16 +5,16 @@ import { cfgr700Module } from '../../src/modules/cfgr700/module';
 import { MODULES } from '../../src/modules/registry';
 import type { ComingSoonModule } from '../../src/modules/types';
 
-/** Start of the platform (docs/MODULOS.md, section 4): one compact app tile per tool: icon, name, code, state. */
+/** Start of the platform (docs/MODULOS.md, section 4): one app tile per tool: icon, name, one-line description, code, state. */
 describe('tool cards', () => {
   const render = (props: Partial<Parameters<typeof ToolHome>[0]> = {}) =>
     renderToStaticMarkup(<ToolHome modules={MODULES} lastUsed={null} open={null} onOpen={() => {}} helpBase="/AuditAnalyzer/" {...props} />);
 
-  it('offers one button per tool, named by its title, with its description as the tooltip', () => {
+  it('offers one button per tool, named by its title, with its description visible', () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*aria-label="Log de auditoria"/);
     expect(html).toMatch(/<button[^>]*aria-label="Integridade da CT2"/);
-    for (const m of MODULES) expect(html).toContain(`title="${m.description}"`);
+    for (const m of MODULES) expect(html).toContain(`>${m.description}</p>`);
     expect(html).toMatch(/<button[^>]*aria-label="Conciliador"/);
     expect(html).toMatch(/<button[^>]*aria-label="Plano de contas"/);
     // Only the Conciliador is in preview (Phase 15); a tool in preview gets the mark.
@@ -23,7 +23,7 @@ describe('tool cards', () => {
     expect(inPreview.match(/>Prévia</g)).toHaveLength(2);
   });
 
-  it('shows each tool as a compact app tile: icon, name and code, without long texts', () => {
+  it('shows each tool as an app tile: icon, name, description and code, without highlights or input line', () => {
     const html = render();
     expect(html).toContain('data-icon="auditLog"');
     expect(html).toContain('data-icon="ledger"');
@@ -34,7 +34,6 @@ describe('tool cards', () => {
       if (m.status === 'available') expect(html).toContain(`>${m.shortTitle}</span>`);
       // The tile is an app icon (11/12/2026): no highlights, no input line and no "Abrir" button on it.
       for (const h of m.highlights) expect(html).not.toContain(h);
-      expect(html).not.toContain(`>${m.description}<`);
     }
     expect(html).not.toContain('>Abrir<');
     expect(html).not.toContain('>Lê<');
@@ -69,7 +68,7 @@ describe('tool cards', () => {
     expect(render({ lastUsed: 'ct2Integrity' })).toContain('Última usada');
     const open = render({ lastUsed: 'cfgr700', open: { id: 'cfgr700', label: 'Análise aberta' } });
     expect(open).toContain('Análise aberta');
-    expect(open).toMatch(/title="Voltar à análise — /);
+    expect(open).toContain('title="Voltar à análise"');
     expect(open).not.toContain('Última usada');
   });
 
