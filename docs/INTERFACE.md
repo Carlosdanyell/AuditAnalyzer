@@ -60,8 +60,8 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    a dica "Voltar à análise". Ferramenta "Em breve" não abre; em prévia tem o selo "Prévia" e o aviso do
    que já faz, no espaço de trabalho e na reconciliação. Voltar às Ferramentas mantém a análise; abrir outra
    ferramenta encerra a análise aberta (o worker guarda uma por vez). Desde a Fase 15 são três ferramentas: Log de
-   auditoria (CFGR700), Integridade da CT2 e **Conciliador** (`CONC`, ícone de dois lados que se encontram), este em
-   prévia. Arquivo que parece ser de outra ferramenta:
+   auditoria (CFGR700), Integridade da CT2 e **Conciliador** (`CONC`, ícone de dois lados que se encontram), este fora
+   da prévia desde 12/12/2026 (as provisões da Fase 16 aparecem como não analisadas, com o motivo). Arquivo que parece ser de outra ferramenta:
    aviso "Este arquivo parece ser … Trocar de análise?" com o botão "Mudar para …", que troca e mantém a lista; o aviso
    nunca impede de analisar. **"Nova análise"** (topo) mantém a ferramenta e os arquivos.
    **Marca:** a logo é o "tique de auditoria" (linhas do razão e o tique vermelho de item conferido): no trilho, sem o

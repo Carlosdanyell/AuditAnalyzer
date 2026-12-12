@@ -75,15 +75,15 @@ async function analyzeEngine(page: Page, files: { engine: string }) {
   return nav;
 }
 
-test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, o Conciliador em prévia', async ({ page }) => {
+test('início da plataforma: uma linha por ferramenta, as quatro disponíveis, nenhuma em prévia', async ({ page }) => {
   await page.goto('');
   await expect(page.getByRole('heading', { level: 1, name: 'Ferramentas' })).toBeVisible();
   await expect(page.getByRole('button', { name: CFGR700, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CT2, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CONC, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: CHART, exact: true })).toBeEnabled();
-  // Only the Conciliador is in preview (Phase 15).
-  await expect(page.getByText('Prévia', { exact: true })).toHaveCount(1);
+  // No tool is in preview since 12/12/2026.
+  await expect(page.getByText('Prévia', { exact: true })).toHaveCount(0);
   const manuals = page.getByRole('link', { name: 'Manual desta análise' });
   await expect(manuals).toHaveCount(4);
   await expect(manuals.nth(0)).toHaveAttribute('href', /ajuda\.html#cfgr700$/);
@@ -739,7 +739,7 @@ test('Conciliador: aceita qualquer extensão; Analisar desabilitado sem perfil e
 
   await page.goto('');
   await chooseModule(page, CONC);
-  await expect(page.getByText(/^Prévia: o Conciliador/)).toBeVisible();
+  await expect(page.getByText(/^Prévia/)).toHaveCount(0);
   await expect(page.getByText(/TXT do spool, PDF, XML ou XLSX exportados do Protheus/)).toBeVisible();
   await page.locator('input[type=file]').first().setInputFiles([spoolPath]);
   await expect(page.getByText('GPER040.##R')).toBeVisible();

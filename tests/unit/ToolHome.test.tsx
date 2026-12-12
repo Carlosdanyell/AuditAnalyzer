@@ -17,10 +17,10 @@ describe('tool cards', () => {
     for (const m of MODULES) expect(html).toContain(`>${m.description}</p>`);
     expect(html).toMatch(/<button[^>]*aria-label="Conciliador"/);
     expect(html).toMatch(/<button[^>]*aria-label="Plano de contas"/);
-    // Only the Conciliador is in preview (Phase 15); a tool in preview gets the mark.
-    expect(html.match(/>Prévia</g)).toHaveLength(1);
+    // No tool is in preview since 12/12/2026; a tool in preview gets the mark.
+    expect(html).not.toContain('>Prévia<');
     const inPreview = render({ modules: MODULES.map((m) => (m.status === 'available' && m.id === 'ct2Integrity' ? { ...m, preview: 'Prévia: em conferência.' } : m)) });
-    expect(inPreview.match(/>Prévia</g)).toHaveLength(2);
+    expect(inPreview.match(/>Prévia</g)).toHaveLength(1);
   });
 
   it('shows each tool as an app tile: icon, name, description and code, without highlights or input line', () => {
