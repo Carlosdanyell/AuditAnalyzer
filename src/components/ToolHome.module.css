@@ -1,5 +1,5 @@
 /*
- * Start of the platform: one compact app tile per tool, side by side (two per line on a phone). The glyph tile carries
+ * Start of the platform: one app tile per tool, side by side (one per line on a phone). The glyph tile carries
  * the brand (navy with the red tick); each tool has a quiet accent of its own (descriptor `accent`) on the top band and
  * the code. Red stays for the tool whose analysis is open.
  */
@@ -16,8 +16,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 188px));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 264px));
+  gap: 16px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -31,8 +31,8 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  min-height: 172px;
-  padding: 22px 14px 14px;
+  min-height: 236px;
+  padding: 24px 18px 0;
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -113,10 +113,10 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 4px;
-  border-radius: 14px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 16px;
   color: #ffffff;
   background: linear-gradient(145deg, #1a3a5e, var(--rail-bg));
   box-shadow:
@@ -151,13 +151,44 @@
   margin: 0;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+.description {
+  display: -webkit-box;
+  margin: 0;
+  max-width: 34ch;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Pushed to the bottom, so the tiles of one row end aligned: short code on the left, state marks on the right. */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  align-self: stretch;
+  min-height: 42px;
+  margin: auto -18px 0;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--tool) 5%, var(--surface));
+}
+
+.soon .foot {
+  background: none;
 }
 
 .code {
@@ -175,9 +206,8 @@
 .pills {
   display: inline-flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 4px;
-  margin-top: auto;
 }
 
 /* State marks: small and quiet, outlined; filled only for the open analysis. */
@@ -244,14 +274,50 @@
   }
 }
 
+/* On a phone the tile lies down: glyph on the left, name and description beside it, the foot below. */
 @media (width < 600px) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
   .card {
-    min-height: 156px;
-    padding: 18px 10px 12px;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-areas:
+      'tile title'
+      'tile description'
+      'foot foot';
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: start;
+    min-height: 0;
+    padding: 16px 40px 0 14px;
+    text-align: left;
+  }
+
+  .tile {
+    grid-area: tile;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    border-radius: 13px;
+  }
+
+  .title {
+    grid-area: title;
+    align-self: end;
+  }
+
+  .description {
+    grid-area: description;
+    max-width: none;
+  }
+
+  .foot {
+    grid-area: foot;
+    min-height: 36px;
+    margin: 10px -40px 0 -14px;
+    padding-inline: 14px 12px;
   }
 }

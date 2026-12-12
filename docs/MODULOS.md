@@ -283,8 +283,8 @@ interface ModuleSession {                               // objeto novo a cada in
 ## 4. Tela
 
 - **Início da plataforma (Ferramentas):** um ladrilho de aplicativo por módulo (`src/components/ToolHome.tsx`, desde
-  11/12/2026: ícone, título, código curto, situação "Prévia"/"Em breve" e botão pequeno do manual; a descrição de uma
-  frase é a dica do ladrilho; `highlights` e `input` ficam no descritor, fora do ladrilho); o cartão abre o espaço de trabalho do módulo. O acento do cartão vem do descritor
+  11/12/2026: ícone, título, descrição de uma frase, rodapé com código curto e situação "Prévia"/"Em breve", e botão
+  pequeno do manual; `highlights` e `input` ficam no descritor, fora do ladrilho); o cartão abre o espaço de trabalho do módulo. O acento do cartão vem do descritor
   (`accent`, uma das cores da plataforma, nunca vermelho), sem comparar ids de módulo. A última usada (chave `lastModule` do store `config`, gravada ao clicar em Analisar) e
   a análise aberta são marcadas na linha. Voltar às Ferramentas mantém a análise; abrir outro módulo a encerra.
 - No espaço de trabalho o fluxo é o mesmo para todos: Arquivos → Processamento → Leitura → (visões que o módulo
