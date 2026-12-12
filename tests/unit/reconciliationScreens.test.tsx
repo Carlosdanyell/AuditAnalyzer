@@ -50,7 +50,7 @@ describe('Reconciliação de leitura', () => {
   it('shows each file side by side, with report, format, SHA-256 and the board of invariants', async () => {
     const { reconciliation, summary } = await session();
     const html = renderToStaticMarkup(<ConcReconciliationView data={reconciliation} summary={summary} preview={reconciliationModule.preview} />);
-    expect(html).toContain('Prévia: o Conciliador');
+    expect(html).not.toContain('Prévia');
     expect(html).toContain('Folha de pagamento (GPER040)');
     expect(html).toContain('Razão analítico (CTBR400)');
     expect(html).toContain('Quadro de invariantes');

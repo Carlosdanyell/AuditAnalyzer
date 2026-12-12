@@ -87,7 +87,7 @@
           <li><a href="#ct2-painel">Leitura, Visão geral e Análise</a></li>
           <li><a href="#ct2-limitacoes">Limites</a></li>
         </ol>
-        <p class="group">Conciliador (prévia)</p>
+        <p class="group">Conciliador</p>
         <ol>
           <li><a href="#rec-para-que-serve">Para que serve</a></li>
           <li><a href="#rec-perfil">O perfil</a></li>
@@ -122,7 +122,7 @@
             <tbody>
               <tr><td><a href="#cfgr700">Log de auditoria (CFGR700)</a></td><td>Relatório CFGR700 do Protheus (tabela CT2), em <code>.xlsx</code></td><td>Disponível</td></tr>
               <tr><td><a href="#ct2">Integridade da CT2</a></td><td>Extração da tabela CT2 (lançamentos), em <code>.xlsx</code> ou no XML gerado pelo Protheus (também em <code>.zip</code>)</td><td>Disponível</td></tr>
-              <tr><td><a href="#reconciliation">Conciliador</a></td><td>Folha de pagamento (GPER040, TXT ou PDF) e razão analítico (CTBR400, TXT, XML ou PDF) do Protheus, com o perfil de contas montado ou importado na Configuração</td><td>Prévia</td></tr>
+              <tr><td><a href="#reconciliation">Conciliador</a></td><td>Folha de pagamento (GPER040, TXT ou PDF) e razão analítico (CTBR400, TXT, XML ou PDF) do Protheus, com o perfil de contas montado ou importado na Configuração</td><td>Disponível</td></tr>
               <tr><td><a href="#chartOfAccounts">Plano de contas</a></td><td>CSV do plano de contas exportado do Protheus (tabelas CT1 e CVD)</td><td>Disponível</td></tr>
             </tbody>
           </table>
@@ -404,7 +404,7 @@
         </div>
 
         <div id="reconciliation">
-        <p class="group">Conciliador (prévia)</p>
+        <p class="group">Conciliador</p>
         <section id="rec-para-que-serve">
           <h2>1. Para que serve</h2>
           <p>
@@ -486,7 +486,7 @@
         <section id="rec-limites">
           <h2>8. Limites</h2>
           <ul>
-            <li>Nesta prévia só existe a análise da folha de pagamento (Padrão A). As contas de <strong>provisão</strong> (férias e 13º, GPER070/GPER090) já podem estar no perfil e os relatórios são reconhecidos, mas a análise delas chega na próxima versão: até lá aparecem como não analisadas, com o motivo.</li>
+            <li>Por enquanto só existe a análise da folha de pagamento (Padrão A). As contas de <strong>provisão</strong> (férias e 13º, GPER070/GPER090) já podem estar no perfil e os relatórios são reconhecidos, mas a análise delas chega na próxima versão: até lá aparecem como não analisadas, com o motivo.</li>
             <li>Só as contas com o <strong>razão original</strong> carregado são analisadas; as demais contas do perfil precisam do razão delas.</li>
             <li>O razão em <code>.xlsx</code> não é lido: use o TXT do spool ou o XML. A cópia do razão colada num papel de trabalho não é um formato de tela.</li>
             <li>A ferramenta aponta diferenças e indícios; a causa e a conclusão são do contador.</li>

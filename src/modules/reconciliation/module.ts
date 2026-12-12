@@ -1,7 +1,8 @@
 /**
  * Conciliador (docs/REGRAS_CONCILIADOR.md): confronts the reports of origin (payroll today) with the ledger and exports
- * the workpaper tied out by formulas. In preview while Phase 15 is built: the reading, the analysis, the screens (steps 1
- * to 5) and the workpaper (step 6) are there; the provisions come with Phase 16.
+ * the workpaper tied out by formulas. Out of preview since 12/12/2026 (the owner's decision): the payroll
+ * (Phase 15) is complete; the provision accounts (Phase 16) still show as not analysed, with the reason, and the manual
+ * says so in its limits.
  */
 import { readReconciliationConfig, reconciliationDefaultConfig, reconciliationNotReady, type ReconciliationConfig } from '../../config/reconciliationSchema';
 import { RECONCILIATION_STAGES } from '../../shared/modules/reconciliation';
@@ -27,8 +28,7 @@ export const reconciliationModule: AvailableModule<ReconciliationConfig> = {
   highlights: ['Esperado de cada conta pela folha', 'Integração conferida por verba e filial', 'Diferença sinalizada a partir de R$ 0,01'],
   accent: 'ochre',
   brandSubtitle: 'Conciliador · Protheus',
-  preview:
-    'Prévia: o Conciliador está em construção. Já lê a folha (GPER040) e o razão (CTBR400) em TXT ou XML, reconcilia a leitura, concilia as contas do perfil com a ponte de cada uma, guarda as justificativas e exporta o papel de trabalho amarrado por fórmulas; as contas de provisão chegam na Fase 16.',
+  preview: null,
   start: {
     heading: 'Relatórios da conciliação',
     headingDescription: 'Relatórios de origem e razão analítico exportados do Protheus',
