@@ -33,9 +33,14 @@ const LINE_ORIGIN = { manual: 'Manual', automatic: 'Automática', unidentified: 
 export const currency1Differs = (line: Pick<Ct2DocumentLine, 'amountCents' | 'amountCurrency1Cents'>) =>
   line.amountCurrency1Cents !== null && line.amountCurrency1Cents !== line.amountCents;
 
-/** Accessible name of the dialog. */
-export const documentTitle = (d: Pick<Ct2DocumentDetail, 'document' | 'batch' | 'subBatch' | 'day'>) =>
-  `Documento ${d.document} · lote ${d.batch}/${d.subBatch} · ${formatDay(d.day)}`;
+type DocumentKey = Pick<Ct2DocumentDetail, 'document' | 'batch' | 'subBatch' | 'day'>;
+
+/** Accessible name of the dialog: the key in the order of the search of the ledger grid (data, lote, sublote, documento). */
+export const documentTitle = (d: DocumentKey) =>
+  `${formatDay(d.day)} · lote ${d.batch} · sublote ${d.subBatch} · documento ${d.document}`;
+
+/** The key as typed in the search of the ledger grid of the system: data (dd/mm/aaaa), lote, sublote, documento, together. */
+export const documentSearchKey = (d: DocumentKey) => `${formatDay(d.day)}${d.batch}${d.subBatch}${d.document}`;
 
 const money = (cents: number | null) => (cents === null ? '' : formatCents(cents));
 
@@ -283,10 +288,12 @@ export function Ct2DocumentDialog({
 }) {
   const [detail, setDetail] = useState<Ct2DocumentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let current = true;
     setDetail(null);
+    setCopied(false);
     client
       .query({ type: 'document', index })
       .then((answer) => current && (setDetail(answer.data), setError(null)))
@@ -296,6 +303,14 @@ export function Ct2DocumentDialog({
     };
   }, [client, index]);
 
+  const copy = () => {
+    if (!detail) return;
+    void navigator.clipboard
+      ?.writeText(documentSearchKey(detail))
+      .then(() => setCopied(true))
+      .catch(() => setCopied(false));
+  };
+
   return (
     <DetailPane
       labelledBy="ct2-document-title"
@@ -303,10 +318,22 @@ export function Ct2DocumentDialog({
       closeLabel="Fechar o documento"
       onClose={onClose}
       actions={
-        <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} disabled={!detail} onClick={() => onBase(index)}>
-          <Icon name="table" size={15} />
-          Ver na Base
-        </button>
+        <>
+          <button
+            type="button"
+            className={cx(ui.btn, ui.secondary, ui.sm)}
+            disabled={!detail}
+            title={detail ? `Copia ${documentSearchKey(detail)} (data, lote, sublote, documento) para colar na pesquisa da grade contábil` : undefined}
+            onClick={copy}
+          >
+            <Icon name={copied ? 'check' : 'copy'} size={15} />
+            {copied ? 'Chave copiada' : 'Copiar chave'}
+          </button>
+          <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} disabled={!detail} onClick={() => onBase(index)}>
+            <Icon name="table" size={15} />
+            Ver na Base
+          </button>
+        </>
       }
     >
       {error ? (
