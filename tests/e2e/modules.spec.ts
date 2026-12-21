@@ -433,7 +433,7 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
   const before = (await grid.boundingBox())!;
   const row = page.locator('[role=row][tabindex="0"]').first();
   await row.click();
-  const dialog = page.getByRole('dialog', { name: /^Documento \d+ · lote / });
+  const dialog = page.getByRole('dialog', { name: /^\d{2}\/\d{2}\/\d{4} · lote \d+ · sublote \d+ · documento \d+$/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await expect(dialog.getByRole('region', { name: /^Valores/ })).toBeVisible();
@@ -564,7 +564,7 @@ test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, cont
   // The row clicked stays highlighted after its document panel closes.
   const rows = page.locator('[role=row][tabindex="0"]');
   await rows.nth(1).click();
-  const dialog = page.getByRole('dialog', { name: /^Documento \d+ · lote / });
+  const dialog = page.getByRole('dialog', { name: /^\d{2}\/\d{2}\/\d{4} · lote \d+ · sublote \d+ · documento \d+$/ });
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
