@@ -8,7 +8,7 @@ import { cfgr700Module } from '../../src/modules/cfgr700/module';
 import { ct2IntegrityModule } from '../../src/modules/ct2Integrity/module';
 import type { AvailableModule } from '../../src/modules/types';
 import { railViews } from '../../src/app/rail';
-import { Ct2DocumentDetailView, currency1Differs, documentTitle } from '../../src/app/modules/ct2Integrity/Ct2DocumentPanel';
+import { Ct2DocumentDetailView, currency1Differs, documentSearchKey, documentTitle } from '../../src/app/modules/ct2Integrity/Ct2DocumentPanel';
 import { DEBIT_UNAVAILABLE, dayColumns, manualShare, routineBars, valueSegment } from '../../src/app/modules/ct2Integrity/charts';
 import { dateDraftCommit, dayRange } from '../../src/components/DateInput';
 import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, commonOf, filterChips, isEmptyFilter, isLineLevel, ownOf, toggleOrigin, withFilter, withoutFilter } from '../../src/app/modules/ct2Integrity/filters';
@@ -348,9 +348,10 @@ describe('side panel of a document', () => {
   const html = renderToStaticMarkup(<Ct2DocumentDetailView detail={detail} segments={['Saldo 1 · Moeda 01']} titleId="t" />);
 
   it('shows the key, the origin, the routines and the totals by segment', () => {
-    expect(documentTitle(detail)).toBe('Documento 000007 · lote 000100/001 · 07/09/2026');
+    expect(documentTitle(detail)).toBe('07/09/2026 · lote 000100 · sublote 001 · documento 000007');
+    expect(documentSearchKey(detail)).toBe('07/09/2026000100001000007');
     expect(html).toContain('id="t"');
-    expect(html).toContain('Documento 000007 · lote 000100/001 · 07/09/2026');
+    expect(html).toContain('07/09/2026 · lote 000100 · sublote 001 · documento 000007');
     expect(html).toContain('Rotinas: CTBA102, CTBANFE');
     expect(html).toContain('250,00');
     // Only the entity columns with a value in this document.
