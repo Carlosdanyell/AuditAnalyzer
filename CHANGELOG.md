@@ -4,6 +4,44 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.11.0] — 2026-12-21
+
+### Navegação
+- **Cada ferramenta com a sua sequência de telas**, pela tarefa dela: Log de auditoria — Leitura, Visão geral, Análise,
+  Justificativas, Exportação; Integridade da CT2 — Leitura, Visão geral, Análise, Exportação; Conciliador — Leitura,
+  Contas, Tabelas, Exportação; Plano de contas — Resultado, Contas.
+- A análise **abre no resultado**; abre na Leitura só quando uma verificação falha ou gera alerta.
+- O botão **Voltar do navegador** anda pelas telas da ferramenta.
+- A Configuração mantém a ferramenta aberta no trilho e na trilha, e os feriados passam para a aba própria **Geral**.
+- O aviso "Monte ou importe o perfil…" virou botão que leva à Configuração.
+
+### Proteção do trabalho
+- **Justificativa não salva não se perde** ao trocar de tela, de linha ou de conta: fica como rascunho na memória, com
+  a marca "Não salva".
+- **Confirmação** antes de descartar uma análise, rascunhos ou uma configuração alterada (abrir outra ferramenta, Nova
+  análise, Encerrar sessão, Voltar, fechar a aba).
+
+### Log de auditoria
+- **Detalhe do documento:** a linha da Análise abre um painel lateral com valores, histórico no log, linhas e a
+  justificativa.
+- **Filtro avançado** nas tabelas da Análise, o mesmo da CT2.
+- O escopo aparece na faixa de indicadores; o resultado da análise destaca os documentos desbalanceados e as exclusões
+  e alterações sem justificativa.
+
+### Conciliador
+- A justificativa e a situação do papel de trabalho são escritas **no detalhe da conta**; a tabela "Contas do perfil"
+  mostra a situação de cada uma e usa a largura toda.
+
+### Plano de contas
+- Duas telas; a leitura e os totais do plano ficam juntos em Resultado, e **Baixar planilha** fica no topo.
+
+### Interface
+- Escala única de seis tamanhos de fonte (o tamanho no zoom 100% continua o mesmo, com arredondamentos de até 2 px),
+  plurais corretos, contraste e áreas de clique maiores, campos de data sem o calendário fora do lugar.
+- Celular: menu recolhível, indicadores numa linha com rolagem e telas sem rolagem lateral da página.
+- Teclado e leitor de tela: "Ir para o conteúdo", tabelas largas alcançáveis pelo teclado, e Esc fecha o painel lateral
+  também logo depois de salvar.
+
 ## [2.10.0] — 2026-12-11
 
 ### Interface

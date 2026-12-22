@@ -335,6 +335,14 @@ alertas". Medições em `docs/MEDICOES.md` (24/11/2026). Provisões (Padrão B) 
 
 ---
 
+## Navegação por ferramenta (21/12/2026, versão 2.11.0)
+
+Pedido do usuário: análise de estrutura, navegação e apresentação, e implementação de todas as recomendações, exceto
+mudar o tamanho do texto (há o zoom). Contrato em `docs/MODULOS.md` (seção 3.1, "Fluxo por ferramenta"); telas em
+`docs/INTERFACE.md`. Nenhuma regra de cálculo nem a planilha exportada mudaram.
+
+---
+
 ## Dicas de uso do Claude Code
 
 - Anexe ao pedido o trecho da documentação relevante para a fase, além do CLAUDE.md.

@@ -68,18 +68,33 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    ladrilho, acima do nome; no favicon (`public/favicon.svg`), sobre o ladrilho azul-marinho. Vale para a plataforma
    inteira; uma ferramenta nova não traz marca própria.
    **Estrutura (console):** trilho azul-marinho estreito à esquerda, com ícone e rótulo curto em cada item:
-   Ferramentas, a ferramenta aberta (código e situação) e só as visões que ela oferece — desde 25/11/2026 as mesmas nas
-   três ferramentas: **Leitura, Visão geral, Análise, Justificativas** (só onde a ferramenta recebe justificativas: CFGR700
-   e Conciliador) **e Exportação** (`features` do descritor; a Leitura é de todas) —, e no pé Configuração, Ajuda e
+   Ferramentas, a ferramenta aberta (código e situação) e as visões que ela declara, na ordem dela
+   (`views` do descritor) —, e no pé Configuração, Ajuda e
    Encerrar sessão; a visão na tela tem fundo claro e uma marca vermelha na borda (o vermelho só marca: visão ativa,
    verificações bloqueantes e achados). Topo com a trilha ("Ferramentas › ferramenta | arquivos") acima do título da
    tela e as ações à direita; a única ação primária é "Exportar planilha". Com a análise pronta, uma faixa de
-   **indicadores-chave** logo abaixo do topo (`figuresOf` em `src/app/moduleViews.tsx`; CFGR700: linhas, documentos,
+   **indicadores-chave** logo abaixo do topo (`figuresOf` em `src/app/moduleViews.tsx`; CFGR700: escopo, linhas, documentos,
    partidas excluídas, alterações efetivas, desbalanceados e período, pelo escopo escolhido; CT2, sete: Lançamentos (linhas com valor),
    Documentos, Lotes, Desbalanceados (B1 ligado), Exceções (Erro e Alerta), Para conferência (ocorrências de I4a mais
    documentos mistos) e Período; todos seguem o escopo, não os filtros da barra). A faixa é o **único resumo** da análise:
    as visões não repetem os números dela (a Visão geral mostra a composição; os totais da seleção só sob filtro). Barra de status no pé: aviso de privacidade, versão,
    autoria e o botão de tema.
+   **Visões por ferramenta (21/12/2026; tabela em `docs/MODULOS.md`, seção 3.1):** cada ferramenta declara a sua
+   sequência e os seus nomes; a análise pronta abre no resultado, ou na leitura quando uma verificação não passou. Onde
+   os itens abaixo dizem Visão geral, Análise e Justificativas do Conciliador, leia **Contas**, **Tabelas** e o detalhe
+   da conta; no Plano de contas, **Resultado** e **Contas**.
+   **Voltar do navegador** anda pelas visões, Ferramentas e Configuração. **Confirmação** (`ConfirmDialog`, foco no botão
+   seguro, Esc cancela) antes de descartar análise, rascunho ou configuração alterada; ao fechar a aba, o aviso do
+   próprio navegador. **Rascunhos** de justificativa ficam só na memória (marca "Não salva") até salvar ou encerrar a
+   sessão.
+   **Larguras:** visões com tabela ou quadros largos (`wide`) usam a janela toda; as de leitura ficam centradas.
+   **Escala de fontes:** seis tamanhos (`--fs-micro` 12, `--fs-small` 13, `--fs-body` 14, `--fs-subtitle` 16,
+   `--fs-title` 19, `--fs-figure` 22), antes do zoom; quebras em 600, 900 e 1200 px. Nenhum tamanho solto nas folhas,
+   salvo os números de destaque. **Celular:** o trilho vira um botão "Menu" (`aria-expanded`), que fecha ao escolher
+   uma tela; indicadores numa linha que rola; a página não rola para o lado.
+   **Acessibilidade:** "Ir para o conteúdo" como primeira parada do teclado; alvos de ao menos 24 px na tela; tabela
+   larga em `ScrollBox`; cabeçalho de tabela nunca vazio; plurais por `count`/`agree` (`shared/format.ts`).
+   **Hierarquia:** um destaque por tela — o resultado primeiro, com os números maiores (`ResultHighlights`).
    **Densidade e movimento:** o que pede atenção fica aberto (falhas, alertas, sinalizações que exigem ação); o que
    está OK fica recolhido numa linha ("N verificação(ões) OK", "N sinalização(ões) sem ocorrência"); quadros de
    consulta do painel ficam recolhidos, com o status no título. Superfícies planas, com borda fina e cantos de 4–6 px;
@@ -123,6 +138,9 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    — o mais importante primeiro: Alerta (sinalizações que exigem ação e exceções da fase Postado (1)) em coluna, cada
    item um botão "<nome>: <número com a unidade>" que abre a Análise com o teste escolhido (o número é o total da tabela);
    Informativo recolhido ("Informativo: N com ocorrência"); sinalização sem tabela só com o texto (ao passar o mouse).
+   Desde 21/12/2026, antes deles, três números grandes: "Documentos desbalanceados" (abre a tabela), "Exclusões sem
+   justificativa" e "Alterações sem justificativa" (abrem as Justificativas pendentes); cada um é o total da lista que
+   abre.
    **Seletor Geral / Segregado** (grupo de opções "Análise"; padrão Geral, mantido ao abrir uma tabela e voltar). O modo
    Geral mostra o que mostrava antes (sem as sinalizações). O modo Segregado (`segregated`, seção 13 de REGRAS_CFGR700.md) mostra:
    categorias por fase com a
@@ -191,7 +209,9 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
      abre Desbalanceados e "Registros alterados sem identificação de documento" a base de linhas não identificada, com
      exatamente aquelas linhas; as exceções, os informativos e as marcações abrem "Tipo de saldo" com o filtro; uma
      sinalização sem tabela (dias, inconsistências, sem usuário, justificativas pendentes), quando escolhida, mostra o
-     seu texto na linha da regra e não filtra a tabela. Sem detalhe de linha.
+     seu texto na linha da regra e não filtra a tabela. Desde 21/12/2026: **filtro avançado** (item 4d) e **detalhe do
+     documento** (item 4c); em Documentos e Desbalanceados a coluna com a chave inteira começa oculta (as partes dela já
+     são colunas).
    - **Conciliador:** barra = filtro Teste com os códigos de achado do resumo (Erro, Alerta, Informativo), cada um
      abrindo a tabela Achados com o código, o chip "Remover filtro da conciliação" e a busca; os códigos conhecidos sem
      ocorrência atrás de "Mostrar sem ocorrência". Com verificação bloqueante falhando, o aviso fica acima da barra. Abas
@@ -238,6 +258,10 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    linhas, que repetiam o título e as etiquetas. Botões "Ver na Base" (abre a Base da Análise filtrada pelo documento) e
    "Fechar o documento". Abre por clique ou Enter numa linha de Ocorrências, Documentos ou Base, e pelos botões da Visão
    geral (lotes com intervenção manual).
+   **Documento do Log de auditoria** (21/12/2026; `LogDocumentPanel.tsx`, comando `logDocument`): etiquetas (origem,
+   excluído, desbalanceado), valores registrados e vigentes, "Histórico no log" (operação, usuário, linhas, campos
+   alterados e o motivo de um evento descartado), as justificativas de exclusão e de alteração quando cabem (o mesmo
+   editor da visão Justificativas) e as linhas. "Ver na Base de linhas" abre a tabela do documento.
 4d. **Filtro avançado** (`AdvancedFilterPanel`, `src/components/AdvancedFilterPanel.tsx`; CT2, na Análise; 11/12/2026) —
    à parte da tabela, como o filtro do browse do sistema: o botão **"Filtro avançado"** na barra, depois do Teste, abre
    um painel lateral estreito por cima da tabela (`DetailPane` com `size="narrow"`, cerca de 38% da largura, fundo menos
@@ -295,9 +319,10 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 7. **Exportação** (`export`) — escopo, idioma (português/inglês), lista de verificações bloqueantes com caixa de
    confirmação (sem ela o botão não gera), progresso por etapa, download com `downloadBlob`, mensagem com nome e
    tamanho.
-8. **Configuração** — uma aba por análise com regras salvas (abre na da ferramenta aberta; a da CT2 tem o quadro
-   de testes com Ligado e Severidade, os parâmetros padrão e os códigos do Lcto Manual?), a cópia de segurança abaixo
-   das abas. Em cada aba: seções do formulário, erros por campo (`readConfig`), importar/exportar JSON, restaurar
+8. **Configuração** — a ferramenta aberta continua no trilho e na trilha; uma aba por análise com regras salvas, mais a
+   aba **Geral** (feriados da plataforma e cópia de segurança, 21/12/2026) (abre na da ferramenta aberta; no Plano de
+   contas, um aviso de que não há o que configurar; a da CT2 tem o quadro
+   de testes com Ligado e Severidade, os parâmetros padrão e os códigos do Lcto Manual?). Em cada aba: seções do formulário, erros por campo (`readConfig`), importar/exportar JSON, restaurar
    padrão, diferenças em relação ao padrão e SHA-256, editor JSON avançado, salvar (`applyConfig` do App). A aba do
    **Conciliador** (chave `analyzerConfig:reconciliation`) tem o **editor do perfil Folha** (Fase 16,
    `src/app/views/PayrollProfileEditor.tsx`; passos puros em `src/app/payrollProfileDraft.ts`), para montar o perfil sem
@@ -349,7 +374,8 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    dentro do intervalo lido pelo app (ou o campo vazio); ao sair com uma data fora do intervalo, volta à do filtro.
    Nunca ligar um `type="date"` direto ao filtro.
 9a. **Conciliador** (Fase 15, etapa 5; `src/app/modules/reconciliation/`, regras na seção 9 de
-   `docs/REGRAS_CONCILIADOR.md`) — trilho com Leitura, Visão geral, Análise, Justificativas e Exportação (25/11/2026).
+   `docs/REGRAS_CONCILIADOR.md`) — trilho com Leitura, Contas, Tabelas e Exportação (21/12/2026; abaixo,
+   Visão geral = Contas e Análise = Tabelas).
    Indicadores-chave (sete): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração (F1c),
    Linhas de integração conferidas e Competência. **Leitura** (com tudo OK, a linha verde e "Ver detalhes"): veredito, "Quadro de invariantes" (L, R e
    V, T, F2 e CC, cada código com OK/Falha/Alerta), as verificações, e os arquivos lado a lado — "Folha de pagamento
@@ -376,9 +402,10 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    critério (verbas, colunas, sinais, esperado), a ponte ("A ponte fecha"/"A ponte não fecha", cada parcela recolhida
    com os seus lançamentos), "Baixa do saldo anterior (F3): <situação>" com os lançamentos, os achados da conta, o "Texto
    do critério" com o botão "Copiar o texto do critério", "Ver no Razão" e "Fechar os detalhes da conta".
-   **Justificativas**: um cartão por conta com o campo "Justificativa da conta <conta>", a lista "Situação no papel de
-   trabalho da conta <conta>" (só com `workpaperStatuses` no perfil; começa em "— não escolhida —") e, ao lado, só para
-   leitura, a "Situação sugerida pelo módulo"; botão "Salvar a justificativa da conta <conta>" e a mensagem
+   **Justificativa**: no pé do detalhe da conta (21/12/2026; antes, uma visão), com o campo "Justificativa da conta
+   <conta>", a lista "Situação no papel de trabalho" (só com `workpaperStatuses` no perfil; começa em "— não escolhida
+   —"), o botão "Salvar justificativa" e a coluna Justificativa em "Contas do perfil" (botões "Justificar a conta …" e
+   "Editar a conta …"; "Não salva" quando há rascunho); a mensagem
    "Justificativa salva neste computador." (IndexedDB, chave `reconciliationJustifications`). **Exportação**: a visão
    comum (idioma, confirmação das verificações bloqueantes, "Gerar planilha") com as abas do Conciliador e o número de
    contas com justificativa na competência (link "Escrever justificativas" quando não há nenhuma); as justificativas da

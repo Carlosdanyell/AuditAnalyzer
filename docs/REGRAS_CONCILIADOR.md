@@ -604,8 +604,8 @@ saldoContabil = esperado
 | Com diferença — conferir | demais casos com diferença ≠ 0 |
 | Erro de integração | qualquer F1a ou B1a |
 
-As situações do papel de trabalho do usuário (`workpaperStatuses`) são escolhidas por ele em Justificativas; o módulo
-nunca as preenche.
+As situações do papel de trabalho do usuário (`workpaperStatuses`) são escolhidas por ele no detalhe da conta; o
+módulo nunca as preenche.
 
 ### 7.7 Texto do critério (padrão do usuário)
 
@@ -790,8 +790,14 @@ Identidade fecha em centavos (CC-3).
 
 ## 9. Tela
 
-Fluxo da plataforma: Arquivos → Processamento → Leitura → visões. Trilho (revisão do fluxo de 25/11/2026, a mesma das
-três ferramentas): **Leitura · Visão geral · Análise · Justificativas · Exportação** (via `features`). Os antigos
+**Trilho desde 21/12/2026: Leitura · Contas · Tabelas · Exportação** (`views` do descritor). A unidade de trabalho é a
+conta: **Contas** é a tabela "Contas do perfil" com os achados por gravidade, e é onde a análise abre; a justificativa e
+a situação do papel de trabalho são escritas no pé do detalhe da conta, ao lado da ponte que elas explicam, e a coluna
+Justificativa mostra o que falta; **Tabelas** são as listas linha a linha. O que segue descreve o fluxo anterior; Visão
+geral = Contas, Análise = Tabelas.
+
+Fluxo da plataforma: Arquivos → Processamento → Leitura → visões. Trilho da revisão de 25/11/2026: **Leitura · Visão
+geral · Análise · Justificativas · Exportação**. Os antigos
 Painel, Achados e Tabelas são a Visão geral (a tabela de contas e, desde 26/11/2026, os achados por gravidade abaixo
 dela) e a Análise (os códigos de achado no filtro **Teste** da barra, as tabelas na tela inteira, o detalhe da conta num
 painel por cima da tabela). Abaixo, os nomes antigos valem
