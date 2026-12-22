@@ -343,6 +343,13 @@ mudar o tamanho do texto (há o zoom). Contrato em `docs/MODULOS.md` (seção 3.
 
 ---
 
+## CT2: análise na tela e exportação da seleção (22/12/2026, versão 2.12.0)
+
+Pedido do usuário: as principais análises e conferências na tela e o Excel só para algo específico. Regras em
+`docs/REGRAS_CT2_INTEGRIDADE.md` (seções 7.12 e 9). Nenhum teste mudou, nem a planilha completa.
+
+---
+
 ## Dicas de uso do Claude Code
 
 - Anexe ao pedido o trecho da documentação relevante para a fase, além do CLAUDE.md.

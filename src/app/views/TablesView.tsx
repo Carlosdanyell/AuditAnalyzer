@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AnyTableFilter, AnyTableId, Cell, ColumnSpec, OriginFilter, Sort } from '../../shared/protocol';
+import type { AnyTableFilter, AnyTableId, Cell, ColumnSpec, OriginFilter, Sort, TableTotals } from '../../shared/protocol';
 import { count, formatCents, formatDateTime, formatDay, formatInteger } from '../../shared/format';
 import { SEGREGATION_PT, balanceText } from '../../shared/segregation';
 import type { WorkerClient } from '../workerClient';
@@ -163,6 +163,8 @@ interface TablesViewProps {
   tableTools?: ReactNode;
   /** False hides the chip of the filter of the panel (the Teste chip already names it). */
   panelChip?: boolean;
+  /** Action over the rows of the table (the export of the selection of the CT2), with their number (null while loading). */
+  rowsAction?: (total: number | null) => ReactNode;
 }
 
 export function TablesView({
@@ -185,9 +187,11 @@ export function TablesView({
   note,
   tableTools,
   panelChip = true,
+  rowsAction,
 }: TablesViewProps) {
   const [columns, setColumns] = useState<ColumnSpec[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [totals, setTotals] = useState<TableTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<TableDensity>(densityCache ?? 'comfortable');
   /** Columns hidden by the user, by table (this session only). */
@@ -251,6 +255,7 @@ export function TablesView({
         if (answer.documents) documentPages.current.set(page, answer.documents);
         setColumns(answer.columns);
         setTotal(answer.total);
+        setTotals(answer.totals ?? null);
         setError(null);
         setVersion((v) => v + 1);
       })
@@ -266,6 +271,7 @@ export function TablesView({
     documentPages.current = new Map();
     requested.current = new Set();
     setTotal(null);
+    setTotals(null);
     // A refresh of the same query keeps the scroll position.
     if (!sameQuery) {
       scrollRef.current?.scrollTo({ top: 0 });
@@ -411,6 +417,7 @@ export function TablesView({
   );
   const viewTools = (
     <span className={styles.viewTools}>
+      {rowsAction?.(total)}
       {sized && (
         <button type="button" className={cx(ui.btn, ui.ghost, ui.sm)} onClick={resetWidths} title="Volta todas as colunas desta tabela à largura automática">
           <Icon name="refresh" size={15} />
@@ -469,6 +476,8 @@ export function TablesView({
           </div>
         </>
       )}
+
+      {totals && <TotalsLine totals={totals} />}
 
       {error && (
         <p className={cx(ui.alert, ui.error)} role="alert">
@@ -551,6 +560,36 @@ export function TablesView({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Debit, credit and difference of every row under the filters, one line per segment (22/12/2026). */
+function TotalsLine({ totals }: { totals: TableTotals }) {
+  return (
+    <div className={styles.totals} role="group" aria-label="Totais da seleção">
+      {totals.segments.map((s) => (
+        <dl key={s.label}>
+          <dt className={styles.totalsSegment}>{s.label}</dt>
+          {(
+            [
+              ['Débito', s.debitCents],
+              ['Crédito', s.creditCents],
+              ['Diferença', s.debitCents - s.creditCents],
+            ] as const
+          ).map(([label, cents]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{formatCents(cents)}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {totals.distinctLines !== undefined && (
+        <span title="A mesma linha pode ter mais de uma ocorrência e só conta uma vez. Ocorrências de documento, lote e dia ficam fora destes valores.">
+          {`Valores de ${count(totals.distinctLines, 'linha distinta', 'linhas distintas')}`}
+        </span>
+      )}
     </div>
   );
 }

@@ -35,10 +35,12 @@ interface Props {
   /** A number of the result: the Análise with the table that counts it, filtered by the test. */
   onOpenTest: (key: string, table: Ct2TableId) => void;
   onOpenDocument: (index: number) => void;
+  /** The automatic conclusion, always of the whole extraction. */
+  conclusion: string | null;
   refreshKey: number;
 }
 
-export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenTest, onOpenDocument, refreshKey }: Props) {
+export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenTest, onOpenDocument, conclusion, refreshKey }: Props) {
   const [data, setData] = useState<Ct2Overview | null>(null);
   const [tests, setTests] = useState<Ct2TestsData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +106,7 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
       )}
 
       <Result tests={tests} onOpenTest={onOpenTest} />
+      {conclusion && <Conclusion text={conclusion} filtered={filtered} />}
 
       <section className={ui.card} aria-labelledby="ct2-manual">
         <h2 className={ui.cardTitle} id="ct2-manual">
@@ -299,6 +302,35 @@ function SelectionNumber({ value, unit, name, onOpen }: { value: number; unit: s
       )}{' '}
       {unit}
     </>
+  );
+}
+
+/** The conclusion of the workpaper, on screen and ready to copy (22/12/2026). It does not follow the filter. */
+function Conclusion({ text, filtered }: { text: string; filtered: boolean }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [text]);
+  const copy = () =>
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => setCopied(true))
+      .catch(() => setCopied(false));
+  return (
+    <section className={ui.card} aria-labelledby="ct2-conclusion">
+      <div className={ui.cardHead}>
+        <h2 className={ui.cardTitle} id="ct2-conclusion">
+          <span className={ui.cardIcon}>
+            <Icon name="check" />
+          </span>
+          Conclusão automática
+        </h2>
+        <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} onClick={copy}>
+          <Icon name={copied ? 'check' : 'copy'} size={15} />
+          {copied ? 'Texto copiado' : 'Copiar texto'}
+        </button>
+      </div>
+      <p>{text}</p>
+      {filtered && <p className={ui.note}>Vale para a extração inteira; não segue os filtros acima.</p>}
+    </section>
   );
 }
 

@@ -22,6 +22,7 @@ import type {
   PanelSettings,
   Period,
   Sort,
+  TableTotals,
   WorkerEvent,
 } from '../../shared/protocol';
 import type { PlatformConfig } from '../../config/platform';
@@ -40,6 +41,8 @@ export interface ModuleSession {
     total: number;
     /** The document of each row (CT2: its block; CFGR700: its index in the scope), for the side panel (null for a batch, a day or a finding of one). */
     documents?: (number | null)[];
+    /** Debit and credit of every row under the filters, by segment (CT2). */
+    totals?: TableTotals;
   };
   export?(
     options: ExportOptions,

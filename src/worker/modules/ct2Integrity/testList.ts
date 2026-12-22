@@ -20,7 +20,7 @@ export function ct2TestList(base: Ct2Ingested, a: Ct2Analysis, tables: Ct2Tables
     void [_link, _sample];
     const listed: Partial<Record<Ct2TableId, number>> = {};
     if (t.state === 'on' && t.group !== null) {
-      for (const table of Object.keys(counts) as Ct2TableId[]) {
+      for (const table of Object.keys(counts) as (keyof typeof counts)[]) {
         const n = counts[table].get(t.code);
         if (n !== undefined) listed[table] = n;
         else if (table === 'ct2Exceptions') listed[table] = 0;

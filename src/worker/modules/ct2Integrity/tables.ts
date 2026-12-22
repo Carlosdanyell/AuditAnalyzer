@@ -7,16 +7,20 @@
 import { CT2_ENTITY_PAIRS, CT2_FIELDS, CT2_TESTS, type Ct2Field, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
 import { INVALID_TIME } from '../../../shared/dates';
 import {
+  CT2_ACCOUNT_GROUPS,
+  CT2_ACCOUNT_GROUP_LABEL,
   CT2_FINDING_GROUP_LABEL,
   CT2_ORIGIN_LABEL,
   CT2_TEST_INFO,
+  type Ct2AccountGroup,
   type Ct2Filter,
   type Ct2Level,
   type Ct2TableFilter,
   type Ct2TableId,
 } from '../../../shared/modules/ct2Integrity';
 import { compileAdvancedFilter, distinctValues, type AdvancedFilter, type TableFields } from '../../../shared/advancedFilter';
-import type { Cell, ColumnSpec, Sort } from '../../../shared/protocol';
+import type { Cell, ColumnSpec, Sort, TableTotals } from '../../../shared/protocol';
+import { ACCOUNT_GROUP_FIELDS, ct2Accounts } from './accounts';
 import { compensationText, documentOriginOf, type Ct2Analysis } from './analysis';
 import { applicableFilter, filterIndex, filterKey, itemPasses, sameKeyDocuments, selectCt2, type Ct2FilterIndex, type Ct2Selection } from './filter';
 import { documentAt, findingAt, findingReason, itemPosition } from './findings';
@@ -25,6 +29,9 @@ import { BIT, marksOf } from './marks';
 import { textOf } from './profile';
 import { segmentMap, type Ct2SegmentMap } from './segments';
 import { lineOrdinal } from './values';
+
+/** Tables whose rows are the same under any filter (the filter only hides some); Contas is built for each filter. */
+type FixedTableId = Exclude<Ct2TableId, 'ct2Accounts'>;
 
 interface TableDef {
   rows: number;
@@ -47,6 +54,10 @@ interface TableDef {
   /** Tests whose marks the table lists (Teste filter). */
   tests?: Ct2TestCode[];
   testOf?(k: number): Ct2TestCode;
+  /** Segment, debit and credit of a row, for the totals of the selection. */
+  amounts?(k: number): readonly [segment: number, debit: number, credit: number];
+  /** Rows that repeat lines (Ocorrências): the Base position of a row, null when it is not a line. */
+  position?(k: number): number | null;
 }
 
 const LEVELS = { line: 'Linha', document: 'Documento', batch: 'Lote', day: 'Dia', profile: 'Perfil' } as const;
@@ -87,7 +98,9 @@ const MAIN_FIELDS: readonly Ct2Field[] = CT2_FIELDS;
 
 
 export class Ct2Tables {
-  private readonly defs: Record<Ct2TableId, TableDef>;
+  private readonly defs: Record<FixedTableId, TableDef>;
+  private readonly accountDefs = new Map<string, TableDef>();
+  private readonly totalsCache = new WeakMap<Uint32Array, TableTotals | null>();
   private readonly cache = new Map<string, Uint32Array>();
   private readonly selections = new Map<string, Ct2Selection>();
   private readonly map: Ct2SegmentMap;
@@ -121,9 +134,8 @@ export class Ct2Tables {
     sort: Sort | undefined,
     offset: number,
     limit: number,
-  ): { columns: ColumnSpec[]; rows: Cell[][]; total: number; documents?: (number | null)[] } {
-    const def = this.defs[table];
-    if (!def) throw new Error(`Tabela ${table} não existe nesta análise.`);
+  ): { columns: ColumnSpec[]; rows: Cell[][]; total: number; documents?: (number | null)[]; totals?: TableTotals } {
+    const def = this.def(table, filter);
     const columns = def.columns(filter);
     const rows = this.rows(table, def, filter, sort);
     const out: Cell[][] = [];
@@ -132,16 +144,66 @@ export class Ct2Tables {
       out.push(columns.map((c) => def.cell(rows[n]!, c.id)));
       if (def.document) documents.push(def.document(rows[n]!));
     }
-    return { columns, rows: out, total: rows.length, ...(def.document && { documents }) };
+    return { columns, rows: out, total: rows.length, ...(def.document && { documents }), ...this.totals(def, rows) };
+  }
+
+  /** The rows of a table under its filters, for the export of the selection: the columns, each cell and the totals. */
+  selected(table: Ct2TableId, filter: Ct2TableFilter, sort: Sort | undefined): { columns: ColumnSpec[]; total: number; cell(n: number, column: string): Cell; totals?: TableTotals } {
+    const def = this.def(table, filter);
+    const rows = this.rows(table, def, filter, sort);
+    return { columns: def.columns(filter), total: rows.length, cell: (n, column) => def.cell(rows[n]!, column), ...this.totals(def, rows) };
+  }
+
+  /** The groupings Contas offers: the ones with a column in the extraction. */
+  accountGroups(): Ct2AccountGroup[] {
+    return CT2_ACCOUNT_GROUPS.filter((g) => ACCOUNT_GROUP_FIELDS[g].some((f) => this.present.has(f)));
+  }
+
+  private def(table: Ct2TableId, filter: Ct2TableFilter): TableDef {
+    if (table === 'ct2Accounts') return this.accounts(filter);
+    const def = this.defs[table];
+    if (!def) throw new Error(`Tabela ${String(table)} não existe nesta análise.`);
+    return def;
+  }
+
+  /** Debit and credit of the rows by segment; Ocorrências adds each line once, and none without a finding of a line. */
+  private totals(def: TableDef, rows: Uint32Array): { totals?: TableTotals } {
+    let totals = this.totalsCache.get(rows);
+    if (totals === undefined) {
+      const { segments, ofPosition } = this.map;
+      const { debit, credit } = this.a.blocks;
+      const sums = segments.map(() => ({ used: false, debit: 0, credit: 0 }));
+      const add = (segment: number, d: number, c: number) => {
+        const s = sums[segment]!;
+        s.used = true;
+        s.debit += d;
+        s.credit += c;
+      };
+      let distinctLines = 0;
+      if (def.position) {
+        const seen = new Uint8Array(this.base.order.length);
+        for (const k of rows) {
+          const pos = def.position(k);
+          if (pos === null || seen[pos]) continue;
+          seen[pos] = 1;
+          distinctLines++;
+          add(ofPosition[pos]!, debit[pos]!, credit[pos]!);
+        }
+      } else if (def.amounts) for (const k of rows) add(...def.amounts(k));
+      const used = sums.flatMap((s, n) => (s.used ? [{ label: segments[n]!.label, debitCents: s.debit, creditCents: s.credit }] : []));
+      totals = used.length > 0 ? { segments: used, ...(def.position && { distinctLines }) } : null;
+      this.totalsCache.set(rows, totals);
+    }
+    return totals ? { totals } : {};
   }
 
   /**
    * Rows of each table with each test under the common filter (the part each table applies, without its own filters):
    * the totals the tables show when opened with that test (the list and the Teste filter of the Análise).
    */
-  testCounts(filter: Ct2Filter, advanced: readonly { table: Ct2TableId; filter: AdvancedFilter }[] = []): Record<Ct2TableId, Map<Ct2TestCode, number>> {
-    const out = {} as Record<Ct2TableId, Map<Ct2TestCode, number>>;
-    for (const table of Object.keys(this.defs) as Ct2TableId[]) {
+  testCounts(filter: Ct2Filter, advanced: readonly { table: Ct2TableId; filter: AdvancedFilter }[] = []): Record<FixedTableId, Map<Ct2TestCode, number>> {
+    const out = {} as Record<FixedTableId, Map<Ct2TestCode, number>>;
+    for (const table of Object.keys(this.defs) as FixedTableId[]) {
       const def = this.defs[table];
       const counts = new Map<Ct2TestCode, number>();
       out[table] = counts;
@@ -174,8 +236,7 @@ export class Ct2Tables {
    * empty first) with the rows of each, over the whole table: the choices of "na lista".
    */
   fields(table: Ct2TableId, column?: string): TableFields {
-    const def = this.defs[table];
-    if (!def) throw new Error(`Tabela ${table} não existe nesta análise.`);
+    const def = this.def(table, {});
     const columns = def.filterColumns ? def.filterColumns() : def.columns({});
     if (column === undefined) return { columns };
     const spec = columns.find((c) => c.id === column);
@@ -202,6 +263,7 @@ export class Ct2Tables {
       group: table === 'ct2Exceptions' ? (filter.group ?? null) : null,
       intervention: table === 'ct2Batches' ? filter.intervention === true : false,
       document: table === 'ct2Base' ? (filter.document ?? null) : null,
+      groupBy: table === 'ct2Accounts' ? (filter.groupBy ?? 'account') : null,
     };
     const advanced = filter.advanced && filter.advanced.groups.some((g) => g.conditions.length > 0) ? filter.advanced : null;
     const key = JSON.stringify([table, filterKey(common), own, filter.test ?? null, filter.search?.trim() || null, advanced, sort ?? null]);
@@ -213,7 +275,8 @@ export class Ct2Tables {
     }
     const kept: number[] = [];
     const needle = filter.search?.trim() ? normalize(filter.search.trim()) : null;
-    const selection = Object.keys(common).length > 0 ? this.selection(common) : null;
+    // The rows of Contas are already the ones of the common filter.
+    const selection = table !== 'ct2Accounts' && Object.keys(common).length > 0 ? this.selection(common) : null;
     // Throws on a column the table does not have or an incomplete condition (the screen shows the message).
     const passesAdvanced = advanced ? compileAdvancedFilter(advanced, def.filterColumns ? def.filterColumns() : def.columns({}), (k, c) => def.cell(k, c)) : null;
     const keep = (k: number) => {
@@ -300,6 +363,7 @@ export class Ct2Tables {
       marks: a.marks.document,
       tests: this.levelTests('document', ['P3', 'P4']),
       document: (d) => d,
+      amounts: (d) => [map.ofDocument[d]!, b.documentDebit[d]!, b.documentCredit[d]!],
       searched: ['document', 'batch', 'routine', 'history'],
       cell: (d, c) => {
         const i = first(d);
@@ -367,6 +431,7 @@ export class Ct2Tables {
       tests: this.levelTests('batch'),
       // A batch with manual intervention: at least one Manual or Misto document (section 3.4).
       only: (k, filter) => !filter.intervention || a.batchManualDocuments[k]! + a.batchMixedDocuments[k]! > 0,
+      amounts: (k) => [map.ofBatch[k]!, b.batchDebit[k]!, b.batchCredit[k]!],
       searched: ['batch'],
       cell: (k, c) => {
         const i = first(k);
@@ -422,6 +487,7 @@ export class Ct2Tables {
       has: (k, code) => (a.marks.day[k]! & BIT[code]) !== 0,
       marks: a.marks.day,
       tests: this.levelTests('day'),
+      amounts: (k) => [map.ofDay[k]!, b.dayDebit[k]!, b.dayCredit[k]!],
       searched: [],
       cell: (k, c) => {
         switch (c) {
@@ -504,6 +570,10 @@ export class Ct2Tables {
         const f = findingAt(a, n);
         return f.level === 'document' ? f.item : f.level === 'line' ? documentAt(b, f.item) : null;
       },
+      position: (n) => {
+        const f = findingAt(a, n);
+        return f.level === 'line' ? f.item : null;
+      },
       searched: ['code', 'test', 'batch', 'document', 'history', 'routine'],
       cell: (n, c) => {
         const { code, k, level, position, i, group } = item(n);
@@ -556,6 +626,67 @@ export class Ct2Tables {
     };
   }
 
+  /** The line tests in force of severity Erro or Alerta. */
+  private exceptionBits(): number {
+    return CT2_TESTS.filter((c) => CT2_TEST_INFO[c].level === 'line' && this.on(c) && this.a.tests.find((t) => t.code === c)!.severity !== 'info').reduce((m, c) => m | BIT[c], 0);
+  }
+
+  /** Contas: the movement of the lines under the common filter by account, cost centre or item (accounts.ts). */
+  private accounts(filter: Ct2TableFilter): TableDef {
+    const common = applicableFilter('ct2Accounts', filter);
+    const group = filter.groupBy ?? 'account';
+    if (!this.accountGroups().includes(group)) throw new Error(`A extração não tem a coluna de ${CT2_ACCOUNT_GROUP_LABEL[group] ?? group}.`);
+    const key = JSON.stringify([group, filterKey(common)]);
+    let def = this.accountDefs.get(key);
+    if (def) return def;
+    const { a, base, map } = this;
+    const rows = ct2Accounts(base, a, map, group, common, Object.keys(common).length > 0 ? this.selection(common) : null, this.exceptionBits());
+    const columns = [
+      col('segment', 'Segmento', 'text', 150),
+      col('code', CT2_ACCOUNT_GROUP_LABEL[group], 'text', 180),
+      col('debitLines', 'Lançamentos a débito', 'int', 110),
+      col('creditLines', 'Lançamentos a crédito', 'int', 110),
+      col('debit', 'Débito', 'money', 140),
+      col('credit', 'Crédito', 'money', 140),
+      col('difference', 'Movimento (D − C)', 'money', 140),
+      col('manualLines', 'Linhas manuais', 'int', 100),
+      col('exceptionLines', 'Linhas com exceção', 'int', 100),
+    ];
+    def = {
+      rows: rows.length,
+      columns: () => columns,
+      passes: () => true,
+      has: () => false,
+      searched: ['code'],
+      amounts: (k) => [rows[k]!.segment, rows[k]!.debitCents, rows[k]!.creditCents],
+      cell: (k, c) => {
+        const r = rows[k]!;
+        switch (c) {
+          case 'segment':
+            return map.segments[r.segment]!.label;
+          case 'code':
+            return r.code === '' ? '(vazio)' : r.code;
+          case 'debit':
+            return r.debitCents;
+          case 'credit':
+            return r.creditCents;
+          case 'difference':
+            return r.debitCents - r.creditCents;
+          case 'debitLines':
+          case 'creditLines':
+          case 'manualLines':
+          case 'exceptionLines':
+            return r[c];
+          default:
+            return null;
+        }
+      },
+    };
+    this.accountDefs.set(key, def);
+    if (this.accountDefs.size > 8) this.accountDefs.delete(this.accountDefs.keys().next().value!);
+    return def;
+  }
+
   private lines(): TableDef {
     const { a, base, map, present } = this;
     const titleOf = (field: Ct2Field) => {
@@ -578,7 +709,7 @@ export class Ct2Tables {
       col('exceptions', 'Exceções na linha', 'int', 90),
     ];
     const all = [...main.slice(0, -1), ...others.map(([title], n) => col(`o:${n}`, title, 'text', 110)), main[main.length - 1]!];
-    const exceptionBits = CT2_TESTS.filter((c) => CT2_TEST_INFO[c].level === 'line' && this.on(c) && a.tests.find((t) => t.code === c)!.severity !== 'info').reduce((m, c) => m | BIT[c], 0);
+    const exceptionBits = this.exceptionBits();
     const lineMarks = marksOf(a.marks, 'line')!;
     return {
       rows: base.order.length,
@@ -589,6 +720,7 @@ export class Ct2Tables {
       marks: lineMarks,
       tests: this.levelTests('line'),
       document: (p) => documentAt(a.blocks, p),
+      amounts: (p) => [map.ofPosition[p]!, a.blocks.debit[p]!, a.blocks.credit[p]!],
       searched: ['f:document', 'f:batch', 'f:debitAccount', 'f:creditAccount', 'f:history', 'f:routine'].filter((c) => c === 'f:document' || present.has(c.slice(2) as Ct2Field)),
       cell: (p, c) => {
         const i = base.order[p]!;

@@ -300,6 +300,38 @@ test('Integridade da CT2: análise por segmento, cada número da lista abre a ta
   await expect((await testList(page)).getByRole('option', { name: 'B1 Documento desbalanceado: 2 documentos' })).toBeVisible();
 });
 
+test('Integridade da CT2: conclusão na visão geral; totais, contas por conta e exportação só da seleção', async ({ page, ct2Files }, testInfo) => {
+  const nav = await analyzeEngine(page, ct2Files);
+  await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Conclusão automática' })).toContainText('6 documento(s)');
+  await nav.getByRole('button', { name: 'Análise', exact: true }).click();
+  const tables = page.getByRole('navigation', { name: 'Tabelas' });
+  const totals = page.getByRole('group', { name: 'Totais da seleção' });
+  await tables.getByRole('button', { name: 'Contas' }).click();
+  await expect(page.getByRole('columnheader', { name: /^Movimento/ })).toBeVisible();
+  await expect(totals).toContainText('Saldo 1 · Moeda 01');
+
+  // A row opens its lines in the Base, by the exact account and the segment; the totals follow.
+  await page.getByRole('row').filter({ hasNotText: '(vazio)' }).nth(1).click();
+  await expect(tables.getByRole('button', { name: 'Base' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Remover filtro Conta' })).toBeVisible();
+  const rows = Number(((await page.getByText(/^[\d.]+ linhas?$/).first().textContent()) ?? '').replace(/\D/g, ''));
+  expect(rows).toBeGreaterThan(0);
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar seleção' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^CT2_Selecao_Base_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const path = testInfo.outputPath('selecao.xlsx');
+  await file.saveAs(path);
+  const book = await Workbook.read(new Blob([readFileSync(path)]));
+  expect(book.value('Linhas', `A${rows + 1}`)).toBeTruthy();
+  expect(book.value('Linhas', `A${rows + 2}`) ?? null).toBeNull();
+  const values = Array.from({ length: 80 }, (_, r) => ['D', 'G'].map((c) => book.value('Selecao', `${c}${r + 1}`))).flat();
+  expect(values).toContain('Confere');
+  expect(values).not.toContain('Verificar');
+});
+
 test('Integridade da CT2: visão geral da composição; clique numa rotina filtra, o chip aparece e as tabelas seguem o filtro', async ({ page, ct2Files }) => {
   const nav = await analyzeEngine(page, ct2Files);
   const overview = nav.getByRole('button', { name: 'Visão geral', exact: true });

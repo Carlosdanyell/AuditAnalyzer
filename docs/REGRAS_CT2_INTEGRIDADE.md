@@ -587,6 +587,22 @@ código, chave.
   plano recalculam em 274 s com 13,2 GB de memória (sem o plano, 155 s e 5,8 GB; `docs/MEDICOES.md`); a conferência no
   Excel com uma extração grande e o plano fica com o usuário.
 
+### 7.12 Exportação da seleção (22/12/2026; `selection.ts`)
+
+O botão **Exportar seleção** da Análise gera um Excel só com as linhas da tabela aberta, com os filtros e a ordem da
+tela. Não substitui a planilha das seções 7.1 a 7.11, que continua a prova de que nada ficou de fora.
+
+- **Selecao:** a tabela, cada filtro em vigor (os que a tabela ignora não aparecem), a ordenação, os totais por
+  segmento, os parâmetros, os arquivos com SHA-256, o SHA-256 da configuração e as verificações da análise completa.
+- **Linhas:** todas as colunas da tabela (também as escondidas em "Colunas"; na Base, as demais da extração só com
+  "Mostrar todas as colunas"), como **valores**: um recorte não tem os blocos completos da Base para recalcular.
+- **Conferência:** a contagem de linhas e o débito e o crédito por segmento são fórmulas sobre Linhas, ao lado dos números da
+  ferramenta ("Confere"/"Verificar"). Em Ocorrências, onde a mesma linha pode se repetir, débito e crédito são os das
+  linhas distintas, calculados pela ferramenta e sem fórmula.
+- **Regras comuns:** verificação bloqueante que falha exige confirmação, gravada no arquivo; nenhuma data anterior a
+  1901 (CI-7); mesmos bytes para a mesma entrada; até 600.000 linhas; seleção vazia não é exportada. Só em português.
+- **Nome:** `CT2_Selecao_<Tabela>_<data da execução>.xlsx`.
+
 ## 8. Invariantes (verificados a cada execução)
 
 | Código | Regra | Bloqueia exportação |
@@ -683,6 +699,7 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
   | Lotes | sim | sim | sim | sim | não | não | não | não |
   | Dias | sim | sim | sim | não | não | não | não | não |
   | Ocorrências | sim | sim | sim | sim | sim | sim | sim | sim |
+  | Contas | sim | sim | sim | sim | sim | sim | sim | sim |
   | Base | sim | sim | sim | sim | sim | sim | sim | sim |
 
   Em Ocorrências, com filtro de origem, rotina, conta ou valor ativo (os que olham a linha), os achados de lote e de dia
@@ -739,6 +756,20 @@ Segue `docs/INTERFACE.md` (arquivos, processamento, reconciliação, tabelas, ex
   só os dois primeiros), Documentos (com "Origem do documento"), Lotes (com "Documentos manuais" e "Documentos
   mistos"), Dias, Base (com as colunas de teste; as demais colunas da extração sob
   "Mostrar todas as colunas"), virtualizadas e paginadas no worker.
+- **Contas (22/12/2026; `accounts.ts`):** uma linha por segmento e conta, com lançamentos e valor a débito e a crédito,
+  **movimento (D − C)**, linhas manuais e linhas com exceção (Erro ou Alerta), calculados sobre as linhas que passam no
+  filtro comum. "Agrupar por" troca a conta por centro de custo ou item contábil (filial), quando a extração tem a
+  coluna. Cada lado da linha vai para o seu código (o débito para a conta débito, o crédito para a conta crédito);
+  continuação de histórico e tipo desconhecido não têm lado. **Com filtro de conta, só o lado da conta filtrada
+  entra**, sem a contrapartida. É o movimento da extração, não o saldo contábil. Código vazio aparece como "(vazio)".
+  Invariante: em qualquer agrupamento, sem filtro de conta, a soma é o débito e o crédito dos segmentos. Clicar numa
+  conta abre a Base com a conta exata e o segmento (a linha inteira, com os dois lados); "(vazio)" não abre. A tabela
+  não tem filtro Teste nem filtro avançado.
+- **Totais da seleção (22/12/2026):** acima de cada tabela, débito, crédito e diferença das linhas sob todos os
+  filtros, por segmento. Documentos, Lotes e Dias somam o bloco inteiro de cada linha da tabela; Ocorrências soma cada linha
+  da extração uma vez (as ocorrências de documento, lote e dia ficam fora).
+- **Conclusão automática (22/12/2026):** o texto do Resumo (seção 7.8, item 6; `conclusion.ts`) aparece na Visão geral,
+  com "Copiar texto". Vale para a extração inteira e não segue o filtro.
 - **Exportação:** idioma pt/en; nome sugerido `CT2_Integridade_<AAAA-MM>_<data da execução>.xlsx` (com mais de um mês,
   `<AAAA-MM>_a_<AAAA-MM>`).
 - **Implementado na Fase 12:** os links do quadro levam a Exceções pelo código (testes de Erro e Alerta) ou à tabela do
@@ -820,6 +851,11 @@ Situação em 20/10/2026 (decisões na seção 13):
 
 ## 13. Decisões registradas
 
+- 22/12/2026 — Análise na tela e exportação da seleção, pedido do usuário: "relatórios de integridade exportados conforme
+  a seleção ou análise", para não depender de um Excel único, "trazendo as principais análises e conferências
+  diretamente pela tela do app. E o Excel para algo específico". Escolhido o pacote com a exportação da seleção
+  (seção 7.12), os totais da seleção, a visão por conta e a conclusão automática na tela (seção 9). As linhas do recorte
+  saem como valores; a planilha completa por fórmulas continua disponível. Nenhum teste nem critério contábil mudou.
 - 01/12/2026 — Conta fora do plano de contas (C6), pedido do usuário: a conta da extração que não está no plano deve
   ser alerta, "pois ou o plano de contas está desatualizado, ou houve um lançamento em conta inválida" (no caso real
   analisado, a segunda hipótese).
