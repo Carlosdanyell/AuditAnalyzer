@@ -1,23 +1,22 @@
 /**
  * Screens of the Conciliador after the analysis (Phase 15, step 5; section 9 of docs/REGRAS_CONCILIADOR.md): the
- * Leitura, the Visão geral, the list of the Análise, the side panel of an account, Justificativas, the key figures and the
- * rail, rendered as static markup over a synthetic session (tests/synthetic/reconciliationSession.ts), and the pure
+ * Leitura, the Contas, the list of the Tabelas, the side panel of an account with its justification and the key
+ * figures, rendered as static markup over a synthetic session (tests/synthetic/reconciliationSession.ts), and the pure
  * helpers (board of invariants, codes of the Análise, chip of the table, stored justifications).
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { railViews } from '../../src/app/rail';
 import { reconciliationFigures } from '../../src/app/modules/reconciliation/figures';
 import { ConcAccountDetailView, accountTitle } from '../../src/app/modules/reconciliation/ConcAccountPanel';
 import { concAnalysisTests } from '../../src/app/modules/reconciliation/analysisTests';
 import { TestFilter, testGroups, testName } from '../../src/components/AnalysisLayout';
-import { ConcJustificationsView } from '../../src/app/modules/reconciliation/ConcJustificationsView';
+import { ConcJustification, justificationState } from '../../src/app/modules/reconciliation/ConcJustification';
+import { clearDrafts, setDraft } from '../../src/app/drafts';
 import { ConcPanelView } from '../../src/app/modules/reconciliation/ConcPanelView';
 import { ConcReconciliationView, invariantBoard } from '../../src/app/modules/reconciliation/ConcReconciliationView';
 import { concExportContent, concExportJustifications, concFilterText } from '../../src/app/modules/reconciliation/ReconciliationWorkspace';
 import { readStoredJustifications, reconciliationJustificationKey, storedJustifications, type ReconciliationJustification } from '../../src/app/reconciliationJustificationStore';
 import { reconciliationModule } from '../../src/modules/reconciliation/module';
-import type { AvailableModule } from '../../src/modules/types';
 import type { ReconciliationAccountDetail, ReconciliationReconciliation, ReconciliationSummary } from '../../src/shared/modules/reconciliation';
 import { reconciliationWorker } from '../../src/worker/modules/reconciliation';
 import type { ModuleSession } from '../../src/worker/modules/types';
@@ -73,10 +72,10 @@ describe('Reconciliação de leitura', () => {
   });
 });
 
-describe('Visão geral and Análise', () => {
+describe('Contas and Tabelas', () => {
   it('one row per account; each number is a button that names the account', async () => {
     const { summary } = await session();
-    const html = renderToStaticMarkup(<ConcPanelView summary={summary} onOpenTable={noop} onOpenAccount={noop} />);
+    const html = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={new Map()} onOpenTable={noop} onOpenAccount={noop} />);
     const names = buttons(html);
     for (const a of summary.accounts) {
       expect(html).toContain(a.tickMark);
@@ -136,24 +135,42 @@ describe('side panel of an account', () => {
   });
 });
 
-describe('Justificativas', () => {
-  it('free text per account; the list of the workpaper situations only with workpaperStatuses; the suggestion read-only', async () => {
-    const plain = await session();
-    const without = renderToStaticMarkup(<ConcJustificationsView summary={plain.summary} justifications={new Map()} loaded onSave={async () => true} onOpenAccount={noop} />);
+describe('justification of an account', () => {
+  it('free text in the detail of the account; the situations of the workpaper only with workpaperStatuses, never chosen by the module', async () => {
+    const row = { account: '9.9.1.0.10.01' };
+    const props = { row, period: '202610', loaded: true, onSave: async () => true };
+    const without = renderToStaticMarkup(<ConcJustification {...props} statuses={[]} saved={null} />);
     expect(without).toContain('Justificativa da conta 9.9.1.0.10.01');
     expect(without).not.toContain('Situação no papel de trabalho');
-    expect(without).toContain('Situação sugerida pelo módulo');
 
     const { summary } = await session(true);
-    const saved: ReconciliationJustification = { period: summary.period, account: '9.9.1.0.10.01', text: 'Verba lançada à mão, conferida.', status: 'Conciliado', updatedAt: 1 };
-    const map = new Map([[reconciliationJustificationKey(saved.period, saved.account), saved]]);
-    const html = renderToStaticMarkup(<ConcJustificationsView summary={summary} justifications={map} loaded onSave={async () => true} onOpenAccount={noop} />);
-    expect(html).toContain('Situação no papel de trabalho da conta 9.9.1.0.10.01');
+    const none = renderToStaticMarkup(<ConcJustification {...props} statuses={summary.workpaperStatuses} saved={null} />);
+    expect(none).toContain('<option value="" selected="">');
+    const saved: ReconciliationJustification = { period: summary.period, account: row.account, text: 'Verba lançada à mão, conferida.', status: 'Conciliado', updatedAt: 1 };
+    const html = renderToStaticMarkup(<ConcJustification {...props} statuses={summary.workpaperStatuses} saved={saved} />);
     expect(html).toContain('Verba lançada à mão, conferida.');
     expect(html).toMatch(/<option value="Conciliado" selected="">Conciliado<\/option>/);
-    // The module never chooses: the other accounts start with no situation.
-    expect((html.match(/<option value="" selected="">/g) ?? []).length).toBe(summary.accounts.length - 1);
     for (const b of buttons(html)) expect(b).not.toMatch(E2E_WORDS);
+  });
+
+  it('the table of accounts says which are justified and which have a text not saved, and the draft comes back', async () => {
+    const { summary } = await session();
+    const [first, second] = summary.accounts;
+    const saved: ReconciliationJustification = { period: summary.period, account: first!.account, text: 'ok', status: null, updatedAt: 1 };
+    const map = new Map([[reconciliationJustificationKey(saved.period, saved.account), saved]]);
+    setDraft(`conc|${summary.period}|${second!.account}`, { text: 'pela metade', extra: '' }, { text: '', extra: '' });
+    try {
+      expect(summary.accounts.map((a) => justificationState(summary, a.account, map))).toEqual(['saved', 'draft', 'none']);
+      const html = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={map} onOpenTable={noop} onOpenAccount={noop} />);
+      expect(html).toContain('Justificada');
+      expect(html).toContain('Não salva');
+      expect(buttons(html)).toContain(`Justificar a conta ${summary.accounts[2]!.account}`);
+      const editor = renderToStaticMarkup(<ConcJustification row={second!} period={summary.period} statuses={[]} saved={null} loaded onSave={async () => true} />);
+      expect(editor).toContain('pela metade');
+      expect(editor).toContain('Alterações não salvas.');
+    } finally {
+      clearDrafts();
+    }
   });
 
   it('stored value: versioned, keyed by competence and account, malformed items ignored', () => {
@@ -168,9 +185,8 @@ describe('Justificativas', () => {
   });
 });
 
-describe('rail and key figures', () => {
-  it('every view of the platform; seven key figures', async () => {
-    expect(railViews(reconciliationModule as unknown as AvailableModule).map((v) => v.id)).toEqual(['reading', 'overview', 'analysis', 'justifications', 'export']);
+describe('key figures', () => {
+  it('seven key figures', async () => {
     const { reconciliation, summary } = await session();
     const figures = reconciliationFigures(reconciliation, summary, 0);
     expect(figures.map((f) => [f.label, f.value])).toEqual([

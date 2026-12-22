@@ -14,6 +14,54 @@ export interface ResultItem extends AnalysisTest {
   onOpen: (() => void) | null;
 }
 
+/** One of the few figures shown large at the top of the result. */
+export interface ResultHighlight {
+  key: string;
+  label: string;
+  /** The number as shown; "—" when the test did not run. */
+  value: string;
+  /** Under the label: the code of the test, or why it did not run. */
+  sub?: string;
+  /** Colour of the number when there is something to see. */
+  tone?: 'error' | 'warning' | undefined;
+  description: string;
+  /** Accessible name of the button. */
+  name: string;
+  /** Opens the Análise filtered by the test; null when there is nothing to open. */
+  onOpen: (() => void) | null;
+}
+
+/** The highlight of a Visão geral: what to look at first, before the tests by level. */
+export function ResultHighlights({ items, label }: { items: readonly ResultHighlight[]; label: string }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className={styles.highlights} aria-label={label}>
+      {items.map((h) => {
+        const body = (
+          <>
+            <strong>{h.value}</strong>
+            <span>{h.label}</span>
+            {h.sub && <code>{h.sub}</code>}
+          </>
+        );
+        return (
+          <li key={h.key} data-tone={h.tone}>
+            {h.onOpen ? (
+              <button type="button" className={styles.highlight} aria-label={h.name} title={h.description} onClick={h.onOpen}>
+                {body}
+              </button>
+            ) : (
+              <span className={styles.highlight} title={h.description}>
+                {body}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ResultLevels({ items, empty }: { items: readonly ResultItem[]; empty: string }) {
   const { groups } = testGroups(items);
   const main = groups.filter((g) => g.level !== 'info');

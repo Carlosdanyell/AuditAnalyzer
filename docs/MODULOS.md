@@ -95,7 +95,8 @@ interface AvailableModule<C> {
   accepts: { extensions: readonly string[]; maxFiles: number }
          | { extensions: 'any'; hint: string; maxFiles: number };   // Fase 15: qualquer arquivo, decidido pelo conteúdo
   helpAnchor: string;                                   // public/ajuda.html#<anchor>
-  features: { overview; analysis; justifications; export: boolean };   // visões além da Leitura (revisão de 25/11/2026)
+  views: readonly ToolView[];                           // visões, na ordem do trilho (21/12/2026; antes, features)
+  landing: View;                                        // onde a análise pronta abre
   config: { defaults(): C; read(input: unknown): ModuleConfigRead<C>; saved: boolean };   // read: ok com warnings? (Fase 15)
   notReady?(config: C): string | null;                  // Fase 15: o que falta na configuração para Analisar (dica), ou null
   detect(sheets: SheetSample[], config: C): 'match' | 'maybe' | 'no';   // Fase 9; nunca bloqueia
@@ -280,6 +281,30 @@ interface ModuleSession {                               // objeto novo a cada in
     dos outros módulos inalterada;
   - ícone `accounts` (hierarquia) no `ModuleIcon`.
 
+- **Fluxo por ferramenta (decisão do usuário de 21/12/2026: "nem todas as ferramentas devem ter a mesma sequência de
+  módulos ou navegações"):** substitui, onde diferem, as revisões de 25 e 26/11/2026. Mudanças do contrato:
+  - `features` sai do descritor; entram `views` (`ToolView[]`: papel `id`, nome `label`, ícone, dica e `wide`, na ordem do
+    trilho; a primeira é sempre a leitura) e `landing` (a visão em que a análise pronta abre). `landingView`
+    (`src/app/rail.ts`) abre na leitura quando alguma verificação não passou; observações da leitura (coluna opcional
+    ausente, plano de contas não carregado) não seguram o usuário nela.
+
+    | Ferramenta | Visões | Abre em |
+    |---|---|---|
+    | Log de auditoria | Leitura · Visão geral · Análise · Justificativas · Exportação | Visão geral |
+    | Integridade da CT2 | Leitura · Visão geral · Análise · Exportação | Visão geral |
+    | Conciliador | Leitura · Contas · Tabelas · Exportação | Contas |
+    | Plano de contas | Resultado · Contas | Resultado |
+
+  - Diferenças que são de propósito: Justificativas é visão só no Log de auditoria (lista grande, trabalhada em
+    sequência); no Conciliador ela fica no detalhe da conta (poucas contas, cada uma com a sua ponte). "Parâmetros" só na
+    CT2; Geral/Segregado e Escopo só no Log de auditoria; Plano de contas sem Exportação (nada a escolher).
+  - Comando `logDocument` (opcional, só o CFGR700; `ModuleSession.logDocument(scope, index)`, `LogDocumentDetail`): o
+    documento de uma linha para o painel lateral. `page` devolve o índice do documento de cada linha em `documents`;
+    `fields` recebe também o escopo e o CFGR700 passa a oferecê-lo (filtro avançado).
+  - Componentes comuns novos: `ResultHighlights` (os números de destaque do resultado), `ScrollBox` (tabela larga que
+    rola dentro do cartão e só então entra na ordem do teclado), `ConfirmDialog`/`useConfirm`, rascunhos
+    (`src/app/drafts.ts`, só em memória) e histórico do navegador (`src/app/useHistory.ts`).
+
 ## 4. Tela
 
 - **Início da plataforma (Ferramentas):** um ladrilho de aplicativo por módulo (`src/components/ToolHome.tsx`, desde
@@ -287,14 +312,14 @@ interface ModuleSession {                               // objeto novo a cada in
   pequeno do manual; `highlights` e `input` ficam no descritor, fora do ladrilho); o cartão abre o espaço de trabalho do módulo. O acento do cartão vem do descritor
   (`accent`, uma das cores da plataforma, nunca vermelho), sem comparar ids de módulo. A última usada (chave `lastModule` do store `config`, gravada ao clicar em Analisar) e
   a análise aberta são marcadas na linha. Voltar às Ferramentas mantém a análise; abrir outro módulo a encerra.
-- No espaço de trabalho o fluxo é o mesmo para todos: Arquivos → Processamento → Leitura → (visões que o módulo
-  oferece: Visão geral, Análise, Justificativas, Exportação). A trilha no topo mostra "Ferramentas › módulo | arquivos"; o trilho à esquerda mostra só as visões
+- No espaço de trabalho: Arquivos → Processamento → visões do módulo, na sequência que ele declara (`views`), abrindo em
+  `landing` (ou na leitura, com verificação que não passou). A trilha no topo mostra "Ferramentas › módulo | arquivos"; o trilho à esquerda mostra só as visões
   oferecidas. Com a análise pronta, a faixa de indicadores-chave vem da função do módulo achada pelo descritor em
   `figuresOf` (`src/app/moduleViews.tsx`; contrato `KeyFigures` em `src/app/modules/workspace.ts`).
 - **Uma ferramenta nova na tela** precisa de: código curto (`shortTitle`, 2 a 8 maiúsculas, algarismos ou hífen, para
   caber no trilho de 100 px; testado em `moduleRegistry.test.ts`), título, descrição (uma frase), destaques e arquivo
   esperado (curto, em formato de linha) para o cartão do início, a seção do manual (`helpAnchor`), as visões que
-  oferece (`features`) e, com a análise pronta, até sete indicadores-chave (`KeyFigures`). Cores, fontes, logo e
+  oferece (`views`, com nomes pela tarefa da ferramenta, e `landing`) e, com a análise pronta, até sete indicadores-chave (`KeyFigures`). Cores, fontes, logo e
   componentes são os da plataforma: a ferramenta não traz marca própria (o `accent` só escolhe uma das cores da
   plataforma).
 - Se `detect` disser `no` para o arquivo solto e outro módulo disser `match`, a tela avisa ("Este arquivo parece ser

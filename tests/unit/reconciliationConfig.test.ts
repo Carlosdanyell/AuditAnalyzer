@@ -112,7 +112,7 @@ describe('profile file (import and export)', () => {
     expect(paths(file((f) => void (f.extra = 1)))).toEqual(['']);
     expect(paths(file((f) => void (f.accounts[0]!.verbas = [])))).toEqual(['accounts.0']);
     expect(paths('x')).toEqual(['']);
-    expect(errorsOf(file((f) => void (f.extra = 1)))[0]!.message).toBe('Chave(s) desconhecida(s): extra.');
+    expect(errorsOf(file((f) => void (f.extra = 1)))[0]!.message).toBe('Chave desconhecida: extra.');
   });
 
   it('checks the types: modes, sides, signs, columns, scope and the search limit', () => {

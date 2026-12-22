@@ -9,12 +9,15 @@ import { ct2IntegrityModule } from '../modules/ct2Integrity/module';
 import { reconciliationModule } from '../modules/reconciliation/module';
 import { chartOfAccountsModule } from '../modules/chartOfAccounts/module';
 import type { AvailableModule } from '../modules/types';
+import type { ModuleReconciliation, ModuleSummary } from '../shared/protocol';
+import type { WorkerClient } from './workerClient';
 import { Cfgr700Workspace } from './modules/cfgr700/Cfgr700Workspace';
 import { cfgr700Figures } from './modules/cfgr700/figures';
 import { Ct2Workspace } from './modules/ct2Integrity/Ct2Workspace';
 import { ct2Figures } from './modules/ct2Integrity/figures';
 import { ReconciliationWorkspace } from './modules/reconciliation/ReconciliationWorkspace';
 import { reconciliationFigures } from './modules/reconciliation/figures';
+import { ChartDownload } from './modules/chartOfAccounts/ChartDownload';
 import { ChartWorkspace } from './modules/chartOfAccounts/ChartWorkspace';
 import { chartFigures } from './modules/chartOfAccounts/figures';
 import type { KeyFigures, WorkspaceProps } from './modules/workspace';
@@ -58,6 +61,8 @@ export interface ModuleConfigViewProps<C> {
   canReprocess: boolean;
   onReprocess: () => void;
   onClose: () => void;
+  /** Whether the draft has something not saved, so leaving the screen asks first. */
+  onDirty: (dirty: boolean) => void;
 }
 
 type AnyConfigView = ComponentType<ModuleConfigViewProps<unknown>>;
@@ -71,4 +76,20 @@ const CONFIG_VIEWS = new Map<AvailableModule, AnyConfigView>([entry(ct2Integrity
 /** The configuration screen of a module saved apart from the CFGR700 one; null when it has none. */
 export function configViewOf(module: AvailableModule): AnyConfigView | null {
   return CONFIG_VIEWS.get(module) ?? null;
+}
+
+/** What the action of a tool at the top of the screen receives. */
+export interface TopActionProps {
+  client: WorkerClient;
+  reconciliation: ModuleReconciliation;
+  summary: ModuleSummary | null;
+  /** Changes with each new analysis. */
+  analysisId: number;
+}
+
+const TOP_ACTIONS = new Map<AvailableModule, ComponentType<TopActionProps>>([[chartOfAccountsModule as unknown as AvailableModule, ChartDownload]]);
+
+/** The action of a tool that generates its workbook at once, without an Exportação view; null for the others. */
+export function topActionOf(module: AvailableModule): ComponentType<TopActionProps> | null {
+  return TOP_ACTIONS.get(module) ?? null;
 }

@@ -1,16 +1,18 @@
 /**
- * Visão geral of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 9): one row per account of the profile — tick mark,
+ * Contas of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 9): one row per account of the profile — tick mark,
  * account, name, pattern, expected, ledger balance (real, pre-entry, combined), difference, suggested situation and
  * settlement of the opening balance. Each number opens the table behind it (its sum is that number): the expected the
  * Folha of the account, the balances the Razão from the opening of the competence, the settlement its lines; the
  * difference opens the side panel with the bridge. No filter by value: a difference of R$ 0,01 shows like any other.
- * Under it (26/11/2026), the findings by severity: each code opens the Análise with Achados filtered by it.
+ * The justification of an account is written in its side panel; the last column says whether it has one (21/12/2026).
+ * Under the accounts (26/11/2026), the findings by severity: each code opens the Tabelas with Achados filtered by it.
  */
+import { ScrollBox } from '../../../components/ScrollBox';
 import { ResultLevels } from '../../../components/AnalysisResult';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatDay, formatInteger } from '../../../shared/format';
+import { count, formatDay, formatInteger } from '../../../shared/format';
 import {
   LEDGER_BALANCE_TYPE_LABELS,
   SETTLEMENT_SITUATION_LABELS,
@@ -20,7 +22,9 @@ import {
   type ReconciliationTableFilter,
   type ReconciliationTableId,
 } from '../../../shared/modules/reconciliation';
+import { reconciliationJustificationKey, type ReconciliationJustification } from '../../reconciliationJustificationStore';
 import { concAnalysisTests } from './analysisTests';
+import { justificationState, type JustificationState } from './ConcJustification';
 import { competenceText, money } from './labels';
 import { More } from '../../../components/More';
 import styles from './ConcScreens.module.css';
@@ -29,8 +33,8 @@ export type OpenTable = (table: ReconciliationTableId, conc: ReconciliationTable
 
 const n = formatInteger;
 
-/** Tone of the suggested situation: red only for an integration error (the red marks findings). */
-const SITUATION_TONE = { noDifference: ui.ok, noDifferenceCheckAlerts: ui.warn, differenceExplained: ui.warn, differenceToCheck: ui.warn, integrationError: ui.error } as const;
+/** Tone of the suggested situation: green without difference (a mark names the alerts to check), amber with one; red only for an integration error (the red marks findings). */
+const SITUATION_TONE = { noDifference: ui.ok, noDifferenceCheckAlerts: ui.ok, differenceExplained: ui.warn, differenceToCheck: ui.warn, integrationError: ui.error } as const;
 
 export function BlockingNotice({ blocking }: { blocking: number }) {
   if (blocking === 0) return null;
@@ -38,7 +42,7 @@ export function BlockingNotice({ blocking }: { blocking: number }) {
     <p className={cx(ui.alert, ui.error, styles.banner)} role="alert">
       <Icon name="xCircle" />
       <span>
-        {n(blocking)} verificação(ões) bloqueante(s) falhou(aram) na leitura: confira a Leitura antes de usar estes números. A planilha exigirá confirmação explícita.
+        {count(blocking, 'verificação bloqueante falhou', 'verificações bloqueantes falharam')} na leitura: confira a Leitura antes de usar estes números. A planilha exigirá confirmação explícita.
       </span>
     </p>
   );
@@ -57,7 +61,17 @@ function Amount({ value, label, onClick }: { value: number | null; label: string
 /** Decision of 11/12/2026: one account at a time; an account of the profile without a ledger in the session is not listed. */
 const inSession = (a: ReconciliationSummary['accounts'][number]) => a.status !== 'notInLedger';
 
-export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary: ReconciliationSummary; onOpenTable: OpenTable; onOpenAccount: (index: number) => void }) {
+export function ConcPanelView({
+  summary,
+  justifications,
+  onOpenTable,
+  onOpenAccount,
+}: {
+  summary: ReconciliationSummary;
+  justifications: ReadonlyMap<string, ReconciliationJustification>;
+  onOpenTable: OpenTable;
+  onOpenAccount: (index: number) => void;
+}) {
   const preEntry = summary.accounts.some((a) => a.balancePreEntry !== null);
   return (
     <div className={styles.view}>
@@ -76,9 +90,9 @@ export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary
         </div>
         <More>
           Valores na natureza de cada conta. Diferença = esperado − saldo contábil (suporte − contábil); qualquer diferença aparece, a partir de R$ 0,01. Cada número abre a
-          tabela que o compõe; a diferença abre a ponte da conta.
+          tabela que o compõe; a diferença abre a conta, com a ponte e a justificativa.
         </More>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={cx(ui.table, styles.accounts)} aria-label="Contas do perfil">
             <thead>
               <tr>
@@ -94,22 +108,23 @@ export function ConcPanelView({ summary, onOpenTable, onOpenAccount }: { summary
                 <th>Situação sugerida</th>
                 <th>Baixa do saldo anterior</th>
                 <th>Achados</th>
+                <th>Justificativa</th>
               </tr>
             </thead>
             <tbody>
               {summary.accounts.filter(inSession).map((a) => (
-                <AccountRow key={a.index} row={a} preEntry={preEntry} onOpenTable={onOpenTable} onOpenAccount={onOpenAccount} />
+                <AccountRow key={a.index} row={a} preEntry={preEntry} justification={justificationState(summary, a.account, justifications)} status={justifications.get(reconciliationJustificationKey(summary.period, a.account))?.status ?? null} onOpenTable={onOpenTable} onOpenAccount={onOpenAccount} />
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         {summary.notLoaded.length > 0 && (
           <p className={ui.note}>
             {summary.notLoaded.length === 1 ? 'Conta do perfil sem razão nesta sessão, fora desta conciliação' : `${summary.notLoaded.length} contas do perfil sem razão nesta sessão, fora desta conciliação`}:{' '}
             {summary.notLoaded.join(', ')}.
           </p>
         )}
-        {summary.workpaperStatuses.length > 0 && <p className={ui.note}>A situação do seu papel de trabalho é escolhida em Justificativas; a situação sugerida é só uma indicação.</p>}
+        {summary.workpaperStatuses.length > 0 && <p className={ui.note}>A situação do seu papel de trabalho é escolhida no detalhe da conta, com a justificativa; a situação sugerida é só uma indicação.</p>}
       </section>
       <Findings summary={summary} onOpenTable={onOpenTable} />
     </div>
@@ -130,7 +145,7 @@ function Findings({ summary, onOpenTable }: { summary: ReconciliationSummary; on
           Achados por gravidade
         </h2>
         <span className={ui.muted}>
-          {n(found)} código(s) com ocorrência · {n(tests.length - found)} sem ocorrência
+          {count(found, 'código', 'códigos')} com ocorrência · {n(tests.length - found)} sem ocorrência
         </span>
       </div>
       <ResultLevels items={tests.map((t) => ({ ...t, onOpen: () => onOpenTable('concFindings', { code: t.key }) }))} empty="Nenhum erro ou alerta na competência." />
@@ -138,7 +153,31 @@ function Findings({ summary, onOpenTable }: { summary: ReconciliationSummary; on
   );
 }
 
-function AccountRow({ row: a, preEntry, onOpenTable, onOpenAccount }: { row: ReconciliationAccountRow; preEntry: boolean; onOpenTable: OpenTable; onOpenAccount: (index: number) => void }) {
+function AccountRow({
+  row: a,
+  preEntry,
+  justification,
+  status,
+  onOpenTable,
+  onOpenAccount,
+}: {
+  row: ReconciliationAccountRow;
+  preEntry: boolean;
+  justification: JustificationState;
+  /** Situation of the workpaper chosen by the user. */
+  status: string | null;
+  onOpenTable: OpenTable;
+  onOpenAccount: (index: number) => void;
+}) {
+  const justify = (
+    <td className={styles.left}>
+      {justification === 'saved' && <span className={cx(ui.pill, ui.ok)}>{status ?? 'Justificada'}</span>}
+      {justification === 'draft' && <span className={cx(ui.pill, ui.warn)}>Não salva</span>}{' '}
+      <button type="button" className={ui.link} aria-label={`${justification === 'none' ? 'Justificar' : 'Editar'} a conta ${a.account}`} onClick={() => onOpenAccount(a.index)}>
+        {justification === 'none' ? 'Justificar' : 'Editar'}
+      </button>
+    </td>
+  );
   const head = (
     <>
       <td className={styles.mono}>{a.tickMark}</td>
@@ -162,6 +201,7 @@ function AccountRow({ row: a, preEntry, onOpenTable, onOpenAccount }: { row: Rec
         <td colSpan={preEntry ? 8 : 7} className={cx(styles.left, styles.reason)}>
           {a.reason}
         </td>
+        {justify}
       </tr>
     );
   }
@@ -188,7 +228,7 @@ function AccountRow({ row: a, preEntry, onOpenTable, onOpenAccount }: { row: Rec
       <td>
         <Amount value={a.difference} label={`Diferença ${of}`} onClick={() => onOpenAccount(a.index)} />
       </td>
-      <td className={styles.left}>{a.situation && <span className={cx(ui.pill, SITUATION_TONE[a.situation])}>{SUGGESTED_SITUATION_LABELS[a.situation]}</span>}</td>
+      <td className={styles.left}>{a.situation && <span className={cx(ui.pill, SITUATION_TONE[a.situation])}>{a.situation === 'noDifferenceCheckAlerts' && <Icon name="alert" size={13} />}{SUGGESTED_SITUATION_LABELS[a.situation]}</span>}</td>
       <td className={styles.left}>
         {a.settlement && (
           <>
@@ -196,7 +236,7 @@ function AccountRow({ row: a, preEntry, onOpenTable, onOpenAccount }: { row: Rec
             {a.settlement.lines > 0 && (
               <>
                 {' · '}
-                <button type="button" className={cx(ui.numLink, styles.mono)} aria-label={`Baixa do saldo anterior ${of}: ${money(a.settlement.amount)} em ${a.settlement.lines} lançamento(s)`} onClick={() => onOpenTable('concLedger', { account: a.index, settled: true })}>
+                <button type="button" className={cx(ui.numLink, styles.mono)} aria-label={`Baixa do saldo anterior ${of}: ${money(a.settlement.amount)} em ${count(a.settlement.lines, 'lançamento', 'lançamentos')}`} onClick={() => onOpenTable('concLedger', { account: a.index, settled: true })}>
                   {money(a.settlement.amount)}
                 </button>
               </>
@@ -210,13 +250,14 @@ function AccountRow({ row: a, preEntry, onOpenTable, onOpenAccount }: { row: Rec
         ) : (
           <button type="button" className={ui.numLink} aria-label={`Achados ${of}: ${total}`} onClick={() => onOpenTable('concFindings', { account: a.index })}>
             <span className={styles.counts}>
-              {a.findings.error > 0 && <span className={cx(ui.pill, ui.error)}>{n(a.findings.error)} erro(s)</span>}
-              {a.findings.warning > 0 && <span className={cx(ui.pill, ui.warn)}>{n(a.findings.warning)} alerta(s)</span>}
+              {a.findings.error > 0 && <span className={cx(ui.pill, ui.error)}>{count(a.findings.error, 'erro', 'erros')}</span>}
+              {a.findings.warning > 0 && <span className={cx(ui.pill, ui.warn)}>{count(a.findings.warning, 'alerta', 'alertas')}</span>}
               {a.findings.info > 0 && <span className={cx(ui.pill, ui.neutral)}>{n(a.findings.info)} info</span>}
             </span>
           </button>
         )}
       </td>
+      {justify}
     </tr>
   );
 }

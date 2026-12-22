@@ -4,13 +4,12 @@
  * Services of the platform that only one module uses are grouped under its name.
  */
 import type { AnalyzerConfig } from '../../config/schema';
-import type { AvailableModule } from '../../modules/types';
+import type { AvailableModule, View } from '../../modules/types';
 import type { Justification, ModuleReconciliation, ModuleSummary, PanelSettings } from '../../shared/protocol';
 import type { JustificationMeta } from '../justificationStore';
 import type { WorkerClient } from '../workerClient';
 
-/** The views of a tool (flow revision of 25/11/2026): Leitura, Visão geral, Análise, Justificativas and Exportação. */
-export type View = 'reading' | 'overview' | 'analysis' | 'justifications' | 'export';
+export type { View };
 
 /** Justifications and rules kept by the platform (IndexedDB, backup) that the CFGR700 workspace uses. */
 export interface Cfgr700Services {

@@ -1,9 +1,10 @@
 /**
- * Visão geral of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), in the manner of the CT2 one: the key
- * figures, the accounts by level and by SPED nature (synthetic × analytic) and the largest groups of the first two
- * levels. Every number opens the table with exactly those accounts; a group opens its account in the side panel.
- * Everything comes from the summary of the analysis (no query).
+ * Totals of the Resultado of the Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md, section 7): the accounts by level and
+ * by SPED nature (synthetic × analytic), the largest groups of the first two levels and the totals that are not in the
+ * strip under the header. Every number opens the table with exactly those accounts; a group opens its account in the
+ * side panel. Everything comes from the summary of the analysis (no query).
  */
+import { ScrollBox } from '../../../components/ScrollBox';
 import { cx } from '../../../components/cx';
 import { Icon } from '../../../components/Icon';
 import ui from '../../../components/ui.module.css';
@@ -83,30 +84,7 @@ function KindBars({ items }: { items: { key: string; label: string; total: numbe
 export function ChartPanelView({ summary: s, onOpenTable, onOpenAccount }: Props) {
   const accounts = (filter: ChartTableFilter) => () => onOpenTable('chartAccounts', filter);
   return (
-    <div className={cx(styles.view, ui.stagger)}>
-      <section className={ui.card} aria-labelledby="chart-indicators">
-        <h2 className={ui.cardTitle} id="chart-indicators">
-          <span className={ui.cardIcon}>
-            <Icon name="panel" />
-          </span>
-          Indicadores do plano
-        </h2>
-        <dl className={styles.stats}>
-          <Stat label="Contas (CT1)" value={s.accounts} onOpen={accounts({})} />
-          <Stat label="Sintéticas" value={s.synthetic} onOpen={accounts({ kind: 'synthetic' })} />
-          <Stat label="Analíticas" value={s.analytic} onOpen={accounts({ kind: 'analytic' })} />
-          {s.otherClass > 0 && <Stat label="Tipo fora do domínio" value={s.otherClass} onOpen={accounts({ kind: 'other' })} />}
-          <Stat label="Bloqueadas" value={s.blocked} onOpen={accounts({ blocked: true })} />
-          <Stat label="Ativas" value={s.active} onOpen={accounts({ blocked: false })} />
-          <Stat label="Com conta referencial" value={s.withReference} onOpen={accounts({ linked: true })} />
-          <Stat label="Sem conta referencial" value={s.accounts - s.withReference} onOpen={accounts({ linked: false })} />
-          <Stat label="Registros CVD" value={s.cvdRecords} onOpen={() => onOpenTable('chartCvd', {})} />
-          <Stat label="Devedoras" value={s.debit} />
-          <Stat label="Credoras" value={s.credit} />
-          <Stat label="Com descrição complementar" value={s.withComplement} />
-        </dl>
-      </section>
-
+    <div className={styles.view}>
       <div className={styles.sides}>
         <section className={ui.card} aria-labelledby="chart-levels">
           <div className={ui.cardHead}>
@@ -181,7 +159,7 @@ export function ChartPanelView({ summary: s, onOpenTable, onOpenAccount }: Props
               Maiores grupos (níveis 1 e 2)
             </h2>
           </div>
-          <div className={ui.scroll}>
+          <ScrollBox>
             <table className={ui.table}>
               <thead>
                 <tr>
@@ -217,9 +195,27 @@ export function ChartPanelView({ summary: s, onOpenTable, onOpenAccount }: Props
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
         </section>
       )}
+
+      <section className={ui.card} aria-labelledby="chart-indicators">
+        <h2 className={ui.cardTitle} id="chart-indicators">
+          <span className={ui.cardIcon}>
+            <Icon name="panel" />
+          </span>
+          Outros totais
+        </h2>
+        <dl className={styles.stats}>
+          {s.otherClass > 0 && <Stat label="Tipo fora do domínio" value={s.otherClass} onOpen={accounts({ kind: 'other' })} />}
+          <Stat label="Ativas" value={s.active} onOpen={accounts({ blocked: false })} />
+          <Stat label="Com conta referencial" value={s.withReference} onOpen={accounts({ linked: true })} />
+          <Stat label="Sem conta referencial" value={s.accounts - s.withReference} onOpen={accounts({ linked: false })} />
+          <Stat label="Devedoras" value={s.debit} />
+          <Stat label="Credoras" value={s.credit} />
+          <Stat label="Com descrição complementar" value={s.withComplement} />
+        </dl>
+      </section>
     </div>
   );
 }

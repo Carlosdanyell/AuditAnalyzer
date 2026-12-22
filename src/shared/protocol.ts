@@ -10,6 +10,7 @@ import type { ModuleId } from './modules';
 import type {
   Justification,
   JustificationImportPreview,
+  LogDocumentDetail,
   PanelData,
   PanelSettings,
   PipelineStage,
@@ -195,9 +196,11 @@ export type Command =
   /** The tests with their rows in each table under the common filter (CT2, Análise: the list and the Teste filter). */
   | { type: 'tests'; requestId: number; filter: Ct2Filter; advanced?: Ct2AdvancedOn[] }
   /** The columns of a table for the advanced filter and, with `column`, the distinct values of that column. */
-  | { type: 'fields'; requestId: number; table: AnyTableId; column?: string }
+  | { type: 'fields'; requestId: number; table: AnyTableId; column?: string; scope?: number }
   /** Every line of a document block's key, in each segment (CT2, side panel). */
   | { type: 'document'; requestId: number; index: number }
+  /** A document of the log in detail (CFGR700, side panel): values, history, lines and its justifications. */
+  | { type: 'logDocument'; requestId: number; scope: number; index: number }
   /** Reapplies the analysis with the parameters informed (validated by the module), without reading the files again. */
   | { type: 'analyze'; requestId: number; parameters: unknown }
   /** An account of the profile in detail (Conciliador, side panel): criterion, bridge, settlement, text of the criterion. */
@@ -231,6 +234,7 @@ export type WorkerEvent =
   | { type: 'tests'; requestId: number; data: Ct2TestsData }
   | { type: 'fields'; requestId: number; data: TableFields }
   | { type: 'document'; requestId: number; data: Ct2DocumentDetail }
+  | { type: 'logDocument'; requestId: number; data: LogDocumentDetail }
   | { type: 'account'; requestId: number; data: ReconciliationAccountDetail }
   | { type: 'chartAccount'; requestId: number; data: ChartAccountDetail }
   | { type: 'exported'; requestId: number; blob: Blob; fileName: string }

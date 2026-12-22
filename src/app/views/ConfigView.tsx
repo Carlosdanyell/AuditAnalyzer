@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SIGNAL_IDS, defaultConfig, type AnalyzerConfig } from '../../config/schema';
 import { configDiff, configHash, configToJson, readConfig, type ConfigIssue } from '../../shared/configTools';
-import { formatInteger } from '../../shared/format';
+import { count } from '../../shared/format';
 import { getIn, issuesAt, setIn, type Draft, type Json } from '../configEditor';
 import { downloadBlob } from '../download';
 import { Icon } from '../../components/Icon';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
-import { BUTTON, Field, IssueList, ListInput, MoneyInput, PRIMARY, Section, shown } from './configParts';
+import { BUTTON, Field, IssueList, ListInput, MoneyInput, PRIMARY, Section, shown, useUnsaved } from './configParts';
 import styles from './ConfigView.module.css';
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
   canReprocess: boolean;
   onReprocess: () => void;
   onClose: () => void;
+  /** Whether the draft has something not saved, so leaving the screen asks first. */
+  onDirty: (dirty: boolean) => void;
 }
 
 const toDraft = (c: AnalyzerConfig): Draft => structuredClone(c) as unknown as Draft;
@@ -33,7 +35,7 @@ const SIGNAL_ACTIONS: { value: string; label: string }[] = [
   { value: 'never', label: 'Nunca (informativo)' },
 ];
 
-export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose }: Props) {
+export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose, onDirty }: Props) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(config));
   const [message, setMessage] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const [hash, setHash] = useState('');
@@ -52,6 +54,7 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
   const read = useMemo(() => readConfig(draft), [draft]);
   const issues = read.ok ? [] : read.errors;
   const dirty = !same(draft, config);
+  useUnsaved(dirty || jsonText !== null, onDirty);
   const differences = useMemo(() => configDiff(config), [config]);
 
   const set = (path: string[], value: Json) => setDraft((d) => setIn(d, path, value));
@@ -68,7 +71,7 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
 
   async function save() {
     if (!read.ok) {
-      setMessage({ kind: 'error', text: `A configuração tem ${formatInteger(issues.length)} problema(s); corrija antes de salvar.` });
+      setMessage({ kind: 'error', text: `A configuração tem ${count(issues.length, 'problema', 'problemas')}; corrija antes de salvar.` });
       return;
     }
     const saved = await onSave(read.config);
@@ -99,7 +102,7 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
       kind: 'info',
       text:
         `Configuração de "${file.name}" carregada no rascunho${result.migratedFrom ? ` (convertida da versão ${result.migratedFrom})` : ''}. ` +
-        'Revise e clique em Salvar para usá-la.',
+        `${same(result.config.calendar.holidays, config.calendar.holidays) ? '' : 'Ela também troca os feriados da aba Geral. '}Revise e clique em Salvar para usá-la.`,
     });
   }
 
@@ -166,7 +169,7 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
           ) : (
             <strong className={cx(ui.pill, styles.statusChanged)}>
               <Icon name="pen" size={15} />
-              {formatInteger(differences.length)} diferença(s) em relação ao padrão CT2.
+              {count(differences.length, 'diferença', 'diferenças')} em relação ao padrão CT2.
             </strong>
           )}{' '}
           <span className={styles.hash} title="SHA-256 da configuração salva">
@@ -223,7 +226,8 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
             type="button"
             className={BUTTON}
             onClick={() => {
-              setDraft(toDraft(defaultConfig()));
+              // The holidays belong to the platform (Geral tab), not to these rules.
+              setDraft(toDraft({ ...defaultConfig(), calendar: config.calendar }));
               setJsonText(null);
               setMessage({ kind: 'info', text: 'Padrão CT2 carregado no rascunho. Clique em Salvar para usá-lo.' });
             }}
@@ -352,8 +356,7 @@ export function ConfigView({ config, onSave, analysisLoaded, needsReprocess, can
         ))}
       </Section>
 
-      <Section title="Calendário e atalhos de período" icon="calendar">
-        {field('Feriados (dd/mm/aaaa)', ['calendar', 'holidays'], listInput(['calendar', 'holidays'], 4), 'Não contam como dias úteis nas sinalizações. Valem para todas as análises.')}
+      <Section title="Atalhos de período" icon="calendar">
         {field('Atalhos de período', ['panel', 'periodPresets'], <PresetsInput value={value(['panel', 'periodPresets'])} onChange={(p) => set(['panel', 'periodPresets'], p)} />, 'Também editáveis na Visão geral.')}
       </Section>
 

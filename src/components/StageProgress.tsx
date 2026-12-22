@@ -1,7 +1,7 @@
 import { CFGR700_STEPS } from '../modules/cfgr700/module';
 import type { ProgressSteps } from '../modules/types';
 import type { Stage, WorkerEvent } from '../shared/protocol';
-import { formatBytes, formatDuration, formatInteger } from '../shared/format';
+import { agree, count, formatBytes, formatDuration, formatInteger } from '../shared/format';
 import { Icon } from './Icon';
 import { cx } from './cx';
 import ui from './ui.module.css';
@@ -53,7 +53,7 @@ export function StageProgress({ fileNames, progress, startedAt, stageStartedAt, 
         <div className={styles.headText}>
           <h2>Lendo e conferindo os arquivos</h2>
           <p className={styles.sub}>
-            {perFile ? `Arquivo ${fileIndex + 1} de ${fileNames.length}: ${fileNames[fileIndex] ?? ''}` : `${fileNames.length} arquivo(s) lido(s)`}
+            {perFile ? `Arquivo ${fileIndex + 1} de ${fileNames.length}: ${fileNames[fileIndex] ?? ''}` : count(fileNames.length, 'arquivo lido', 'arquivos lidos')}
             {' · '}decorrido {formatDuration(now - startedAt)}
           </p>
         </div>
@@ -128,7 +128,7 @@ function Detail({ progress, elapsed }: { progress: ProgressEvent; elapsed: numbe
   }
   return (
     <>
-      <span className={styles.message}>{message}</span>
+      <span className={styles.message}>{agree(message)}</span>
       {total > 0 && (
         <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}>
           <div style={{ transform: `scaleX(${fraction})` }} />

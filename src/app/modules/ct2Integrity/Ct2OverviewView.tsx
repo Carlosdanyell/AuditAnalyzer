@@ -9,12 +9,13 @@
  * filter. Values are never added across segments: without a segment chosen, the Débito options wait for one.
  */
 import { useEffect, useState } from 'react';
+import { ScrollBox } from '../../../components/ScrollBox';
 import { testName } from '../../../components/AnalysisLayout';
-import { ResultLevels } from '../../../components/AnalysisResult';
+import { ResultHighlights, ResultLevels } from '../../../components/AnalysisResult';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatCents, formatDay, formatInteger } from '../../../shared/format';
+import { count, formatCents, formatDay, formatInteger } from '../../../shared/format';
 import { CT2_ORIGINS, CT2_ORIGIN_LABEL, type Ct2Filter, type Ct2Overview, type Ct2PanelData, type Ct2TableFilter, type Ct2TableId, type Ct2TestsData } from '../../../shared/modules/ct2Integrity';
 import type { WorkerClient } from '../../workerClient';
 import { ct2AnalysisResult } from './analysisTests';
@@ -91,13 +92,13 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
         <dl className={styles.selection} aria-label="Na seleção">
           <dt>Na seleção</dt>
           <dd>
-            <span className={styles.mono}>{n(counts.entries)}</span> lançamento(s)
+            <span className={styles.mono}>{n(counts.entries)}</span> {counts.entries === 1 ? 'lançamento' : 'lançamentos'}
           </dd>
           <dd>
-            <SelectionNumber value={counts.documents} unit="documento(s)" name={`Documentos: ${n(counts.documents)}`} onOpen={counts.documents > 0 ? () => onOpenTable('ct2Documents', {}) : undefined} />
+            <SelectionNumber value={counts.documents} unit={counts.documents === 1 ? 'documento' : 'documentos'} name={`Documentos: ${n(counts.documents)}`} onOpen={counts.documents > 0 ? () => onOpenTable('ct2Documents', {}) : undefined} />
           </dd>
           <dd>
-            <SelectionNumber value={counts.batches} unit="lote(s)" name={`Lotes: ${n(counts.batches)}`} onOpen={batchesOpen && counts.batches > 0 ? () => onOpenTable('ct2Batches', {}) : undefined} />
+            <SelectionNumber value={counts.batches} unit={counts.batches === 1 ? 'lote' : 'lotes'} name={`Lotes: ${n(counts.batches)}`} onOpen={batchesOpen && counts.batches > 0 ? () => onOpenTable('ct2Batches', {}) : undefined} />
           </dd>
         </dl>
       )}
@@ -124,13 +125,13 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
                       type="button"
                       className={cx(styles.originButton, on && styles.barOn)}
                       aria-pressed={on}
-                      aria-label={`${CT2_ORIGIN_LABEL[o]}: ${n(value)} documento(s)`}
+                      aria-label={`${CT2_ORIGIN_LABEL[o]}: ${count(value, 'documento', 'documentos')}`}
                       onClick={() => onFilter(withFilter(filter, 'origins', on ? undefined : [o]))}
                     >
                       <span className={styles.swatch} data-origin={o} aria-hidden="true" />
                       <span>{CT2_ORIGIN_LABEL[o]}</span>
                       <strong>{n(value)}</strong>
-                      <span className={ui.muted}>{n(counts.origins[o].lines)} linha(s)</span>
+                      <span className={ui.muted}>{count(counts.origins[o].lines, 'linha', 'linhas')}</span>
                     </button>
                   </li>
                 );
@@ -178,7 +179,7 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
           </span>
           Valores por segmento
         </h2>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -199,9 +200,9 @@ export function Ct2OverviewView({ client, filter, onFilter, onOpenTable, onOpenT
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <p className={ui.note}>
-          <span className={styles.mono}>{n(counts.historyLines)}</span> linha(s) de histórico (Cont.Hist) só continuam o texto da linha anterior: não são lançamentos.
+          <span className={styles.mono}>{n(counts.historyLines)}</span> {counts.historyLines === 1 ? 'linha' : 'linhas'} de histórico (Cont.Hist): só continuação do texto da linha anterior, não lançamento.
         </p>
         <More>
           Lançamentos são as linhas com valor. Os valores ficam por tipo de saldo e moeda e nunca são somados entre
@@ -316,7 +317,7 @@ function Result({ tests, onOpenTest }: { tests: Ct2TestsData | null; onOpenTest:
         </h2>
         {result && (
           <span className={ui.muted}>
-            {n(found)} teste(s) com ocorrência{result.quiet > 0 && ` · ${n(result.quiet)} sem ocorrência`}
+            {count(found, 'teste', 'testes')} com ocorrência{result.quiet > 0 && ` · ${n(result.quiet)} sem ocorrência`}
           </span>
         )}
       </div>
@@ -324,30 +325,19 @@ function Result({ tests, onOpenTest }: { tests: Ct2TestsData | null; onOpenTest:
         <p className={ui.muted}>Carregando os testes…</p>
       ) : (
         <>
-          {result.unbalances.length > 0 && (
-            <ul className={styles.unbalances} aria-label="Desbalanceamentos">
-              {result.unbalances.map((u) => (
-                <li key={u.key} data-found={u.count > 0 ? '' : undefined}>
-                  {u.count > 0 ? (
-                    <button type="button" className={styles.unbalance} aria-label={testName(u)} title={u.description} onClick={() => onOpenTest(u.key, u.table)}>
-                      <strong>{n(u.count)}</strong>
-                      <span>{UNBALANCE_LABEL[u.key]}</span>
-                      <code>{u.code}</code>
-                    </button>
-                  ) : (
-                    <span className={styles.unbalance} title={u.description}>
-                      <strong>{u.note ? '—' : '0'}</strong>
-                      <span>{UNBALANCE_LABEL[u.key]}</span>
-                      <code>
-                        {u.code}
-                        {u.note && ` · ${u.note}`}
-                      </code>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <ResultHighlights
+            label="Desbalanceamentos"
+            items={result.unbalances.map((u) => ({
+              key: u.key,
+              label: UNBALANCE_LABEL[u.key]!,
+              value: u.count > 0 ? n(u.count) : u.note ? '—' : '0',
+              sub: u.note ? `${u.code} · ${u.note}` : u.code,
+              tone: u.count > 0 ? 'error' : undefined,
+              description: u.description,
+              name: testName(u),
+              onOpen: u.count > 0 ? () => onOpenTest(u.key, u.table) : null,
+            }))}
+          />
           <ResultLevels
             items={result.groups.flatMap((g) => g.items.map((t) => ({ ...t, onOpen: () => onOpenTest(t.key, t.table) })))}
             empty="Nenhum erro, alerta ou item para conferir com aprovação além dos desbalanceamentos."
@@ -414,7 +404,7 @@ function Interventions({
       {total === 0 ? (
         <p className={ui.muted}>Nenhum lote com documento manual ou misto.</p>
       ) : (
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -453,7 +443,7 @@ function Interventions({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )}
       {total > rows.length && (
         <p className={ui.muted}>
@@ -514,7 +504,7 @@ function ProfileTable({ title, head, groups }: { title: string; head: string; gr
       <h3 className={styles.subTitle}>
         {title} ({n(groups.length)})
       </h3>
-      <div className={ui.scroll}>
+      <ScrollBox>
         <table className={ui.table}>
           <thead>
             <tr>
@@ -537,7 +527,7 @@ function ProfileTable({ title, head, groups }: { title: string; head: string; gr
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </div>
   );
 }

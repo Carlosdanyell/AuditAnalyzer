@@ -8,7 +8,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { PayrollAccount, PayrollProfileConfig } from '../../config/reconciliationSchema';
 import type { ConfigIssue } from '../../shared/configTools';
-import { formatInteger } from '../../shared/format';
+import { count as pluralCount, formatInteger } from '../../shared/format';
 import { PROVISION_REPORT_ROUTINES, type ProvisionReportKind } from '../../shared/modules/reconciliation';
 import { issuesAt } from '../configEditor';
 import {
@@ -75,7 +75,7 @@ export function PayrollProfileEditor({ profile, issues, warnings, onChange }: { 
   const at = (path: string) => issuesAt(issues, path);
   const warnAt = (path: string) => issuesAt(warnings, path);
   const count = (prefix: string) => at(prefix).length;
-  const titled = (title: string, prefix: string) => (count(prefix) > 0 ? `${title} · ${formatInteger(count(prefix))} problema(s)` : title);
+  const titled = (title: string, prefix: string) => (count(prefix) > 0 ? `${title} · ${pluralCount(count(prefix), 'problema', 'problemas')}` : title);
 
   const field = (label: string, path: string, input: ReactNode, hint?: string) => (
     <Field label={label} hint={hint} issues={at(path)} warnings={warnAt(path)}>
@@ -333,8 +333,8 @@ export function PayrollProfileEditor({ profile, issues, warnings, onChange }: { 
               {MODE_LABELS[a.mode]} · {a.naturalSide === 'C' ? 'Credora' : 'Devedora'} · <span className={styles.code}>{criterion(a)}</span>
             </span>
           </span>
-          {problems > 0 && <span className={styles.profileBadge}>{formatInteger(problems)} problema(s)</span>}
-          {alerts > 0 && <span className={cx(styles.profileBadge, styles.profileBadgeWarn)}>{formatInteger(alerts)} aviso(s)</span>}
+          {problems > 0 && <span className={styles.profileBadge}>{pluralCount(problems, 'problema', 'problemas')}</span>}
+          {alerts > 0 && <span className={cx(styles.profileBadge, styles.profileBadgeWarn)}>{pluralCount(alerts, 'aviso', 'avisos')}</span>}
           <div className={styles.actions}>
             <button
               type="button"

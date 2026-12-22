@@ -13,14 +13,18 @@ import { applySettings, settingsFromConfig } from '../shared/settings';
 import { canonicalJson, configDiff } from '../shared/configTools';
 import { loadConfig, loadModuleConfig, saveConfig, saveModuleConfig } from './configStore';
 import { platformConfigOf } from '../config/platform';
-import { configViewOf, figuresOf, workspaceOf } from './moduleViews';
-import { VIEWS, offered, railViews } from './rail';
+import { configViewOf, figuresOf, topActionOf, workspaceOf } from './moduleViews';
+import { landingView, offered, viewOf } from './rail';
 import type { View } from './modules/workspace';
-import { BackupCard, type RestoredBackup } from './views/BackupCard';
+import { useConfirm } from '../components/ConfirmDialog';
+import { useHistory } from './useHistory';
+import { GeneralConfigView } from './views/GeneralConfigView';
+import type { RestoredBackup } from './views/BackupCard';
 import { ConfigView } from './views/ConfigView';
-import { formatBytes } from '../shared/format';
+import { count, formatBytes } from '../shared/format';
 import { createAnalyzerWorker, WorkerClient } from './workerClient';
 import { downloadBlob } from './download';
+import { clearDrafts, draftCount } from './drafts';
 import { Icon } from '../components/Icon';
 import { cx } from '../components/cx';
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStore';
@@ -43,6 +47,8 @@ interface Run {
 
 type Phase = 'select' | 'running' | 'done';
 type Screen = 'home' | 'tool' | 'config';
+/** A tab of the Configuração: a tool with rules of its own, or what is shared by all (holidays and backup). */
+type ConfigTab = ModuleId | 'general';
 
 /** Rows of each sheet read by the probe of the start screen (the header of every module is in the first 30). */
 const PROBE_ROWS = 30;
@@ -51,6 +57,8 @@ const PROBE_ROWS = 30;
 const stamp = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium' });
 
 const download = (text: string, fileName: string) => downloadBlob(new Blob([text], { type: 'application/json' }), fileName);
+
+const draftText = () => (draftCount() === 1 ? 'Há uma justificativa digitada e não salva, que também será perdida.' : `Há ${draftCount()} justificativas digitadas e não salvas, que também serão perdidas.`);
 
 const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
@@ -94,21 +102,31 @@ export function App() {
   const [moduleConfigs, setModuleConfigs] = useState<Partial<Record<ModuleId, unknown>>>({});
   const moduleConfigsRef = useRef(moduleConfigs);
   const [analyzedModuleConfig, setAnalyzedModuleConfig] = useState<{ config: unknown; holidays: readonly string[] } | null>(null);
-  /** The module whose configuration the Configuração screen shows. */
-  const [configModuleId, setConfigModuleId] = useState<ModuleId>(DEFAULT_MODULE_ID);
+  /** The tab of the Configuração screen. */
+  const [configTab, setConfigTab] = useState<ConfigTab>(DEFAULT_MODULE_ID);
+  /** The configuration on screen has a draft not saved; read when the user leaves the screen. */
+  const configDirty = useRef(false);
+  const onConfigDirty = useCallback((dirty: boolean) => void (configDirty.current = dirty), []);
+  const { ask, dialog } = useConfirm();
+  /** The menu of the narrow screen, open. */
+  const [menuOpen, setMenuOpen] = useState(false);
   /** Changes when a backup is restored, so the configuration screens start over from what was restored. */
   const [configVersion, setConfigVersion] = useState(0);
   // Platform start (tool cards), the workspace of the open tool, or the configuration.
   const [screen, setScreen] = useState<Screen>('home');
   const [lastUsed, setLastUsed] = useState<ModuleId | null>(null);
   /** The screen the configuration goes back to. */
-  const configFrom = useRef<Screen>('home');
+  const [configFrom, setConfigFrom] = useState<Screen>('home');
+  const reconciliationRef = useRef<ModuleReconciliation | null>(null);
   const [justifications, setJustifications] = useState<Map<string, Justification>>(new Map());
   const justificationsRef = useRef(justifications);
   const [meta, setMeta] = useState<JustificationMeta>({ lastExportAt: null, lastChangeAt: null });
   const [unknownCount, setUnknownCount] = useState(0);
   const [justRefresh, setJustRefresh] = useState(0);
   const [theme, setTheme] = useState<Theme>('light');
+
+  // Whichever way the screen changed, the menu of the narrow screen closes.
+  useEffect(() => setMenuOpen(false), [screen, view, moduleId]);
 
   useEffect(() => {
     void loadTheme().then((saved) => applyTheme(saved, () => setTheme(saved)));
@@ -279,11 +297,12 @@ export function App() {
             });
             break;
           case 'reconciliation':
+            reconciliationRef.current = event.data;
             setReconciliation(event.data);
             break;
           case 'ready': {
             const analyzed = availableModule(analyzedModule.current);
-            if (analyzed.features.justifications) {
+            if (offered(analyzed, 'justifications')) {
               void sendJustifications([...justificationsRef.current.values()], true);
             }
             // Presets and holidays saved while the files were being read reach the new analysis too (CFGR700).
@@ -292,7 +311,8 @@ export function App() {
             }
             setSummary(event.summary);
             setScope(isLogSummary(event.summary) ? Math.max(0, event.summary.scopes.length - 1) : 0);
-            setView('reading');
+            // The first result; the reading only when something in it asks to be looked at (21/12/2026).
+            setView(landingView(analyzed, reconciliationRef.current));
             setAnalysisId((n) => n + 1);
             setPhase('done');
             break;
@@ -380,10 +400,69 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files, samples, phase, probeRound]);
 
+  /**
+   * Goes on with `action` after asking about what it would lose: the draft of the configuration on screen and, when the
+   * action ends the analysis (`ends`), the analysis itself.
+   */
+  async function leaving(action: () => void, ends?: { title: string; confirm: string; keepsFiles?: boolean; dropsDrafts?: boolean }) {
+    if (screen === 'config' && configDirty.current) {
+      const yes = await ask({
+        title: 'Sair sem salvar a configuração?',
+        text: 'As alterações desta tela ainda não foram salvas e serão perdidas.',
+        confirm: 'Sair sem salvar',
+        cancel: 'Continuar editando',
+      });
+      if (!yes) return false;
+      configDirty.current = false;
+    }
+    if (ends && phase !== 'select') {
+      const tool = availableModule(moduleId).title;
+      const what = phase === 'running' ? `O processamento em andamento em ${tool} será cancelado` : `O resultado da análise aberta em ${tool} será descartado`;
+      const yes = await ask({
+        title: ends.title,
+        text:
+          `${what}${ends.keepsFiles ? '; os arquivos continuam na lista' : ', com a lista de arquivos'}. ` +
+          (ends.dropsDrafts && draftCount() > 0 ? `${draftText()} ` : '') +
+          'O que foi salvo neste computador (configuração e justificativas) permanece.',
+        confirm: ends.confirm,
+      });
+      if (!yes) return false;
+    }
+    action();
+    return true;
+  }
+
+  const go = (next: Screen, nextView?: View) =>
+    void leaving(() => {
+      setScreen(next);
+      if (nextView) setView(nextView);
+    });
+
+  // The Back and Forward buttons of the browser walk through the screens of the app (nothing of the analysis is kept in
+  // the history: only the names of the screen and of the view).
+  useHistory({ screen, view: phase === 'done' ? view : null, tool: moduleId }, (place) =>
+    leaving(() => {
+      // Another tool was open then: its analysis no longer exists, so the list of tools comes instead.
+      setScreen(place.screen === 'tool' && place.tool !== moduleId ? 'home' : place.screen);
+      if (place.screen === 'tool' && place.view && offered(availableModule(moduleId), place.view)) setView(place.view);
+    }),
+  );
+
+  // Closing or reloading the page with an analysis or a draft open: the browser asks first.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (phase === 'select' && !configDirty.current && draftCount() === 0) return;
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [phase]);
+
   function analyze() {
     const started = performance.now();
     setError(null);
     setNotice(null);
+    reconciliationRef.current = null;
     setReconciliation(null);
     setSummary(null);
     setRun({ fileNames: files.map((f) => f.name), startedAt: started, stageStartedAt: started, progress: null });
@@ -448,14 +527,20 @@ export function App() {
    * keeps one at a time); the same tool comes back as it was.
    */
   function openTool(id: ModuleId) {
-    moduleChosen.current = true;
-    if (id !== moduleId) {
-      if (files.length > 0 || phase !== 'select') endSession();
-      setModuleId(id);
-    }
-    setError(null);
-    setNotice(null);
-    setScreen('tool');
+    const other = id !== moduleId;
+    void leaving(
+      () => {
+        moduleChosen.current = true;
+        if (other) {
+          if (files.length > 0 || phase !== 'select') endSession();
+          setModuleId(id);
+        }
+        setError(null);
+        setNotice(null);
+        setScreen('tool');
+      },
+      other ? { title: `Abrir ${availableModule(id).title}?`, confirm: 'Descartar e abrir' } : undefined,
+    );
   }
 
   /** The analysis a listed file belongs to (wrong-file notice): the files stay listed. */
@@ -468,30 +553,43 @@ export function App() {
 
   function toggleConfig() {
     if (screen === 'config') {
-      setScreen(configFrom.current);
+      go(configFrom);
       return;
     }
-    configFrom.current = screen;
-    setConfigModuleId(OWN_CONFIG_MODULES.some((m) => m.id === moduleId) ? moduleId : DEFAULT_MODULE_ID);
+    setConfigFrom(screen);
+    // From the start of the platform without a tool in use, the rules of the tool used last are the likely ones.
+    setConfigTab(CONFIG_MODULES.some((m) => m.id === moduleId) ? moduleId : 'general');
     setScreen('config');
   }
 
   /** The configuration screen of the module chosen on the Configuração screen. */
   function renderConfigView() {
-    const m = availableModule(configModuleId);
+    if (configTab === 'general') {
+      return (
+        <GeneralConfigView
+          withoutConfig={configTool && !current.config.saved ? current.title : null}
+          holidays={config.calendar.holidays}
+          onHolidays={(holidays) => applyConfig({ ...configRef.current, calendar: { ...configRef.current.calendar, holidays } })}
+          backup={{ readers: BACKUP_READERS, onCreate: createBackup, onRestore: restoreBackup }}
+          onClose={toggleConfig}
+        />
+      );
+    }
+    const m = availableModule(configTab);
     const loaded = phase === 'done' && analyzedModule.current === m.id;
     const common = {
       analysisLoaded: loaded,
       needsReprocess: loaded && needsReprocess,
       canReprocess: files.length > 0 && phase !== 'running' && moduleId === m.id,
-      onReprocess: reprocess,
+      onReprocess: () => void leaving(reprocess),
       onClose: toggleConfig,
+      onDirty: onConfigDirty,
     };
     const View = configViewOf(m);
-    if (View === null) return <ConfigView key={configVersion} config={config} onSave={applyConfig} {...common} />;
+    if (View === null) return <ConfigView key={`${configTab}-${configVersion}`} config={config} onSave={applyConfig} {...common} />;
     return (
       <View
-        key={configVersion}
+        key={`${configTab}-${configVersion}`}
         config={moduleConfigs[m.id] ?? m.config.defaults()}
         onSave={(next) => applyModuleConfig(m.id, next)}
         holidays={config.calendar.holidays}
@@ -527,13 +625,15 @@ export function App() {
       return next;
     });
   const done = phase === 'done' && reconciliation !== null;
-  const currentView = VIEWS.find((v) => v.id === view)!;
+  const currentView = viewOf(current, view);
   const blocking = reconciliation?.checks.filter((c) => c.severity === 'error' && !c.passed).length ?? 0;
   const inTool = screen === 'tool';
   /** The Análise fills the screen: the table takes the height left (docs/INTERFACE.md, item 4a; 26/11/2026). */
   const fill = inTool && done && view === 'analysis' && offered(current, view);
+  /** The tool the configuration was opened from: it stays in the rail and in the trail (21/12/2026). */
+  const configTool = screen === 'config' && configFrom === 'tool';
   const title = screen === 'home' ? 'Ferramentas' : screen === 'config' ? 'Configuração' : phase === 'running' ? 'Processamento' : done ? currentView.label : current.start.heading;
-  const fileSummary = files.length === 0 ? null : `${files.length} arquivo(s) com ${formatBytes(files.reduce((sum, f) => sum + f.size, 0))}`;
+  const fileSummary = files.length === 0 ? null : `${count(files.length, 'arquivo', 'arquivos')} com ${formatBytes(files.reduce((sum, f) => sum + f.size, 0))}`;
   const status = phase === 'running' ? 'Processando…' : done ? 'Análise pronta' : files.length > 0 ? 'Arquivos carregados' : null;
 
   // The views follow the payload of the analysis: CFGR700 (unmarked) or CT2 integrity.
@@ -544,12 +644,24 @@ export function App() {
   const notReady = current.notReady?.(configOf(current)) ?? null;
   const figures = done && reconciliation ? figuresOf(current)(reconciliation, summary, scope) : [];
   const suggestion = phase === 'select' ? suggestModule(current, files.map((f) => samples.get(fileKey(f))), configOf) : null;
-  const showScope = inTool && done && view !== 'reading' && view !== 'export' && logSummary !== null && logSummary.scopes.length > 1;
+  const TopAction = topActionOf(current);
+  const showScope = inTool && done && view !== 'export' && logSummary !== null && logSummary.scopes.length > 1;
   const openSession = done || phase === 'running' || files.length > 0 ? { id: moduleId, label: done ? 'Análise aberta' : phase === 'running' ? 'Processando' : 'Arquivos carregados' } : null;
 
   return (
     <div className={styles.shell}>
-      <aside className={styles.rail}>
+      <a
+        className={styles.skip}
+        href="#conteudo"
+        onClick={(e) => {
+          // The focus moves without a new address (the history is of the screens).
+          e.preventDefault();
+          document.getElementById('conteudo')?.focus();
+        }}
+      >
+        Ir para o conteúdo
+      </a>
+      <aside className={styles.rail} data-open={menuOpen ? '' : undefined}>
         <div className={styles.brand} title="AuditAnalyzer">
           <svg className={styles.logo} viewBox="0 0 48 48" aria-hidden="true">
             <path d="M12 15h24M12 23h15M12 31h9" />
@@ -557,15 +669,19 @@ export function App() {
           </svg>
           <span className={styles.brandName}>AuditAnalyzer</span>
         </div>
+        <button type="button" className={styles.menuButton} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <Icon name={menuOpen ? 'x' : 'menu'} />
+          Menu
+        </button>
 
         <div className={styles.railGroup}>
-          <button type="button" className={cx(styles.railItem, screen === 'home' && styles.railActive)} aria-current={screen === 'home' ? 'page' : undefined} onClick={() => setScreen('home')}>
+          <button type="button" className={cx(styles.railItem, screen === 'home' && styles.railActive)} aria-current={screen === 'home' ? 'page' : undefined} onClick={() => go('home')}>
             <Icon name="layers" />
             Ferramentas
           </button>
         </div>
 
-        {(inTool || openSession) && (
+        {(inTool || openSession || configTool) && (
           <div className={styles.tool}>
             <button type="button" className={styles.toolHead} title={current.title} onClick={() => openTool(moduleId)}>
               <span className={styles.toolCode} data-state={status ? (phase === 'select' ? 'ready' : phase) : undefined}>
@@ -575,7 +691,7 @@ export function App() {
             </button>
             {done && (
               <nav className={styles.railGroup} aria-label="Visões">
-                {railViews(current).map((v) => {
+                {current.views.map((v) => {
                   const active = inTool && v.id === view;
                   return (
                     <button
@@ -584,15 +700,12 @@ export function App() {
                       className={cx(styles.railItem, active && styles.railActive)}
                       aria-current={active ? 'page' : undefined}
                       title={v.description}
-                      onClick={() => {
-                        setScreen('tool');
-                        setView(v.id);
-                      }}
+                      onClick={() => go('tool', v.id)}
                     >
                       <Icon name={v.icon} />
                       {v.label}
                       {v.id === 'reading' && blocking > 0 && (
-                        <span className={styles.railCount} title={`${blocking} verificação(ões) bloqueante(s)`}>
+                        <span className={styles.railCount} title={count(blocking, 'verificação bloqueante', 'verificações bloqueantes')}>
                           {blocking}
                         </span>
                       )}
@@ -613,7 +726,7 @@ export function App() {
             <Icon name="help" />
             Ajuda
           </a>
-          <button type="button" className={cx(styles.railItem, styles.railDanger)} onClick={endSession}>
+          <button type="button" className={cx(styles.railItem, styles.railDanger)} onClick={() => void leaving(() => (clearDrafts(), endSession()), { title: 'Encerrar a sessão?', confirm: 'Encerrar sessão', dropsDrafts: true })}>
             <Icon name="power" />
             Encerrar sessão
           </button>
@@ -625,9 +738,17 @@ export function App() {
           <div className={styles.heading} key={`${screen}-${phase}-${view}-${moduleId}`}>
             {screen !== 'home' && (
               <nav className={styles.crumbs} aria-label="Trilha">
-                <button type="button" onClick={() => setScreen('home')}>
+                <button type="button" onClick={() => go('home')}>
                   Ferramentas
                 </button>
+                {configTool && (
+                  <>
+                    <Icon name="chevronRight" size={13} />
+                    <button type="button" onClick={() => go('tool')}>
+                      {current.title}
+                    </button>
+                  </>
+                )}
                 {screen === 'tool' && (
                   <>
                     <Icon name="chevronRight" size={13} />
@@ -653,11 +774,16 @@ export function App() {
                   </select>
                 </label>
               )}
-              <button type="button" className={cx(ui.btn, ui.secondary)} onClick={newAnalysis}>
+              <button
+                type="button"
+                className={cx(ui.btn, ui.secondary)}
+                onClick={() => void leaving(newAnalysis, { title: 'Começar uma nova análise?', confirm: 'Nova análise', keepsFiles: true })}
+              >
                 <Icon name="refresh" size={16} />
                 Nova análise
               </button>
-              {view !== 'export' && current.features.export && (
+              {TopAction && reconciliation && <TopAction client={client()} reconciliation={reconciliation} summary={summary} analysisId={analysisId} />}
+              {view !== 'export' && offered(current, 'export') && (
                 <button type="button" className={cx(ui.btn, ui.primary)} onClick={() => setView('export')}>
                   <Icon name="download" size={16} />
                   Exportar planilha
@@ -668,17 +794,19 @@ export function App() {
         </header>
 
         {inTool && done && reconciliation && figures.length > 0 && (
-          <dl className={styles.figures} aria-label="Indicadores da análise">
-            {figures.map((f) => (
-              <div key={f.label} className={styles.figure} data-tone={f.tone}>
-                <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <section aria-label="Resumo da análise">
+            <dl className={styles.figures} aria-label="Indicadores da análise" tabIndex={0}>
+              {figures.map((f) => (
+                <div key={f.label} className={styles.figure} data-tone={f.tone}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
 
-        <main className={styles.main} data-fill={fill ? '' : undefined}>
+        <main id="conteudo" tabIndex={-1} className={styles.main} data-fill={fill ? '' : undefined} data-wide={inTool && done && currentView.wide ? '' : undefined}>
           {configNotice && (
             <p className={cx(ui.alert, ui.error)} role="alert">
               <Icon name="alert" />
@@ -704,24 +832,21 @@ export function App() {
 
           {screen === 'config' && (
             <div className={cx(styles.config, ui.enter)}>
-              {CONFIG_MODULES.length > 1 && (
-                <div className={styles.configTabs} role="tablist" aria-label="Configuração de cada análise">
-                  {CONFIG_MODULES.map((m) => (
+              <div className={styles.configTabs} role="tablist" aria-label="Configuração de cada análise">
+                  {[...CONFIG_MODULES, { id: 'general' as const, title: 'Geral' }].map((m) => (
                     <button
                       key={m.id}
                       type="button"
                       role="tab"
-                      aria-selected={configModuleId === m.id}
-                      className={cx(styles.configTab, configModuleId === m.id && styles.configTabActive)}
-                      onClick={() => setConfigModuleId(m.id)}
+                      aria-selected={configTab === m.id}
+                      className={cx(styles.configTab, configTab === m.id && styles.configTabActive)}
+                      onClick={() => configTab !== m.id && void leaving(() => setConfigTab(m.id))}
                     >
                       {m.title}
                     </button>
                   ))}
-                </div>
-              )}
+              </div>
               {renderConfigView()}
-              <BackupCard readers={BACKUP_READERS} onCreate={createBackup} onRestore={restoreBackup} />
             </div>
           )}
 
@@ -846,7 +971,9 @@ export function App() {
                     {notReady && (
                       <span id="analyze-hint" className={styles.analyzeHint}>
                         <Icon name="info" size={15} />
-                        {notReady}
+                        <button type="button" className={ui.link} onClick={toggleConfig}>
+                          {notReady}
+                        </button>
                       </span>
                     )}
                     <button
@@ -917,7 +1044,7 @@ export function App() {
               viewClassName={styles.view}
               client={client()}
               module={current}
-              view={offered(current, view) ? view : 'reading'}
+              view={currentView.id}
               onView={setView}
               reconciliation={reconciliation}
               summary={summary}
@@ -964,6 +1091,7 @@ export function App() {
           </button>
         </footer>
       </div>
+      {dialog}
     </div>
   );
 }

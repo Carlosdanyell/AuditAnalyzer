@@ -9,21 +9,20 @@ import { readCt2RunParameters } from '../../../config/ct2IntegritySchema';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { dayToInput, formatCents, formatInteger, inputToDay } from '../../../shared/format';
+import { DateInput } from '../../../components/DateInput';
+import { formatCents, formatInteger } from '../../../shared/format';
 import type { Ct2RunParameters } from '../../../shared/modules/ct2Integrity';
 import { centsFromReais, reaisFromCents } from '../../configEditor';
 import styles from './Ct2Parameters.module.css';
 
 const n = formatInteger;
-const isoOf = (day: number | null) => (day === null ? '' : dayToInput(day));
-const dayOf = inputToDay;
 
 /** Parameters of the execution (section 6.5): changed and reapplied without reading the files again. */
 export function Ct2Parameters({ current, onReapply }: { current: Ct2RunParameters; onReapply: (parameters: Ct2RunParameters) => Promise<void> }) {
   const initial = useMemo(
     () => ({
-      start: isoOf(current.periodStart),
-      end: isoOf(current.periodEnd),
+      start: current.periodStart,
+      end: current.periodEnd,
       expectedBalanceType: current.expectedBalanceType,
       expectedCurrency: current.expectedCurrency,
       localCurrency: current.localCurrency,
@@ -65,8 +64,8 @@ export function Ct2Parameters({ current, onReapply }: { current: Ct2RunParameter
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const cents = centsFromReais(form.tolerance);
   const candidate = {
-    periodStart: form.start ? dayOf(form.start) : null,
-    periodEnd: form.end ? dayOf(form.end) : null,
+    periodStart: form.start,
+    periodEnd: form.end,
     expectedBalanceType: form.expectedBalanceType.trim(),
     expectedCurrency: form.expectedCurrency.trim(),
     localCurrency: form.localCurrency.trim(),
@@ -107,11 +106,11 @@ export function Ct2Parameters({ current, onReapply }: { current: Ct2RunParameter
           <div className={styles.params}>
             <label className={ui.field}>
               Data inicial
-              <input type="date" className={ui.input} value={form.start} onChange={set('start')} />
+              <DateInput value={form.start} onCommit={(day) => setForm((f) => ({ ...f, start: day }))} />
             </label>
             <label className={ui.field}>
               Data final
-              <input type="date" className={ui.input} value={form.end} onChange={set('end')} />
+              <DateInput value={form.end} onCommit={(day) => setForm((f) => ({ ...f, end: day }))} />
             </label>
             <label className={ui.field}>
               Tipo de saldo esperado

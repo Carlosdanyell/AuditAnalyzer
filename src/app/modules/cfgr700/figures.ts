@@ -11,6 +11,8 @@ export const cfgr700Figures: KeyFigures = (reconciliation, anySummary, scope) =>
   const files = chosen.sources.map((i) => reconciliation.files[i]).filter((f) => f !== undefined);
   const { stats } = chosen;
   const figures: KeyFigure[] = [
+    // With more than one scope, the numbers say which one they are of, in every view.
+    ...(anySummary && isLogSummary(anySummary) && anySummary.scopes.length > 1 ? [{ label: 'Escopo', value: chosen.label }] : []),
     { label: 'Linhas', value: formatInteger(files.reduce((sum, f) => sum + f.rows.detailRows, 0)) },
     { label: 'Documentos', value: formatInteger(stats.documents) },
     { label: 'Partidas excluídas', value: formatInteger(stats.deletedRecords) },

@@ -5,6 +5,7 @@
 import type { TableFields } from '../../shared/advancedFilter';
 import type { Ct2AdvancedOn, Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2TestsData } from '../../shared/modules/ct2Integrity';
 import type { ReconciliationAccountDetail } from '../../shared/modules/reconciliation';
+import type { LogDocumentDetail } from '../../shared/modules/cfgr700';
 import type { ChartAccountDetail } from '../../shared/modules/chartOfAccounts';
 import type {
   AnyTableFilter,
@@ -37,7 +38,7 @@ export interface ModuleSession {
     columns: ColumnSpec[];
     rows: Cell[][];
     total: number;
-    /** CT2: the document block of each row, for the side panel (null for a batch, a day or a finding of one). */
+    /** The document of each row (CT2: its block; CFGR700: its index in the scope), for the side panel (null for a batch, a day or a finding of one). */
     documents?: (number | null)[];
   };
   export?(
@@ -51,7 +52,9 @@ export interface ModuleSession {
   /** The tests with their rows in each table under the common filter (CT2, Análise). */
   tests?(filter: Ct2Filter, advanced?: Ct2AdvancedOn[]): Ct2TestsData;
   /** The columns of a table for the advanced filter and the distinct values of one of them. */
-  fields?(table: AnyTableId, column?: string): TableFields;
+  fields?(table: AnyTableId, column: string | undefined, scope: number): TableFields;
+  /** A document of the log in detail (CFGR700, side panel). */
+  logDocument?(scope: number, index: number): LogDocumentDetail;
   /** The lines of a document block's key in every segment (CT2). */
   document?(index: number): Ct2DocumentDetail;
   /** An account of the profile in detail (Conciliador, side panel). */

@@ -10,8 +10,9 @@ import type {
   AnyTableId,
   TableId,
 } from '../../shared/protocol';
-import { formatCents, formatDateTime, formatInteger } from '../../shared/format';
+import { count, formatCents, formatDateTime, formatInteger } from '../../shared/format';
 import type { JustificationMeta } from '../justificationStore';
+import { getDraft, setDraft } from '../drafts';
 import type { WorkerClient } from '../workerClient';
 import { TablesView, type TableRequest } from './TablesView';
 import { Icon } from '../../components/Icon';
@@ -102,7 +103,7 @@ export function JustificationsView(props: JustificationsViewProps) {
                 const result = props.onExport();
                 setMessage(
                   result
-                    ? `Cópia exportada: ${result.fileName} (${formatInteger(result.count)} justificativa(s)). O arquivo foi para a pasta de downloads do navegador.`
+                    ? `Cópia exportada: ${result.fileName} (${count(result.count, 'justificativa', 'justificativas')}). O arquivo foi para a pasta de downloads do navegador.`
                     : 'Ainda não há justificativas para exportar. Escreva uma (clique numa linha da lista) ou importe uma planilha ou JSON; depois exporte a cópia.',
                 );
               }}
@@ -118,7 +119,7 @@ export function JustificationsView(props: JustificationsViewProps) {
             <Icon name={meta.lastExportAt === null ? 'clock' : 'check'} size={13} />
             {meta.lastExportAt === null ? 'Nenhuma cópia em JSON foi feita ainda.' : `Última cópia em JSON: ${msFormat.format(meta.lastExportAt)}.`}
           </span>
-          <span className={cx(ui.pill, ui.info)}>{formatInteger(justifications.size)} justificativa(s) guardada(s)</span>
+          <span className={cx(ui.pill, ui.info)}>{count(justifications.size, 'justificativa guardada', 'justificativas guardadas')}</span>
         </div>
         {unsaved && (
           <p className={cx(ui.alert, ui.warn)} role="note">
@@ -131,7 +132,7 @@ export function JustificationsView(props: JustificationsViewProps) {
         )}
         {unknownCount > 0 && (
           <p className={ui.note}>
-            {formatInteger(unknownCount)} justificativa(s) guardada(s) sem documento no log atual. Voltam a valer quando os arquivos
+            {count(unknownCount, 'justificativa guardada', 'justificativas guardadas')} sem documento no log atual. Voltam a valer quando os arquivos
             correspondentes forem carregados.
           </p>
         )}
@@ -182,8 +183,8 @@ export function JustificationsView(props: JustificationsViewProps) {
               const saved = await props.onReplaceAll(items);
               setPreview(null);
               setMessage(
-                `Importação aplicada: ${summary.added} nova(s), ${summary.replaced} substituída(s), ${summary.kept} mantida(s) por conflito, ` +
-                  `${summary.unchanged} igual(is), ${summary.confirmed} com cobertura confirmada, ${summary.empty} vazia(s) ignorada(s).` +
+                `Importação aplicada: ${count(summary.added, 'nova', 'novas')}, ${count(summary.replaced, 'substituída', 'substituídas')}, ${count(summary.kept, 'mantida', 'mantidas')} por conflito, ` +
+                  `${count(summary.unchanged, 'igual', 'iguais')}, ${summary.confirmed} com cobertura confirmada, ${count(summary.empty, 'vazia ignorada', 'vazias ignoradas')}.` +
                   (saved ? '' : ' Não foi possível salvar neste computador; vale apenas nesta sessão.'),
               );
             }}
@@ -282,25 +283,34 @@ function coverageFromRow(row: Record<string, Cell>): JustificationCoverage {
   return { files, lastEvent: typeof row.ultimoEvento === 'number' ? row.ultimoEvento : null };
 }
 
-function Editor({
+/** Writes the justification of a document: in the list of the Justificativas and in the detail of a document. */
+export function Editor({
   kind,
   row,
   justifications,
+  embedded = false,
   onSave,
   onClose,
 }: {
   kind: JustificationKind;
   row: Record<string, Cell>;
   justifications: ReadonlyMap<string, Justification>;
+  /** Inside the detail of a document, which already shows the document and its history. */
+  embedded?: boolean;
   onSave: (j: Justification, situacao: string) => Promise<void>;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const documentKey = String(row.documento);
   const current = justifications.get(justificationKey(kind, documentKey));
   const otherKind: JustificationKind = kind === 'deletion' ? 'change' : 'deletion';
   const other = justifications.get(justificationKey(otherKind, documentKey));
-  const [text, setText] = useState(current?.text ?? '');
-  const [responsible, setResponsible] = useState(current?.responsible ?? '');
+  const saved = { text: current?.text ?? '', extra: current?.responsible ?? '' };
+  const draftKey = `log|${justificationKey(kind, documentKey)}`;
+  const [draft] = useState(() => getDraft(draftKey));
+  const [text, setText] = useState(draft?.text ?? saved.text);
+  const [responsible, setResponsible] = useState(draft?.extra ?? saved.extra);
+  // What is typed is kept until saved, whatever the user opens next.
+  useEffect(() => setDraft(draftKey, { text, extra: responsible }, { text: saved.text, extra: saved.extra }), [draftKey, text, responsible, saved.text, saved.extra]);
   const moved = row.situacao === 'Movimentado após a justificativa';
   const dirty = text !== (current?.text ?? '') || responsible !== (current?.responsible ?? '');
 
@@ -318,8 +328,8 @@ function Editor({
   const statusTone = row.situacao === 'Justificado' ? ui.ok : moved ? ui.warn : ui.neutral;
 
   return (
-    <section className={cx(ui.card, styles.editor)} aria-label="Editar justificativa">
-      <div className={styles.editorHead}>
+    <section className={embedded ? styles.embedded : cx(ui.card, styles.editor)} aria-label={embedded ? `Editar a justificativa da ${kind === 'deletion' ? 'exclusão' : 'alteração'}` : 'Editar justificativa'}>
+      {!embedded && <div className={styles.editorHead}>
         <div className={styles.editorTitle}>
           <span className={styles.eyebrow}>{kind === 'deletion' ? 'Exclusão' : 'Alteração'}</span>
           <h3>{kind === 'deletion' ? 'Justificativa da exclusão' : 'Justificativa da alteração'}</h3>
@@ -328,11 +338,11 @@ function Editor({
         <button type="button" className={cx(ui.btn, ui.ghost, ui.iconBtn)} onClick={onClose} aria-label="Fechar" title="Fechar">
           <Icon name="x" size={18} />
         </button>
-      </div>
+      </div>}
 
       <span className={cx(ui.pill, statusTone, styles.status)}>{String(row.situacao)}</span>
 
-      <dl className={styles.details}>
+      {!embedded && <dl className={styles.details}>
         <div>
           <dt>Valor do documento</dt>
           <dd>{typeof row.valorDocumento === 'number' ? formatCents(row.valorDocumento) : '—'}</dd>
@@ -365,7 +375,7 @@ function Editor({
             <dd>{String(row.cobertura)}</dd>
           </div>
         ) : null}
-      </dl>
+      </dl>}
 
       {moved && (
         <p className={cx(ui.alert, ui.warn)}>
@@ -373,11 +383,12 @@ function Editor({
           <span>O documento voltou a ser movimentado num arquivo não coberto por esta justificativa. Confirme se ela abrange o novo evento.</span>
         </p>
       )}
+      {embedded && row.cobertura ? <p className={ui.note}>Cobertura atual: {String(row.cobertura)}</p> : null}
       <textarea
         className={cx(ui.input, styles.text)}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        rows={5}
+        rows={embedded ? 3 : 5}
         placeholder="Texto da justificativa"
         aria-label="Texto da justificativa"
       />
@@ -470,7 +481,7 @@ function ImportPreview({
         </button>
       </div>
       <p className={styles.importStats}>
-        {formatInteger(preview.items.length)} lida(s): {formatInteger(withText)} com texto, {formatInteger(preview.items.length - withText)} vazia(s),{' '}
+        {count(preview.items.length, 'lida', 'lidas')}: {formatInteger(withText)} com texto, {count(preview.items.length - withText, 'vazia', 'vazias')},{' '}
         {formatInteger(confirmed)} com a observação “abrange o novo evento”, {formatInteger(preview.unknownKeys)} sem documento no log atual
         (guardadas mesmo assim).
       </p>
@@ -506,7 +517,7 @@ function ImportPreview({
           <div className={styles.conflictHead}>
             <h4>
               <Icon name="alert" size={16} />
-              {formatInteger(conflicts.length)} conflito(s): o documento já tem outro texto
+              {count(conflicts.length, 'conflito', 'conflitos')}: o documento já tem outro texto
             </h4>
             <label className={styles.check}>
               <input

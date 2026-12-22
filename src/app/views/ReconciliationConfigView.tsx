@@ -16,12 +16,12 @@ import {
   type ReconciliationConfig,
 } from '../../config/reconciliationSchema';
 import { configDiff, configHash, configToJson, type ConfigIssue } from '../../shared/configTools';
-import { formatInteger } from '../../shared/format';
+import { count, formatInteger } from '../../shared/format';
 import { downloadBlob } from '../download';
 import { Icon } from '../../components/Icon';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
-import { BUTTON, PRIMARY, shown } from './configParts';
+import { BUTTON, PRIMARY, shown, useUnsaved } from './configParts';
 import { issuePlace } from '../payrollProfileDraft';
 import { PayrollProfileEditor, ProfileIssueList } from './PayrollProfileEditor';
 import type { ModuleConfigViewProps } from '../moduleViews';
@@ -35,7 +35,7 @@ const PROFILE = 'profiles.payroll';
 const ofProfile = (issues: readonly ConfigIssue[]) =>
   issues.flatMap((i) => (i.path === PROFILE ? [{ ...i, path: '' }] : i.path.startsWith(`${PROFILE}.`) ? [{ ...i, path: i.path.slice(PROFILE.length + 1) }] : []));
 
-export function ReconciliationConfigView({ config, onSave, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose }: ModuleConfigViewProps<ReconciliationConfig>) {
+export function ReconciliationConfigView({ config, onSave, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose, onDirty }: ModuleConfigViewProps<ReconciliationConfig>) {
   const [draft, setDraft] = useState<ReconciliationConfig>(() => structuredClone(config));
   const [message, setMessage] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const [importIssues, setImportIssues] = useState<ConfigIssue[]>([]);
@@ -53,7 +53,8 @@ export function ReconciliationConfigView({ config, onSave, analysisLoaded, needs
 
   const read = useMemo(() => readReconciliationConfig(draft), [draft]);
   const issues = read.ok ? [] : read.errors;
-    const dirty = !same(draft, config);
+  const dirty = !same(draft, config);
+  useUnsaved(dirty, onDirty);
   const differences = useMemo(() => configDiff(config, defaults), [config, defaults]);
   const profile = draft.profiles.payroll;
   const profileIssues = useMemo(() => ofProfile(read.ok ? [] : read.errors), [read]);
@@ -73,19 +74,19 @@ export function ReconciliationConfigView({ config, onSave, analysisLoaded, needs
     const result = readPayrollProfileFile(parsed);
     if (!result.ok) {
       setImportIssues(result.errors);
-      setMessage({ kind: 'error', text: `"${file.name}" não é um perfil válido do Conciliador: ${formatInteger(result.errors.length)} problema(s), listados abaixo por campo. Nada foi alterado.` });
+      setMessage({ kind: 'error', text: `"${file.name}" não é um perfil válido do Conciliador: ${count(result.errors.length, 'problema', 'problemas')}, listados abaixo por campo. Nada foi alterado.` });
       return;
     }
     setDraft(withPayrollProfile(draft, result.profile));
     setMessage({
       kind: 'info',
-      text: `Perfil de "${file.name}" carregado no rascunho (${formatInteger(result.profile.accounts.length)} conta(s)). Revise e clique em Salvar configuração para usá-lo.`,
+      text: `Perfil de "${file.name}" carregado no rascunho (${count(result.profile.accounts.length, 'conta', 'contas')}). Revise e clique em Salvar configuração para usá-lo.`,
     });
   }
 
   async function save() {
     if (!read.ok) {
-      setMessage({ kind: 'error', text: `A configuração tem ${formatInteger(issues.length)} problema(s); corrija antes de salvar.` });
+      setMessage({ kind: 'error', text: `A configuração tem ${count(issues.length, 'problema', 'problemas')}; corrija antes de salvar.` });
       return;
     }
     const saved = await onSave(read.config);
@@ -126,7 +127,7 @@ export function ReconciliationConfigView({ config, onSave, analysisLoaded, needs
           ) : (
             <strong className={cx(ui.pill, styles.statusDefault)}>
               <Icon name="checkCircle" size={16} />
-              Perfil com {formatInteger(config.profiles.payroll.accounts.length)} conta(s).
+              Perfil com {count(config.profiles.payroll.accounts.length, 'conta', 'contas')}.
             </strong>
           )}{' '}
           <span className={styles.hash} title="SHA-256 da configuração salva">
@@ -251,7 +252,7 @@ export function ReconciliationConfigView({ config, onSave, analysisLoaded, needs
         {issues.length > 0 ? (
           <div>
             <strong className={styles.fieldError}>
-              {formatInteger(issues.length)} problema(s) no perfil; corrija para salvar:
+              {count(issues.length, 'problema', 'problemas')} no perfil; corrija para salvar:
             </strong>
             <ProfileIssueList issues={profileIssues} profile={profile} />
             {otherIssues.length > 0 && <ProfileIssueList issues={otherIssues} profile={null} />}

@@ -2,8 +2,8 @@
  * Plano de contas (docs/REGRAS_PLANO_DE_CONTAS.md): reads the CSV of the chart of accounts exported by the Protheus
  * (tables CT1 + CVD), validates it (E01–E07 block, A01–A09 warn) and generates the workbook "Doc-01-Plano de Contas",
  * with the hierarchy grouped by level. Runs with the versioned configuration (domains of the coded fields), without a
- * Configuração screen and no parameters (a conversion and formatting of the file): import the CSV, see the analysis and
- * download the workbook from the Resumo.
+ * Configuração screen and no parameters (a conversion and formatting of the file): import the CSV, see the result and
+ * download the workbook by the button at the top.
  * Out of preview since the check with the real file on 30/11/2026: control figures, samples and the reference workbook
  * cell by cell, with no divergence.
  */
@@ -37,20 +37,24 @@ export const chartOfAccountsModule: AvailableModule<ChartConfig> = {
     headingDescription: 'CSV do plano de contas exportado do Protheus',
     uploadTitle: 'Carregue o plano de contas',
     uploadDescription:
-      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), como sai do sistema. Clique em Analisar, confira o resumo e baixe a planilha. Nada a configurar.',
+      'O CSV exportado do Protheus com as tabelas CT1 (plano de contas) e CVD (vínculo com o plano referencial do SPED ECD), como sai do sistema. Clique em Analisar, confira o resultado e baixe a planilha. Nada a configurar.',
     dropTitle: 'Arraste o CSV do plano de contas aqui',
     guide: [
       { title: 'Carregue', text: 'o CSV do plano de contas (CT1 + CVD), como o Protheus o exporta.' },
       { title: 'Confira', text: 'os totais, a distribuição por nível e por natureza SPED, os erros bloqueantes e os alertas, com a conta e a linha de cada um.' },
-      { title: 'Baixe', text: 'a planilha Doc-01-Plano de Contas pelo botão do Resumo, liberado quando não há erro bloqueante.' },
+      { title: 'Baixe', text: 'a planilha Doc-01-Plano de Contas pelo botão no topo da tela, liberado quando não há erro bloqueante.' },
     ],
   },
   progress: { stages: CHART_STAGES.map((id: Stage & keyof typeof LABELS) => ({ id, label: LABELS[id] })), perFile: 2 },
   // The worker refuses another extension and more than one file too (src/worker/modules/chartOfAccounts/ingest.ts).
   accepts: { extensions: ['.csv'], maxFiles: 1 },
   helpAnchor: 'chartOfAccounts',
-  // Views as the CT2; the workbook is downloaded from the Leitura and the Visão geral: no Exportação view, nothing to choose.
-  features: { overview: true, analysis: true, justifications: false, export: false },
+  // The workbook is downloaded by the button at the top: no Exportação view, nothing to choose.
+  views: [
+    { id: 'reading', label: 'Resultado', icon: 'reconciliation', description: 'Validação do arquivo e totais do plano' },
+    { id: 'analysis', label: 'Contas', icon: 'table', description: 'O plano, os vínculos CVD e as ocorrências, com filtros e o detalhe de cada conta', wide: true },
+  ],
+  landing: 'reading',
   config: { defaults: chartDefaultConfig, read: readChartConfig, saved: false },
   // The probe reads a delimited export of the system as text (src/worker/ingest/probe.ts): it is this file when the
   // CT1 is among its tables.

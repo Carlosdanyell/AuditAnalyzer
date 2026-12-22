@@ -282,6 +282,17 @@ painel é igual ao total da tabela aberta por ele, em todos os presets, e a comp
 
 ---
 
+### Detalhe do documento e filtro avançado (21/12/2026)
+
+- **Detalhe do documento** (só consulta; nenhuma regra nova): os valores são os da seção 7; o histórico lista os eventos
+  dos registros do documento por data e hora, juntando as linhas com o mesmo instante, usuário, operação e campos
+  alterados. Os
+  eventos que não contam como alteração (seção 6) aparecem com o motivo: "Efetivação do tipo de saldo" ou "Somente
+  carimbo de usuário".
+- **Filtro avançado:** a mesma expressão e as mesmas comparações da CT2 (seção 9 de `docs/REGRAS_CT2_INTEGRIDADE.md`),
+  sobre as colunas da tabela aberta, somado por E ao período, ao teste e à busca. Uma coluna de data e hora é comparada
+  pelo **dia**.
+
 ## 9. Justificativas
 
 - Vinculadas pela chave do documento, separadas em exclusão e alteração.

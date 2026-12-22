@@ -5,12 +5,13 @@
  * records and the validations that name it.
  */
 import { useEffect, useState } from 'react';
+import { ScrollBox } from '../../../components/ScrollBox';
 import { DetailPane } from '../../../components/DetailPane';
 import { Counters, DetailBlock, DetailGrid, DetailHeader, Fact, FactList, IssueList, type DetailTone } from '../../../components/DetailParts';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatDay, formatInteger } from '../../../shared/format';
+import { count, formatDay, formatInteger } from '../../../shared/format';
 import { CHART_CODE_FINDINGS, CHART_CVD_USE_LABELS, type ChartAccountDetail } from '../../../shared/modules/chartOfAccounts';
 import type { WorkerClient } from '../../workerClient';
 import styles from './ChartScreens.module.css';
@@ -29,8 +30,8 @@ export function ChartAccountDetailView({ detail: d, titleId, onOpen }: { detail:
     { label: d.level === null ? 'Sem nível' : `Nível ${d.level}`, tone: 'neutral' },
     { label: d.situation, tone: d.blocked ? 'error' : 'ok' },
     { label: d.balance, tone: 'neutral' },
-    ...(errors > 0 ? [{ label: `${n(errors)} erro(s)`, tone: 'error' as const }] : []),
-    ...(alerts > 0 ? [{ label: `${n(alerts)} alerta(s)`, tone: 'warn' as const }] : []),
+    ...(errors > 0 ? [{ label: count(errors, 'erro', 'erros'), tone: 'error' as const }] : []),
+    ...(alerts > 0 ? [{ label: count(alerts, 'alerta', 'alertas'), tone: 'warn' as const }] : []),
     ...(d.occurrences.length === 0 ? [{ label: 'Sem erros ou alertas', tone: 'ok' as const }] : []),
   ];
   return (
@@ -49,7 +50,7 @@ export function ChartAccountDetailView({ detail: d, titleId, onOpen }: { detail:
       >
         <nav className={styles.detailPath} aria-label="Estrutura da conta">
           {d.path.length === 0 ? (
-            <span className={styles.fieldError}>Cadeia de contas superiores interrompida (conta superior inexistente ou ciclo): veja a Análise.</span>
+            <span className={styles.fieldError}>Cadeia de contas superiores interrompida (conta superior inexistente ou ciclo): veja a tabela Ocorrências.</span>
           ) : (
             <ol className={styles.path}>
               {d.path.map((p) => (
@@ -139,7 +140,7 @@ export function ChartAccountDetailView({ detail: d, titleId, onOpen }: { detail:
           {d.cvd.length === 0 ? (
             <p className={ui.muted}>Sem vínculo CVD para esta conta{synthetic ? '' : ' (alerta A02 para conta analítica)'}.</p>
           ) : (
-            <div className={ui.scroll}>
+            <ScrollBox>
               <table className={ui.table}>
                 <thead>
                   <tr>
@@ -162,7 +163,7 @@ export function ChartAccountDetailView({ detail: d, titleId, onOpen }: { detail:
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           )}
         </DetailBlock>
 

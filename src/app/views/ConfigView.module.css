@@ -9,12 +9,12 @@
 }
 
 .card h2 {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 600;
 }
 
 .card h3 {
-  font-size: 16px;
+  font-size: var(--fs-subtitle);
   font-weight: 650;
 }
 
@@ -43,7 +43,7 @@
 .muted {
   margin: 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .status {
@@ -52,19 +52,19 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .statusDefault {
   padding: 4px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   background: var(--ok-soft);
   color: var(--ok);
 }
 
 .statusChanged {
   padding: 4px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -74,12 +74,12 @@
   border-radius: var(--radius);
   background: var(--surface-sunken);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
 }
 
 .diff {
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .diff summary {
@@ -126,7 +126,7 @@
 .diff th {
   background: var(--surface-muted);
   color: var(--text-subtle);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
 }
 
 .diff tbody tr:last-child td {
@@ -137,7 +137,7 @@
 .issues code,
 .nestedHead code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-micro);
 }
 
 .actions {
@@ -154,7 +154,7 @@
 }
 
 .link {
-  font-size: 13px;
+  font-size: var(--fs-small);
   align-self: flex-start;
 }
 
@@ -216,7 +216,7 @@
   cursor: pointer;
   padding: 14px 18px;
   font-weight: 650;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
   list-style: none;
   border-radius: var(--radius-lg);
   transition: background-color 150ms;
@@ -274,7 +274,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .label {
@@ -284,24 +284,24 @@
 
 .hint {
   color: var(--text-subtle);
-  font-size: 12px;
+  font-size: var(--fs-micro);
 }
 
 .fieldError {
   color: var(--error);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
 .fieldWarning {
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
 .input {
   width: 100%;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   resize: vertical;
 }
 
@@ -325,7 +325,7 @@ textarea.input {
 .signal legend {
   padding: 0 6px;
   font-weight: 650;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .map {
@@ -353,7 +353,7 @@ textarea.input {
 .mapHead,
 .presetHead {
   color: var(--text-subtle);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 650;
 }
 
@@ -399,7 +399,7 @@ textarea.input {
 
 .json {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   width: 100%;
   min-height: 380px;
   line-height: 1.5;
@@ -409,7 +409,7 @@ textarea.input {
   margin: 0;
   padding-left: 18px;
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--fs-small);
   max-height: 120px;
   overflow: auto;
 }
@@ -441,7 +441,7 @@ textarea.input {
   align-items: center;
   gap: 8px;
   color: var(--warn);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -452,7 +452,7 @@ textarea.input {
   background: var(--warn);
 }
 
-@media (width < 700px) {
+@media (width < 900px) {
   .sectionBody {
     padding: 6px 16px 18px;
   }
@@ -462,7 +462,7 @@ textarea.input {
 .tests {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .tests th,
@@ -474,7 +474,7 @@ textarea.input {
 }
 
 .tests thead th {
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--text-subtle);
 }
@@ -530,18 +530,18 @@ textarea.input {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .profileAccountMeta {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
 }
 
 .profileBadge {
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--fs-micro);
   font-weight: 650;
   background: var(--error-soft);
   color: var(--error);
@@ -567,7 +567,7 @@ textarea.input {
 .profileRows {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .profileRows th,
@@ -578,7 +578,7 @@ textarea.input {
 }
 
 .profileRows thead th {
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 650;
   color: var(--text-subtle);
 }
@@ -596,13 +596,44 @@ textarea.input {
   margin: 0;
   padding-left: 18px;
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--fs-small);
   max-height: 160px;
   overflow: auto;
 }
 
 .profileIssues code {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   color: var(--text-subtle);
+}
+
+.holidays {
+  display: grid;
+  gap: 12px;
+}
+
+.holidayList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.holidayList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.holidayRemove {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
 }

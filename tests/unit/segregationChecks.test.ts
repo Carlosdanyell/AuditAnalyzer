@@ -31,7 +31,7 @@ describe('invariants 12–15', () => {
         'arquivoA.xlsx: 8 movimentação(ões) fora do esperado — 2 alteração(ões) depois da efetivação, 1 exclusão(ões) depois da efetivação, 1 inclusão(ões) direto em saldo 1, sem passar por 9, 1 reabertura(s) (tipo de saldo mudado fora da efetivação 9 → 1), 2 movimentação(ões) depois de uma reabertura, 1 movimentação(ões) em tipo de saldo diferente de 9 e 1; ' +
         'arquivoB.xlsx: 1 movimentação(ões) fora do esperado — 1 alteração(ões) depois da efetivação; ' +
         'Consolidado: 9 movimentação(ões) fora do esperado — 3 alteração(ões) depois da efetivação, 1 exclusão(ões) depois da efetivação, 1 inclusão(ões) direto em saldo 1, sem passar por 9, 1 reabertura(s) (tipo de saldo mudado fora da efetivação 9 → 1), 2 movimentação(ões) depois de uma reabertura, 1 movimentação(ões) em tipo de saldo diferente de 9 e 1. ' +
-        'O esperado é incluir em saldo 9, efetivar (9 → 1) e corrigir só por estorno. Veja a lista no Painel, modo Segregado.',
+        'O esperado é incluir em saldo 9, efetivar (9 → 1) e corrigir só por estorno. Veja a lista na Visão geral, modo Segregado.',
     });
   });
 

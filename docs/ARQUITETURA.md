@@ -175,6 +175,11 @@ operação, as exceções, os informativos, as marcações e a segregação de f
 evento; `TableFilter` ganhou `phase` (com `category`, filtra os lançamentos/documentos da categoria naquela fase; na
 tabela de eventos, a fase do evento), `operation`, `exception` (`'any'` = qualquer exceção), `informative` e `mark`.
 
+21/12/2026: comando `logDocument` (`{ scope, index }`; `engine/documentDetail.ts`, função pura) com o detalhe de um
+documento do log — valores registrados e vigentes, eventos com os campos alterados e linhas, até 500 de cada
+(`LOG_DETAIL_LIMIT`; as contagens são sempre as totais). `TableFilter` ganhou `advanced` (filtro avançado, avaliado sobre
+as células da tabela em `engine/tables.ts`).
+
 ## 4. Progresso na interface
 
 Etapas exibidas como lista vertical com status (aguardando, em andamento, concluída, erro):
@@ -257,6 +262,9 @@ Fase 8 (plataforma de módulos): o banco continua na versão 2; no store `config
 | `savedTableFilters` | filtros avançados salvos (`src/app/savedFiltersStore.ts`, 11/12/2026): `{ schemaVersion: 1, items }`, cada um com nome, tabela, a expressão (colunas, operadores e valores digitados), os títulos das colunas usadas e a data; até 100; item fora do formato é ignorado na leitura; nunca linhas da extração |
 | `uiZoomLevel` | zoom da interface em porcentagem, um dos níveis 70, 75, 80, 90, 100 (padrão), 110, 125 e 150 (`src/app/zoomStore.ts`; base de 11/12/2026: no computador, 100% = o antigo 80%); valor desconhecido = 100 |
 | `uiZoom` | chave anterior do zoom (30/11/2026, escala antiga): lida uma vez, levada a `uiZoomLevel` com o mesmo tamanho na tela e apagada |
+
+Rascunhos (21/12/2026): o texto de uma justificativa ainda não salva fica **só na memória da página**
+(`src/app/drafts.ts`), nunca no IndexedDB; encerrar a sessão ou fechar a aba o descarta, com confirmação.
 
 `src/shared/configStorage.ts` decide, como função pura (`planConfigLoad`), o que ler e gravar; `configStore.ts` aplica
 numa única transação. Regras: na primeira abertura depois da 1.0.0, a chave antiga é copiada para a do módulo e os
@@ -343,7 +351,7 @@ Implementado na Fase 9:
 - `ct2Integrity` registrado no worker (`src/worker/modules/ct2Integrity/`: `ingest.ts`, `store.ts`, `order.ts`,
   `values.ts`) e disponível na tela como **prévia**: leitura, reconciliação e invariantes CI-1, CI-2 e CI-4.
 - Descritor da tela com `preview`, passos de "Como funciona", etapas do processamento (`progress`), visões oferecidas
-  (`features`; as demais aparecem bloqueadas), `config.saved` (configuração salva ou padrão do módulo) e `detect()`.
+  (`views` e `landing`), `config.saved` (configuração salva ou padrão do módulo) e `detect()`.
 - Tela de reconciliação por módulo: `Ct2ReconciliationView` reaproveita as partes comuns (`ReconciliationParts`) da do
   CFGR700, cujo HTML não mudou (referência congelada em `tests/synthetic/expected/screens`).
 

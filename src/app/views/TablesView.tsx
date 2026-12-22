@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnyTableFilter, AnyTableId, Cell, ColumnSpec, OriginFilter, Sort } from '../../shared/protocol';
-import { formatCents, formatDateTime, formatDay, formatInteger } from '../../shared/format';
+import { count, formatCents, formatDateTime, formatDay, formatInteger } from '../../shared/format';
 import { SEGREGATION_PT, balanceText } from '../../shared/segregation';
 import type { WorkerClient } from '../workerClient';
 import { loadDensity, saveDensity, type TableDensity } from '../densityStore';
@@ -118,6 +118,12 @@ function formatCell(value: Cell, type: ColumnSpec['type']): string {
   }
 }
 
+/**
+ * Columns that repeat others of the table, hidden until chosen in "Colunas": the key of the document, beside its date,
+ * batch, sub-batch and number.
+ */
+const HIDDEN_AT_FIRST: Partial<Record<AnyTableId, string[]>> = { documents: ['documento'], unbalanced: ['documento'] };
+
 interface TablesViewProps {
   client: WorkerClient;
   scope: number;
@@ -185,7 +191,7 @@ export function TablesView({
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<TableDensity>(densityCache ?? 'comfortable');
   /** Columns hidden by the user, by table (this session only). */
-  const [hidden, setHidden] = useState<Record<string, string[]>>({});
+  const [hidden, setHidden] = useState<Record<string, string[]>>(HIDDEN_AT_FIRST);
   /** Widths set by the user, by table (this session only). */
   const [widths, setWidths] = useState<Record<string, Record<string, number>>>(() => ({ ...widthCache }));
   const pages = useRef(new Map<number, Cell[][]>());
@@ -398,7 +404,7 @@ export function TablesView({
   const countText = (
     <p className={styles.summaryText}>
       <span className={cx(styles.count, total === null && styles.counting)} aria-live="polite">
-        {total === null ? 'Carregando…' : `${formatInteger(total)} linha(s)`}
+        {total === null ? 'Carregando…' : count(total, 'linha', 'linhas')}
       </span>
       {summary && <span className={styles.summaryMore}>{summary}</span>}
     </p>

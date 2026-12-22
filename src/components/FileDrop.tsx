@@ -87,7 +87,7 @@ export function FileDrop({ disabled = false, onFiles, title = 'Arraste os arquiv
       {rejected.length > 0 && (
         <p className={styles.rejected} role="alert">
           <Icon name="alert" size={16} />
-          Ignorado(s) por não ser(em) {list.join(' ou ')}: {rejected.join(', ')}
+          {rejected.length === 1 ? 'Ignorado por não ser' : 'Ignorados por não serem'} {list.join(' ou ')}: {rejected.join(', ')}
         </p>
       )}
     </div>

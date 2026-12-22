@@ -87,6 +87,7 @@ describe('key figures of the CFGR700 log', () => {
 
   it('follows the scope chosen: lines and period of its files, and its statistics', () => {
     expect(asMap(cfgr700Figures(reconciliation, summary, 2))).toEqual({
+      Escopo: 'Consolidado',
       Linhas: '1.000',
       Documentos: '20',
       'Partidas excluídas': '3',

@@ -15,6 +15,7 @@ const props = {
   canReprocess: false,
   onReprocess: () => {},
   onClose: () => {},
+  onDirty: () => {},
 };
 
 describe('Conciliador configuration screen', () => {
@@ -57,7 +58,7 @@ describe('Conciliador configuration screen', () => {
     const read = readPayrollProfileFile(payrollProfileFile());
     if (!read.ok) throw new Error('invalid');
     const html = renderToStaticMarkup(<ReconciliationConfigView config={withPayrollProfile(reconciliationDefaultConfig(), read.profile)} {...props} />);
-    expect(html).toContain('Perfil com 3 conta(s).');
+    expect(html).toContain('Perfil com 3 contas.');
     expect(html).toContain('Contas do perfil (3)');
     expect(html).toContain('verba do líquido X99');
     expect(html).toContain('B20, 7AB');

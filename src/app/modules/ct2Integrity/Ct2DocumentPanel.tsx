@@ -7,6 +7,7 @@
  * where it differs from "Valor". A modal side panel over the screen, at every width (DetailPane; 26/11/2026).
  */
 import { useEffect, useState } from 'react';
+import { ScrollBox } from '../../../components/ScrollBox';
 import { DetailPane } from '../../../components/DetailPane';
 import { Counters, DetailBlock, DetailGrid, DetailHeader, IssueList, type DetailIssue, type DetailTone } from '../../../components/DetailParts';
 import { Icon } from '../../../components/Icon';
@@ -135,7 +136,7 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
           </DetailBlock>
         ) : (
           <DetailBlock title="Valores por tipo de saldo e moeda" icon="table" wide>
-            <div className={ui.scroll}>
+            <ScrollBox>
               <table className={ui.table}>
                 <thead>
                   <tr>
@@ -166,7 +167,7 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           </DetailBlock>
         )}
 
@@ -177,7 +178,7 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
         )}
 
         <DetailBlock title="Linhas" icon="sheet" wide aside={<span className={ui.muted}>{`${n(detail.totalLines)} ${detail.totalLines === 1 ? 'linha' : 'linhas'}`}</span>}>
-          <div className={ui.scroll}>
+          <ScrollBox>
             <table className={cx(ui.table, styles.lines)}>
               <thead>
                 <tr>
@@ -202,7 +203,7 @@ export function Ct2DocumentDetailView({ detail, segments, titleId }: { detail: C
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
           {capped && (
             <p className={ui.muted}>
               Mostradas as {n(detail.lines.length)} primeiras de {n(detail.totalLines)} linhas; a Base mostra todas.

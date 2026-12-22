@@ -15,6 +15,7 @@ const props = {
   canReprocess: false,
   onReprocess: () => {},
   onClose: () => {},
+  onDirty: () => {},
 };
 
 describe('CT2 configuration screen', () => {
@@ -45,7 +46,7 @@ describe('CT2 configuration screen', () => {
     config.parameters.toleranceCents = 5;
     config.tests.I5.enabled = false;
     const html = renderToStaticMarkup(<Ct2ConfigView config={config} {...props} />);
-    expect(html).toContain('2 diferença(s) em relação ao padrão.');
+    expect(html).toContain('2 diferenças em relação ao padrão.');
     expect(html).toContain('parameters.toleranceCents');
   });
 });

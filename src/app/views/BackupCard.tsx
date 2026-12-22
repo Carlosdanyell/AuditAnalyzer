@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react';
 import { readBackup, type BackupRead, type ModuleConfigReaders } from '../../shared/backup';
 import { configDiff } from '../../shared/configTools';
-import { formatInteger } from '../../shared/format';
+import { count } from '../../shared/format';
 import { Icon } from '../../components/Icon';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
@@ -42,10 +42,10 @@ export function BackupCard({ readers, onCreate, onRestore }: Props) {
   async function confirm() {
     if (!pending) return;
     const saved = await onRestore(pending.backup);
-    const n = formatInteger(pending.backup.justifications.length);
+    const n = pending.backup.justifications.length;
     setMessage(
       saved
-        ? { kind: 'ok', text: `Cópia restaurada: configuração e ${n} justificativa(s).` }
+        ? { kind: 'ok', text: `Cópia restaurada: configuração e ${count(n, 'justificativa', 'justificativas')}.` }
         : { kind: 'error', text: 'A cópia foi aplicada nesta sessão, mas não foi possível salvar neste computador.' },
     );
     setPending(null);
@@ -70,7 +70,7 @@ export function BackupCard({ readers, onCreate, onRestore }: Props) {
           className={BUTTON}
           onClick={() => {
             const n = onCreate();
-            setMessage({ kind: 'ok', text: `Cópia de segurança baixada: configuração e ${formatInteger(n)} justificativa(s).` });
+            setMessage({ kind: 'ok', text: `Cópia de segurança baixada: configuração e ${count(n, 'justificativa', 'justificativas')}.` });
           }}
         >
           <Icon name="download" size={15} />
@@ -104,8 +104,8 @@ export function BackupCard({ readers, onCreate, onRestore }: Props) {
           <Icon name="alert" size={17} />
           <span>
             Cópia "{pending.name}"{pending.backup.createdAt ? ` de ${pending.backup.createdAt}` : ''}: configuração com{' '}
-            {formatInteger(configDiff(pending.backup.config).length)} diferença(s) do padrão
-            {others.length > 0 ? `, configuração de ${others.join(', ')}` : ''} e {formatInteger(pending.backup.justifications.length)} justificativa(s).
+            {count(configDiff(pending.backup.config).length, 'diferença', 'diferenças')} do padrão
+            {others.length > 0 ? `, configuração de ${others.join(', ')}` : ''} e {count(pending.backup.justifications.length, 'justificativa', 'justificativas')}.
             Restaurar substitui {others.length > 0 ? 'essas configurações' : 'a configuração'} e todas as justificativas salvas neste computador.
           </span>
           <div className={styles.actions}>

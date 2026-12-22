@@ -218,8 +218,9 @@ e sem autofiltro.
 1. **Arquivos:** área de arrastar e soltar, só `.csv`, um arquivo.
 2. **Processamento** no worker, com quatro etapas: conferência do arquivo (SHA-256 e decodificação), leitura, validação,
    transformação.
-3. **Visões da plataforma, como a CT2 e o Conciliador (30/11/2026)** — Leitura, Visão geral e Análise, com o painel
-   lateral da conta; indicadores-chave na faixa do topo:
+3. **Duas visões (21/12/2026; antes Leitura, Visão geral e Análise)** — **Resultado** (a Leitura e a Visão geral abaixo,
+   numa tela só: validar o arquivo é a tarefa) e **Contas** (a Análise abaixo), com o painel lateral da conta;
+   indicadores-chave na faixa do topo:
    - **Leitura:** veredito da leitura (recolhido numa linha verde quando tudo confere) com os erros bloqueantes e os
      alertas (cada um abre a lista com linha e contas) e o arquivo lido (SHA-256, codificação, linhas, cabeçalhos).
    - **Visão geral:** indicadores (contas, sintéticas, analíticas, bloqueadas, ativas, com e sem conta referencial,
@@ -227,7 +228,7 @@ e sem autofiltro.
      sintéticas × analíticas) e os maiores grupos dos níveis 1 e 2. Cada número e cada barra abre a Análise com
      exatamente aquelas contas; a conta de um grupo abre o painel lateral.
    - **Análise:** a barra de filtros (como a da CT2) tem o botão **Filtros**, o filtro **Teste**, as etiquetas
-     removíveis, "Limpar filtros", a busca (sem acento) e **Baixar planilha**. O filtro Teste lista as validações
+     removíveis, "Limpar filtros" e a busca (sem acento). O filtro Teste lista as validações
      E01–E07 (Erro) e A01–A09 (Alerta) com o número de ocorrências; escolhida uma, a tabela Ocorrências mostra
      exatamente as dela e a regra aparece numa linha. O painel **Filtros** tem quatro grupos — *Hierarquia e conta*
      (nível, tipo, conta começa com, estrutura de uma conta pelo código), *Classificação* (natureza do saldo, natureza
@@ -251,11 +252,9 @@ e sem autofiltro.
      datas** e **Controles de lançamento** (os cinco Sim/Não com ✓/✕); em largura inteira, **Plano referencial (ECD)**,
      **Erros e alertas** (código, achado, texto e linha) e **Contas abaixo** (contadores e a lista das contas logo
      abaixo, cada uma abrindo). "Ver a estrutura na tabela" abre a conta e tudo abaixo dela.
-4. **Baixar a planilha:** na Leitura e na Visão geral, o cartão "Planilha Doc-01-Plano de Contas", e na barra da
-   Análise, o botão
-   **Baixar planilha** (depois, "Baixar novamente"); nada é baixado antes do clique e nada há a escolher. A planilha é
-   gerada a cada clique (menos de um segundo). Com erro bloqueante o cartão não aparece; as telas continuam
-   disponíveis para localizar o problema. O módulo não tem a visão Exportação (`features.export = false`).
+4. **Baixar a planilha:** o botão **Baixar planilha** no topo, nas duas visões; nada é baixado antes do clique e nada há a escolher. A planilha é
+   gerada a cada clique (menos de um segundo). Com erro bloqueante não há download; as telas continuam
+   disponíveis para localizar o problema. O módulo não tem a visão Exportação (não está em `views`).
 5. **Nova análise** encerra o worker e descarta os dados lidos (a lista de arquivos fica; troque o arquivo e analise).
 
 ## 8. Testes

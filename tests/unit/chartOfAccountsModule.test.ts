@@ -14,12 +14,16 @@ import { readWorkbookData } from '../support/xlsxStyles';
 import { BASE_EXPECTED, chartCsv, chartFile, withAccount } from '../synthetic/chartOfAccountsFixture';
 
 describe('descriptor of the Plano de contas', () => {
-  it('is registered with the views of the CT2 but the Exportação (download on the screen, no parameters), one .csv, its stages and its own help section', () => {
+  it('is registered with two views, the result and the accounts (the download is at the top, no parameters), one .csv, its stages and its own help section', () => {
     const m = chartOfAccountsModule;
     expect(getModule('chartOfAccounts')).toBe(m);
     expect(m).toMatchObject({ status: 'available', id: 'chartOfAccounts', title: 'Plano de contas', shortTitle: 'CT1', helpAnchor: 'chartOfAccounts', icon: 'accounts' });
     expect(m.accepts).toEqual({ extensions: ['.csv'], maxFiles: 1 });
-    expect(m.features).toEqual({ overview: true, analysis: true, justifications: false, export: false });
+    expect(m.views.map((v) => [v.id, v.label])).toEqual([
+      ['reading', 'Resultado'],
+      ['analysis', 'Contas'],
+    ]);
+    expect(m.landing).toBe('reading');
     expect(m.progress.stages.map((s) => s.id)).toEqual(['fileCheck', 'rows', 'checks', 'transform']);
     expect(m.config.saved).toBe(false);
     expect(m.config.defaults()).toEqual(chartDefaultConfig());

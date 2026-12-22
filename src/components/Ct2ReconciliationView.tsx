@@ -1,7 +1,8 @@
 import type { Ct2ChartReconciliation, Ct2FileReconciliation, Ct2MatrixRow, Ct2Reconciliation, Ct2Summary, Ct2Unreadable } from '../shared/modules/ct2Integrity';
 import type { Stage } from '../shared/protocol';
 import { dateParts, formatDay } from '../shared/dates';
-import { INPUT_FORMAT_LABEL, formatBytes, formatCents, formatElapsed, formatInteger } from '../shared/format';
+import { INPUT_FORMAT_LABEL, count, formatBytes, formatCents, formatElapsed, formatInteger } from '../shared/format';
+import { ScrollBox } from './ScrollBox';
 import { Icon } from './Icon';
 import { Alerts, Checks, RunStatus, ZipIntegrity, type StatusTile } from './ReconciliationParts';
 import { cx } from './cx';
@@ -55,7 +56,7 @@ export function Ct2ReconciliationView({ data, summary, preview, matrix = null }:
     ...(summary?.analysis
       ? [{ icon: 'calendar' as const, label: 'Período da análise', value: periodText(summary.analysis.parameters.periodStart, summary.analysis.parameters.periodEnd) }]
       : []),
-    { icon: 'layers', label: 'Plano de contas', value: data.chart ? `${n(data.chart.accounts)} conta(s)` : 'não carregado' },
+    { icon: 'layers', label: 'Plano de contas', value: data.chart ? count(data.chart.accounts, 'conta', 'contas') : 'não carregado' },
     { icon: 'clock', label: 'Processamento', value: formatElapsed(data.totalMs) },
   ];
   return (
@@ -165,7 +166,7 @@ function ChartCard({ chart }: { chart: Ct2ChartReconciliation | null }) {
               <th scope="row">
                 (−) Linhas que repetem uma conta
                 <small>
-                  {n(chart.duplicates)} conta(s) com as mesmas marcas, mantidas uma vez; {n(chart.conflicting)} com marcas diferentes
+                  {count(chart.duplicates, 'conta', 'contas')} com as mesmas marcas, mantidas uma vez; {n(chart.conflicting)} com marcas diferentes
                 </small>
               </th>
               <td>{n(chart.repeatedRows)}</td>
@@ -250,7 +251,7 @@ function Matrix({ rows }: { rows: Ct2MatrixRow[] }) {
         </span>
         Matriz de amarração
       </h2>
-      <div className={ui.scroll}>
+      <ScrollBox>
         <table className={ui.table}>
           <thead>
             <tr>
@@ -279,7 +280,7 @@ function Matrix({ rows }: { rows: Ct2MatrixRow[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
       <p className={ui.muted}>Cada nível recontado pelos próprios blocos; a planilha refaz a mesma amarração por fórmulas.</p>
     </section>
   );
@@ -303,7 +304,7 @@ function BaseSummary({ summary }: { summary: Ct2Summary }) {
         <dt>Dias</dt>
         <dd>{n(summary.days)}</dd>
       </dl>
-      <div className={styles.scroll}>
+      <ScrollBox className={styles.scroll}>
         <table className={cx(styles.table, styles.wide)}>
           <thead>
             <tr>
@@ -328,7 +329,7 @@ function BaseSummary({ summary }: { summary: Ct2Summary }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
       <More>Partida dobrada soma nos dois lados; continuação de histórico e tipo não reconhecido, em nenhum. Valores ilegíveis ficam fora das somas.</More>
     </section>
   );
@@ -423,7 +424,7 @@ function FileCard({ file }: { file: Ct2FileReconciliation }) {
       {r.outsideCells > 0 && (
         <p className={cx(ui.alert, ui.error)}>
           <Icon name="xCircle" size={17} />
-          {n(r.outsideCells)} valor(es) em colunas sem título ou além da coluna 256: não entram na base.
+          {count(r.outsideCells, 'valor', 'valores')} em colunas sem título ou além da coluna 256: não entram na base.
         </p>
       )}
       <Alerts alerts={file.alerts} />

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { FileReconciliation, OperationCount, Reconciliation, ScopeStats, Stage, Summary } from '../shared/protocol';
 import { formatBytes, formatDateTime, formatElapsed, formatInteger } from '../shared/format';
+import { ScrollBox } from './ScrollBox';
 import { Icon } from './Icon';
 import { Alerts, Checks, RunStatus, ZipIntegrity, type StatusTile } from './ReconciliationParts';
 import { cx } from './cx';
@@ -282,11 +283,13 @@ function AnalysisSummary({ summary, valueField }: { summary: Summary; valueField
         </span>
         Resumo da análise
       </h2>
-      <div className={styles.scroll}>
+      <ScrollBox className={styles.scroll}>
         <table className={`${styles.table} ${styles.summary}`}>
           <thead>
             <tr>
-              <th />
+              <th scope="col">
+                <span className={ui.srOnly}>Medida</span>
+              </th>
               {summary.scopes.map((s) => (
                 <th key={s.label} scope="col">
                   {s.label}
@@ -314,7 +317,7 @@ function AnalysisSummary({ summary, valueField }: { summary: Summary; valueField
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   );
 }
