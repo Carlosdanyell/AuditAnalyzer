@@ -108,6 +108,22 @@ export interface ColumnSpec {
 
 export type Cell = string | number | null;
 
+/**
+ * Debit and credit of the rows of a table under its filters, by segment (values are never added across segments).
+ * `distinctLines`: the rows repeat lines (one per finding), so the values are the ones of this many distinct lines.
+ */
+export interface TableTotals {
+  segments: { label: string; debitCents: number; creditCents: number }[];
+  distinctLines?: number;
+}
+
+/** A table as it is on screen, to export only its rows (CT2, 22/12/2026). */
+export interface ExportSelection {
+  table: AnyTableId;
+  filter: AnyTableFilter;
+  sort?: Sort;
+}
+
 export interface ExportOptions {
   scope: number;
   language: 'pt' | 'en';
@@ -117,6 +133,8 @@ export interface ExportOptions {
   generatedAt: string;
   /** Conciliador: the justifications of the screen for the competence of the session (the other modules ignore it). */
   conc?: ReconciliationExportOptions;
+  /** CT2: only the rows of this table, as values, instead of the whole workpaper. */
+  selection?: ExportSelection;
 }
 
 /**
@@ -228,7 +246,7 @@ export type WorkerEvent =
   | { type: 'justificationsSet'; requestId: number; count: number; unknown: number }
   | { type: 'justificationImport'; requestId: number; preview: JustificationImportPreview }
   /** `documents`: CT2, the document block of each row (null for a batch or a day), to open its side panel. */
-  | { type: 'page'; requestId: number; table: AnyTableId; columns: ColumnSpec[]; rows: Cell[][]; offset: number; total: number; documents?: (number | null)[] }
+  | { type: 'page'; requestId: number; table: AnyTableId; columns: ColumnSpec[]; rows: Cell[][]; offset: number; total: number; documents?: (number | null)[]; totals?: TableTotals }
   | { type: 'segmentPanel'; requestId: number; data: Ct2PanelData }
   | { type: 'overview'; requestId: number; data: Ct2Overview }
   | { type: 'tests'; requestId: number; data: Ct2TestsData }

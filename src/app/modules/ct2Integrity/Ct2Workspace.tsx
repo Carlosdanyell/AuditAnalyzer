@@ -12,10 +12,13 @@ import { Ct2ReconciliationView } from '../../../components/Ct2ReconciliationView
 import { Icon } from '../../../components/Icon';
 import ui from '../../../components/ui.module.css';
 import {
+  CT2_ACCOUNT_GROUPS,
+  CT2_ACCOUNT_GROUP_LABEL,
   CT2_FINDING_GROUPS,
   CT2_FINDING_GROUP_LABEL,
   isCt2Reconciliation,
   isCt2Summary,
+  type Ct2AccountGroup,
   type Ct2Filter,
   type Ct2FindingGroup,
   type Ct2MatrixRow,
@@ -31,6 +34,7 @@ import { useAdvancedFilters } from '../../useAdvancedFilters';
 import type { WorkspaceProps } from '../workspace';
 import { MIXED_KEY, ct2AnalysisTests, ct2TestTarget } from './analysisTests';
 import { Ct2DocumentDialog } from './Ct2DocumentPanel';
+import { Ct2ExportSelection } from './Ct2ExportSelection';
 import { Ct2FilterBar } from './Ct2FilterBar';
 import { Ct2OverviewView } from './Ct2OverviewView';
 import { Ct2Parameters } from './Ct2Parameters';
@@ -42,11 +46,19 @@ export const CT2_TABLES: { id: Ct2TableId; label: string }[] = [
   { id: 'ct2Documents', label: 'Documentos' },
   { id: 'ct2Batches', label: 'Lotes' },
   { id: 'ct2Days', label: 'Dias' },
+  { id: 'ct2Accounts', label: 'Contas' },
   { id: 'ct2Base', label: 'Base' },
 ];
 
 /** Tables whose rows open the side panel of their document. */
 const DOCUMENT_TABLES: ReadonlySet<Ct2TableId> = new Set(['ct2Documents', 'ct2Exceptions', 'ct2Base']);
+
+/** The columns behind each grouping of Contas: one of them in the extraction is enough. */
+const GROUP_FIELDS: Record<Ct2AccountGroup, readonly string[]> = {
+  account: ['debitAccount', 'creditAccount'],
+  costCenter: ['costCenterDebit', 'costCenterCredit'],
+  item: ['itemDebit', 'itemCredit'],
+};
 
 const FIRST: TableRequest = { table: 'ct2Exceptions', filter: {} };
 
@@ -173,6 +185,16 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
   const preview = module.preview;
   const table = request.table as Ct2TableId;
   const own = ownOf(request.filter as Ct2TableFilter);
+  const failures = reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed);
+  const accountGroups = CT2_ACCOUNT_GROUPS.filter((g) => reconciliation.files.some((f) => f.header.mapped.some((m) => GROUP_FIELDS[g].includes(m.field))));
+  /** A row of Contas grouped by account: its lines in the Base, by the exact account and its segment. */
+  const openAccount = (row: Record<string, unknown>) => {
+    const segment = lists.segments.indexOf(String(row.segment));
+    const code = String(row.code);
+    if (code === '(vazio)') return;
+    setFilter((before) => commonOf({ ...before, account: { code, prefix: false }, ...(segment >= 0 && { segment }) }));
+    setRequest({ table: 'ct2Base', filter: {} });
+  };
 
   /** A test chosen in the list or in the Teste filter: the table on screen when it lists it, Ocorrências otherwise. */
   const selectTest = (key: string | null) => {
@@ -224,7 +246,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
       return (
         <div className={styles.stack}>
           <Ct2FilterBar filter={filter} onChange={onFilter} segments={lists.segments} routines={lists.routines} table={null} />
-          <Ct2OverviewView client={client} filter={filter} onFilter={onFilter} onOpenTable={openTable} onOpenTest={openTest} onOpenDocument={setOpened} refreshKey={refresh} />
+          <Ct2OverviewView client={client} filter={filter} onFilter={onFilter} onOpenTable={openTable} onOpenTest={openTest} onOpenDocument={setOpened} conclusion={summary?.analysis?.conclusion ?? null} refreshKey={refresh} />
         </div>
       );
     }
@@ -247,7 +269,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
             lead={
               <>
                 <TestFilter tests={analysisTests} selected={selectedKey} onSelect={selectTest} loading={tests === null} />
-                {advanced.button(table)}
+                {table !== 'ct2Accounts' && advanced.button(table)}
               </>
             }
             otherFilter={selectedKey !== null || advanced.of(table) !== undefined}
@@ -267,8 +289,10 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
             refreshKey={refresh}
             emptyHint="Mude a busca, o teste ou tire um dos filtros."
             {...(DOCUMENT_TABLES.has(table) && { onRowClick: (_row: unknown, document: number | null) => document !== null && setOpened(document) })}
+            {...(table === 'ct2Accounts' && (own.groupBy ?? 'account') === 'account' && { onRowClick: openAccount })}
+            rowsAction={(total) => <Ct2ExportSelection client={client} selection={{ table, filter: merged.filter, ...(merged.sort && { sort: merged.sort }) }} total={total} failures={failures} />}
             tableTools={
-              (table === 'ct2Exceptions' || (table === 'ct2Batches' && own.intervention) || table === 'ct2Base') && (
+              (table === 'ct2Exceptions' || table === 'ct2Accounts' || (table === 'ct2Batches' && own.intervention) || table === 'ct2Base') && (
                 <>
                   {table === 'ct2Exceptions' && (
                     <select
@@ -284,6 +308,18 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
                         </option>
                       ))}
                     </select>
+                  )}
+                  {table === 'ct2Accounts' && accountGroups.length > 1 && (
+                    <label className={styles.toggle}>
+                      Agrupar por
+                      <select className={ui.input} value={own.groupBy ?? 'account'} onChange={(e) => (e.target.value === 'account' ? drop('groupBy') : setOwn({ ...own, groupBy: e.target.value as Ct2AccountGroup }))}>
+                        {accountGroups.map((g) => (
+                          <option key={g} value={g}>
+                            {CT2_ACCOUNT_GROUP_LABEL[g]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   )}
                   {table === 'ct2Batches' && own.intervention && (
                     <span className={styles.chip}>
@@ -324,7 +360,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
           scopes={null}
           scope={0}
           onScopeChange={() => {}}
-          failures={reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed)}
+          failures={failures}
           content={CT2_EXPORT}
           unavailable={ct2TooLarge(summary)}
         />

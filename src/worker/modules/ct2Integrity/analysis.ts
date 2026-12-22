@@ -22,6 +22,7 @@ import type { CheckResult } from '../../../shared/protocol';
 import { ChunkedArray } from '../../store/chunked';
 import { isBusinessDay } from '../../engine/periods';
 import { aggregate, type Ct2Blocks } from './aggregate';
+import { ct2Conclusion } from './conclusion';
 import { CHART_RULES, isChartFlagTest, lineSides, sideFails } from './chart';
 import { analysisChecks } from './checks';
 import type { Ct2Ingested } from './ingest';
@@ -400,6 +401,7 @@ export function ct2SummaryAnalysis(a: Ct2Analysis): Ct2SummaryAnalysis {
     origins: { ...a.composition.origins },
     interventionBatches: a.composition.interventionBatches,
     approval: { occurrences: approval, mixedDocuments: a.composition.origins.mixed },
+    conclusion: ct2Conclusion('pt', a),
   };
 }
 

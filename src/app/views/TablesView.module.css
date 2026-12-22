@@ -546,3 +546,39 @@
     margin-left: 0;
   }
 }
+
+/* Totals of the rows under the filters, by segment. */
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 28px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.totals dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.totals dl > div {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.totalsSegment {
+  font-weight: 600;
+  color: var(--text);
+}

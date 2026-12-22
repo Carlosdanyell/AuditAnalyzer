@@ -5,6 +5,7 @@
  * (E1), the defined names of the Criterios tab and, for C1-C5, the chart of accounts the engine used (PlanoContas, by
  * MATCH and INDEX). Streamed by the XLSX writer; the same input gives the same bytes.
  */
+import { brandFooter, brandLogo } from '../../export/brand';
 import { CT2_CHART_FLAGS, CT2_CHART_TESTS, CT2_ENTITY_PAIRS, CT2_FIELDS, CT2_TESTS, type Ct2ChartFlag, type Ct2Field, type Ct2IntegrityConfig, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
 import { INVALID_TIME, dateParts, formatDay } from '../../../shared/dates';
 import { CT2_BASE_SHEET_ROWS, CT2_MAX_EXPORT_ROWS, CT2_ORIGINS, CT2_TEST_INFO, findingGroup, type Ct2Level } from '../../../shared/modules/ct2Integrity';
@@ -18,6 +19,7 @@ import { XlsxWriter, colName, dateCell, type CellInput, type SheetWriter } from 
 import { CHART_RULES, type Ct2ChartTest } from './chart';
 import { BIT } from './marks';
 import { LINE_TESTS as ALL_LINE_TESTS, type Ct2Analysis } from './analysis';
+import { ct2Conclusion } from './conclusion';
 import type { Ct2Ingested } from './ingest';
 import { MANUAL_ORIGINS, textOf, type Ct2Group } from './profile';
 import { documentAt, findingAt } from './findings';
@@ -178,7 +180,7 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
     }
     return lo;
   };
-  const w = new XlsxWriter();
+  const w = new XlsxWriter({ footer: brandFooter(language === 'pt' ? 'Integridade da CT2' : 'CT2 integrity', input.appVersion, language) });
   const T = createTheme(w.styles);
   const inputMoney = w.styles.style({ fill: COLORS.inputFill, font: { bold: true, size: 11, color: COLORS.inputFont }, border: 'box', borderColor: COLORS.inputBorder, numFmt: '#,##0.00', align: { h: 'center', v: 'center' } });
   const TOTAL_STEPS = 9;
@@ -448,11 +450,13 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
 
   // ════════ Resumo ════════
   {
+    const widths = [22, 40, 12, 12, 13, 13, 13, 15, 13, 13];
     const sheet = w.addSheet(SHEET.summary, {
-      columns: [{ width: 22 }, { width: 40 }, { width: 12 }, { width: 12 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 15 }, { width: 13 }, { width: 13 }],
+      columns: widths.map((width) => ({ width })),
       showGridLines: false,
       tabColor: COLORS.navy,
       fitToWidth: true,
+      image: brandLogo(widths),
     });
     const S = L.summary;
     sheet.row([{ v: S.title, s: T.title }], { height: 30 });
@@ -735,7 +739,7 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
 
     // 6. Automatic conclusion (text of the engine; indications, never the cause).
     section(S.conclusion);
-    const text = conclusion(language, a, on, config);
+    const text = ct2Conclusion(language, a);
     sheet.row([{ v: text, s: T.paragraph }], { height: textHeight(text, 150, 10) });
     sheet.merge(`A${sheet.nextRow - 1}:J${sheet.nextRow - 1}`);
     sheet.end();
@@ -1459,52 +1463,3 @@ export function ct2FileName(language: Language, start: number | null, end: numbe
   const date = generatedAt.slice(0, 10).split('/').reverse().join('-');
   return CT2_LABELS[language].file(period, /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : generatedAt.slice(0, 10)).replace(/[\\/:*?"<>|]/g, '-');
 }
-
-/** Automatic conclusion (section 7.8): balancing by level, adjacent offsets, line limit and tests with Erro. */
-function conclusion(language: Language, a: Ct2Analysis, on: Record<Ct2TestCode, boolean>, config: Ct2IntegrityConfig): string {
-  const count = (code: Ct2TestCode) => a.tests.find((t) => t.code === code)!.occurrences;
-  const pt = language === 'pt';
-  const parts: string[] = [];
-  const tol = (a.parameters.toleranceCents / 100).toFixed(2).replace('.', pt ? ',' : '.');
-  if (on.B1 || on.B2 || on.B3) {
-    const [d, l, k] = [count('B1'), count('B2'), count('B3')];
-    parts.push(
-      d + l + k === 0
-        ? pt
-          ? `Balanceamento: todos os documentos, lotes e dias estão balanceados (tolerância R$ ${tol}).`
-          : `Balancing: every document, batch and day is balanced (tolerance R$ ${tol}).`
-        : pt
-          ? `Balanceamento: ${d} documento(s), ${l} lote(s) e ${k} dia(s) desbalanceado(s) (tolerância R$ ${tol}).`
-          : `Balancing: ${d} document(s), ${l} batch(es) and ${k} day(s) unbalanced (tolerance R$ ${tol}).`,
-    );
-  }
-  if (on.B4 && count('B1') > 0) {
-    const offset = Array.from(a.compensation).filter((c) => c >= 0).length;
-    const none = Array.from(a.compensation).filter((c) => c === -1).length;
-    parts.push(
-      pt
-        ? `Dos ${count('B1')} documentos desbalanceados, ${offset} têm compensação exata pelo documento vizinho do lote e ${none} não têm: indícios a confirmar pelo analista.`
-        : `Of the ${count('B1')} unbalanced documents, ${offset} are offset exactly by the adjacent document of the batch and ${none} are not: indications to be confirmed by the analyst.`,
-    );
-  }
-  if (on.P4) {
-    parts.push(
-      pt
-        ? `${count('P4')} documento(s) atingiram o limite de ${a.parameters.documentLineLimit} linhas por documento (P4).`
-        : `${count('P4')} document(s) reached the limit of ${a.parameters.documentLineLimit} lines per document (P4).`,
-    );
-  }
-  const errors = a.tests.filter((t) => on[t.code] && config.tests[t.code].severity === 'error' && t.occurrences > 0);
-  parts.push(
-    errors.length === 0
-      ? pt
-        ? 'Nenhum teste de severidade Erro tem ocorrência.'
-        : 'No test of severity Error has occurrences.'
-      : pt
-        ? `Testes de severidade Erro com ocorrências: ${errors.map((t) => `${t.code} (${t.occurrences})`).join(', ')}.`
-        : `Tests of severity Error with occurrences: ${errors.map((t) => `${t.code} (${t.occurrences})`).join(', ')}.`,
-  );
-  parts.push(pt ? 'Os indícios não provam a causa; a conclusão cabe ao analista.' : 'Indications do not prove the cause; the conclusion is the analyst’s.');
-  return parts.join(' ');
-}
-

@@ -3,24 +3,11 @@
  * removing a filter, the chips of the filter bar and whether each one applies to the table on screen. The state lives in
  * Ct2Workspace; the worker evaluates the filter (src/worker/modules/ct2Integrity/filter.ts).
  */
-import { formatCents, formatDay } from '../../../shared/format';
 import { centsFromBrText } from '../../../shared/money';
-import { CT2_FILTER_APPLIES, CT2_ORIGINS, CT2_ORIGIN_LABEL, type Ct2Filter, type Ct2Origin, type Ct2TableFilter, type Ct2TableId } from '../../../shared/modules/ct2Integrity';
+import { CT2_FILTER_KEYS, FILTER_LABEL, ct2FilterText, type Ct2FilterKey } from '../../../shared/modules/ct2FilterText';
+import { CT2_FILTER_APPLIES, CT2_ORIGINS, type Ct2Filter, type Ct2Origin, type Ct2TableFilter, type Ct2TableId } from '../../../shared/modules/ct2Integrity';
 
-export type Ct2FilterKey = keyof Ct2Filter;
-/** The keys of the common filter, in the order of the bar. */
-export const CT2_FILTER_KEYS: readonly Ct2FilterKey[] = ['segment', 'origins', 'routine', 'batch', 'day', 'dates', 'account', 'amount'];
-
-export const FILTER_LABEL: Record<Ct2FilterKey, string> = {
-  segment: 'Segmento',
-  origins: 'Origem',
-  routine: 'Rotina',
-  batch: 'Lote',
-  day: 'Dia',
-  dates: 'Período',
-  account: 'Conta',
-  amount: 'Valor',
-};
+export { CT2_FILTER_KEYS, FILTER_LABEL, type Ct2FilterKey };
 /** Hint of a chip whose filter the table on screen ignores. */
 export const NOT_APPLICABLE = 'não se aplica a esta tabela';
 
@@ -92,12 +79,6 @@ export function amountFrom(minText: string, maxText: string): { amount: Ct2Filte
   return { amount: { ...(min !== undefined && { min }), ...(max !== undefined && { max }) }, error: null };
 }
 
-/** "de A a B", "a partir de A" or "até B". */
-function rangeText(low: string | null, high: string | null, between: string): string {
-  if (low !== null && high !== null) return `${between}${low} a ${high}`;
-  return low !== null ? `a partir de ${low}` : `até ${high}`;
-}
-
 export interface FilterChip {
   key: Ct2FilterKey;
   label: string;
@@ -110,20 +91,10 @@ export interface FilterChip {
 
 /** The chips of the active filters; `table` is the table on screen (null outside the Análise: every filter applies). */
 export function filterChips(filter: Ct2Filter, segmentLabels: readonly string[], table: Ct2TableId | null): FilterChip[] {
-  const text: Record<Ct2FilterKey, () => string> = {
-    segment: () => segmentLabels[filter.segment!] ?? `Segmento ${filter.segment! + 1}`,
-    origins: () => filter.origins!.map((o) => CT2_ORIGIN_LABEL[o]).join(' ou '),
-    routine: () => filter.routine || '(vazio)',
-    batch: () => `${filter.batch!.batch || '(vazio)'} / sub-lote ${filter.batch!.subBatch || '(vazio)'}`,
-    day: () => formatDay(filter.day!),
-    dates: () => rangeText(filter.dates!.from === undefined ? null : formatDay(filter.dates!.from), filter.dates!.to === undefined ? null : formatDay(filter.dates!.to), ''),
-    account: () => (filter.account!.prefix ? `começa com ${filter.account!.code}` : filter.account!.code),
-    amount: () => rangeText(filter.amount!.min === undefined ? null : formatCents(filter.amount!.min), filter.amount!.max === undefined ? null : formatCents(filter.amount!.max), 'de '),
-  };
   return CT2_FILTER_KEYS.filter((key) => filter[key] !== undefined).map((key) => ({
     key,
     label: FILTER_LABEL[key],
-    text: text[key](),
+    text: ct2FilterText(filter, key, segmentLabels),
     applies: table === null || CT2_FILTER_APPLIES[table][key],
     remove: `Remover filtro ${FILTER_LABEL[key]}`,
   }));

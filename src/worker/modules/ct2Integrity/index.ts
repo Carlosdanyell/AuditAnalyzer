@@ -16,6 +16,7 @@ import { filterIndex, type Ct2FilterIndex } from './filter';
 import { ct2Overview } from './overview';
 import { ct2TestList } from './testList';
 import { ct2Panel } from './panel';
+import { buildCt2Selection } from './selection';
 import { segmentMap, type Ct2SegmentMap } from './segments';
 import { Ct2Tables } from './tables';
 import { buildCt2Workpaper } from './workpaper';
@@ -82,6 +83,24 @@ export const ct2IntegrityWorker: WorkerModule = {
         async export(exportOptions, onProgress) {
           const failures = blockingFailures(base.reconciliation.checks);
           if (failures.length > 0 && !exportOptions.confirmFailures) return { blocked: failures };
+          if (exportOptions.selection) {
+            const out = await buildCt2Selection(
+              {
+                base,
+                analysis,
+                tables: tables(),
+                map: segments(),
+                selection: exportOptions.selection,
+                generatedAt: exportOptions.generatedAt,
+                appVersion: APP_VERSION_LABEL,
+                configHash: await configHash(config),
+                confirmedFailures: failures,
+              },
+              onProgress,
+            );
+            assertExportableDates(out.minDateSerial, 'CI-7');
+            return out;
+          }
           const out = await buildCt2Workpaper(
             {
               base,

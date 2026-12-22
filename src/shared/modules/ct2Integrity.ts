@@ -273,6 +273,8 @@ export interface Ct2SummaryAnalysis {
   interventionBatches: number;
   /** To check against an approval document: occurrences of the approval tests (I4a) and the Misto documents. */
   approval: { occurrences: number; mixedDocuments: number };
+  /** Automatic conclusion of the whole extraction (section 7.8, item 6), the text of the workpaper in Portuguese. */
+  conclusion: string;
 }
 
 export function isCt2Reconciliation(r: Reconciliation | Ct2Reconciliation | { module: string }): r is Ct2Reconciliation {
@@ -286,7 +288,12 @@ export function isCt2Summary(s: Summary | Ct2Summary | { module: string }): s is
 // ── Panel and tables (section 9; decisions of 29/10/2026) ──
 
 /** Tables of the CT2 module, paged by the worker. */
-export type Ct2TableId = 'ct2Documents' | 'ct2Batches' | 'ct2Days' | 'ct2Exceptions' | 'ct2Base';
+export type Ct2TableId = 'ct2Documents' | 'ct2Batches' | 'ct2Days' | 'ct2Exceptions' | 'ct2Accounts' | 'ct2Base';
+
+/** What the rows of Contas are (22/12/2026): the account, the cost centre or the accounting item (branch) of each side. */
+export type Ct2AccountGroup = 'account' | 'costCenter' | 'item';
+export const CT2_ACCOUNT_GROUPS: readonly Ct2AccountGroup[] = ['account', 'costCenter', 'item'];
+export const CT2_ACCOUNT_GROUP_LABEL: Record<Ct2AccountGroup, string> = { account: 'Conta', costCenter: 'Centro de custo', item: 'Item contábil (filial)' };
 
 /**
  * Common filter of the Painel, Achados and Tabelas (Phase 14, section 4.1). A line passes when its block is in the
@@ -326,6 +333,8 @@ export interface Ct2TableFilter extends Ct2Filter {
   document?: number;
   /** Base: every column of the extraction (otherwise the mapped ones and the tests). */
   allColumns?: boolean;
+  /** Contas: what groups the rows (absent = the account). */
+  groupBy?: Ct2AccountGroup;
   /** The advanced filter of this table (11/12/2026): conditions on any of its columns, joined by E and OU. */
   advanced?: AdvancedFilter;
 }
@@ -342,6 +351,7 @@ export const CT2_FILTER_APPLIES: Record<Ct2TableId, Record<keyof Ct2Filter, bool
   ct2Batches: { segment: true, origins: false, routine: false, batch: true, day: true, dates: true, account: false, amount: false },
   ct2Days: { segment: true, origins: false, routine: false, batch: false, day: true, dates: true, account: false, amount: false },
   ct2Exceptions: { segment: true, origins: true, routine: true, batch: true, day: true, dates: true, account: true, amount: true },
+  ct2Accounts: { segment: true, origins: true, routine: true, batch: true, day: true, dates: true, account: true, amount: true },
   ct2Base: { segment: true, origins: true, routine: true, batch: true, day: true, dates: true, account: true, amount: true },
 };
 

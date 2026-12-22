@@ -86,15 +86,19 @@ function textMatcher(column: PackedColumn, test: (text: string) => boolean): (i:
   return (i) => test(textOf(column, i));
 }
 
-/** The test of the account filter on a Base row (by store index), or null without one. */
-function accountTest(base: Ct2Ingested, filter: Ct2Filter): ((i: number) => boolean) | null {
+/** The account filter on each side of a Base row (by store index), or null without one. */
+export function accountSides(base: Ct2Ingested, filter: Ct2Filter): { debit: (i: number) => boolean; credit: (i: number) => boolean } | null {
   const account = filter.account;
   if (!account) return null;
   const { code, prefix } = account;
   const test = prefix ? (text: string) => text.startsWith(code) : (text: string) => text === code;
-  const debit = textMatcher(base.store.text.debitAccount, test);
-  const credit = textMatcher(base.store.text.creditAccount, test);
-  return (i) => debit(i) || credit(i);
+  return { debit: textMatcher(base.store.text.debitAccount, test), credit: textMatcher(base.store.text.creditAccount, test) };
+}
+
+/** The test of the account filter on a Base row (by store index), or null without one. */
+function accountTest(base: Ct2Ingested, filter: Ct2Filter): ((i: number) => boolean) | null {
+  const sides = accountSides(base, filter);
+  return sides && ((i) => sides.debit(i) || sides.credit(i));
 }
 
 /** The test of the value filter on a Base row (by store index), or null without one. NaN (unreadable) never passes. */

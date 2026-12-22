@@ -10,6 +10,7 @@
  * recalculated workbook proves it computes what the tool did (CC-6). Streamed by the XLSX writer; the same session gives
  * the same bytes.
  */
+import { brandFooter, brandLogo } from '../../export/brand';
 import type { PayrollProfileConfig } from '../../../config/reconciliationSchema';
 import type { ConfigDifference } from '../../../shared/configTools';
 import { formatDay } from '../../../shared/dates';
@@ -327,7 +328,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     ledgerRows.length,
   );
 
-  const w = new XlsxWriter();
+  const w = new XlsxWriter({ footer: brandFooter('Conciliador', input.appVersion) });
   const T = createTheme(w.styles);
   const totalMoney = w.styles.style({ border: 'box', borderColor: COLORS.grid, fill: COLORS.light, font: { size: 10, bold: true }, numFmt: FORMATS.moneySummary, align: { h: 'right', v: 'center' } });
   const totalCenter = w.styles.style({ border: 'box', borderColor: COLORS.grid, fill: COLORS.light, font: { size: 10, bold: true }, align: { h: 'center', v: 'center' } });
@@ -377,7 +378,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     const C = S.cols;
     const widths = [9, 16, 28, 8, 15, 15, 15, 15, 15, 26, 18, 14, 18, 36, 15];
     const last = colName(widths.length - 1);
-    const sheet = w.addSheet(SHEET.summary, { columns: widths.map((width) => ({ width })), showGridLines: false, tabColor: COLORS.navy, fitToWidth: true });
+    const sheet = w.addSheet(SHEET.summary, { columns: widths.map((width) => ({ width })), showGridLines: false, tabColor: COLORS.navy, fitToWidth: true, image: brandLogo(widths) });
     sheet.row([{ v: S.title, s: T.title }], { height: 30 });
     sheet.row([{ v: S.subtitle(period, scopeText, input.generatedAt), s: T.subtitle }]);
     sheet.row([{ v: failed.length ? S.failBanner(input.generatedAt) : S.okBanner, s: failed.length ? T.fail : T.ok }, ...Array.from({ length: widths.length - 1 }, () => ({ v: null, s: failed.length ? T.fail : T.ok }))], { height: 24 });

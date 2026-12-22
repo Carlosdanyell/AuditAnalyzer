@@ -66,7 +66,8 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    nunca impede de analisar. **"Nova análise"** (topo) mantém a ferramenta e os arquivos.
    **Marca:** a logo é o "tique de auditoria" (linhas do razão e o tique vermelho de item conferido): no trilho, sem o
    ladrilho, acima do nome; no favicon (`public/favicon.svg`), sobre o ladrilho azul-marinho. Vale para a plataforma
-   inteira; uma ferramenta nova não traz marca própria.
+   inteira; uma ferramenta nova não traz marca própria. No Excel exportado: logo e nome só no topo da aba de resumo, e
+   ferramenta, versão e página no rodapé de impressão (`src/worker/export/brand.ts`); nas abas de dados, sem logo.
    **Estrutura (console):** trilho azul-marinho estreito à esquerda, com ícone e rótulo curto em cada item:
    Ferramentas, a ferramenta aberta (código e situação) e as visões que ela declara, na ordem dela
    (`views` do descritor) —, e no pé Configuração, Ajuda e
@@ -199,7 +200,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
      Misto) e Informativo; P1 e P2 ficam no perfil da Visão geral. O teste abre a tabela aberta quando ela o lista
      (Documentos: testes de documento, P3 e P4; Lotes; Dias; Base: testes de linha) e **Ocorrências** nos demais casos;
      o número de cada item é o dessa tabela. Ao trocar de aba, o teste fica quando a nova tabela o lista. Abas:
-     Ocorrências (a antiga Exceções, primeira), Documentos, Lotes, Dias e Base. A severidade vem da configuração: teste
+     Ocorrências (a antiga Exceções, primeira), Documentos, Lotes, Dias, Contas e Base. A severidade vem da configuração: teste
      elevado a Erro ou Alerta passa a esse grupo.
    - **CFGR700:** barra = filtro Teste, o **período** como campos da barra (o mesmo da Visão geral: "Período", "De",
      "Até", numa linha), "Origem", o chip do filtro da Visão geral (escondido quando o chip do teste já o nomeia) e a
@@ -310,7 +311,10 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    colunas de contexto (contas, centros de custo, itens e classes mapeados, Valor, Valor Moeda1, Histórico, Rotina,
    Lcto Manual?, Motivo e Grupo). Chips "Lotes com intervenção manual" ("Remover filtro de intervenção manual") e
    "Linhas de um documento" ("Remover filtro de documento"). Uma linha de Ocorrências, Documentos ou Base abre o
-   detalhe (item 4c) por clique ou Enter.
+   detalhe (item 4c) por clique ou Enter. **Desde 22/12/2026:** tabela Contas (combobox "Agrupar por"; a linha de uma
+   conta abre a Base com ela), a linha "Totais da seleção" acima da grade (débito, crédito e diferença por segmento) e o
+   botão "Exportar seleção", que baixa só as linhas da tabela; com verificação bloqueante, pede confirmação antes. Na Visão
+   geral, o cartão "Conclusão automática" com "Copiar texto".
 6. **Justificativas** — listas de exclusão e de alteração (tabelas `deletionJustifications` e
    `changeJustifications`, com valor do documento, valor excluído e histórico); editor (texto, responsável, copiar
    da outra lista, confirmar que abrange o novo evento); importar planilha exportada ou JSON com prévia, cobertura
@@ -449,7 +453,8 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
   computador."; e a Exportação, cujo download tem o Resumo com "Confere" em toda conta no avaliador), a análise
   da CT2, a escolha da aba e o aviso de arquivo trocado (botão "Mudar para …"). Para a CT2 ele usa também: botões da
   trilha "Leitura", "Visão geral", "Análise" e "Exportação"; título "Matriz de amarração" (Leitura); abas
-  "Ocorrências", "Documentos", "Lotes" e "Base"; opções do filtro Teste "B1 Documento desbalanceado: N documentos",
+  "Ocorrências", "Documentos", "Lotes", "Contas" e "Base"; grupo "Totais da seleção", botão "Exportar seleção" e região
+  "Conclusão automática"; opções do filtro Teste "B1 Documento desbalanceado: N documentos",
   "E4 …", "I4a …", "C1 …: 7 linhas" e "Documentos mistos …"; na Visão geral, a região "Resultado da análise" com o
   botão "B1 Documento desbalanceado: N documentos" e a nota "N linha(s) de histórico (Cont.Hist) …";
   região "Filtros" com o botão "Filtros" (abre o painel; aria-expanded), combobox "Segmento", campos "Conta (débito ou

@@ -5,6 +5,7 @@
  * tool. Justification sheets are editable: statuses, coverage and pending notes follow what is typed in Excel.
  * Excel 2016 compatible (no dynamic arrays, no TEXTJOIN). Visual standard in theme.ts.
  */
+import { brandFooter, brandLogo } from './brand';
 import { OPERATION_KEYS, SIGNAL_IDS, type AnalyzerConfig } from '../../config/schema';
 import { INVALID_TIME, formatDay, weekday } from '../../shared/dates';
 import { BALANCE_SOURCES, EXCEPTIONS, INFORMATIVES, PHASES, balanceText } from '../../shared/segregation';
@@ -102,7 +103,7 @@ export async function buildPaperwork(input: PaperworkInput, onProgress: (step: n
   const sources = scope.sources;
   const names = context.sourceNames;
   const { dict } = scope.log;
-  const w = new XlsxWriter();
+  const w = new XlsxWriter({ footer: brandFooter(language === 'pt' ? 'Log de auditoria (CFGR700)' : 'Audit log (CFGR700)', input.appVersion, language) });
   const T = createTheme(w.styles);
   const TOTAL_STEPS = 14;
   let step = 0;
@@ -349,6 +350,8 @@ export async function buildPaperwork(input: PaperworkInput, onProgress: (step: n
     freeze: { rows: 8, cols: 0 },
     showGridLines: false,
     tabColor: COLORS.navy,
+    fitToWidth: true,
+    image: brandLogo(SW),
   });
   const SUMQ = q(L.sheets.summary);
   const lastCol = (cols: number) => colName(cols - 1);

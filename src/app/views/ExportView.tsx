@@ -37,7 +37,7 @@ type Status =
   | { kind: 'done'; fileName: string; size: number; seconds: number }
   | { kind: 'error'; message: string };
 
-const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
+export const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
 
 const SHEETS: [string, string, IconName][] = [
   ['Resumo', 'painel com filtro de período e data de corte editáveis; tudo recalcula no Excel', 'panel'],

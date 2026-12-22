@@ -4,6 +4,22 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.12.0] — 2026-12-22
+
+### Integridade da CT2
+- **Exportar seleção:** na Análise, um Excel só com as linhas da tabela aberta, com os filtros, os totais conferidos por
+  fórmula, os parâmetros e o SHA-256 dos arquivos. A planilha completa continua na Exportação.
+- **Totais da seleção:** débito, crédito e diferença das linhas filtradas, por tipo de saldo e moeda.
+- **Contas:** tabela com o movimento por conta, centro de custo ou item contábil (filial); a conta abre as linhas dela na
+  Base.
+- **Conclusão automática** na Visão geral, com o mesmo texto da planilha e o botão de copiar.
+
+### Planilhas exportadas
+- **Identidade do AuditAnalyzer** no Excel das quatro ferramentas: logo e nome no topo da aba de resumo (no Plano de
+  contas, a aba Integridade) e, no rodapé de impressão de todas as abas, a ferramenta, a versão e a página. As abas de
+  dados não recebem logo.
+- O Resumo do Log de auditoria passa a imprimir em paisagem, ajustado à largura da página, como os demais.
+
 ## [2.11.0] — 2026-12-21
 
 ### Navegação

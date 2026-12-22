@@ -29,6 +29,7 @@ describe('key figures of the CT2 integrity', () => {
       origins: { automatic: 10, manual: 18, mixed: 1, unidentified: 1 },
       interventionBatches: 3,
       approval: { occurrences: 2, mixedDocuments: 1 },
+      conclusion: '',
     },
   });
 
