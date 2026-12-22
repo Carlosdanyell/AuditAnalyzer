@@ -1,6 +1,6 @@
 /**
  * What the screens know about an analysis module (docs/MODULOS.md, section 3): texts of the selector and of the
- * start screen, accepted files, help anchor, optional features and configuration. No React here, so the worker can
+ * start screen, accepted files, help anchor, views and configuration. No React here, so the worker can
  * import the descriptors too.
  */
 import type { ModuleId } from '../shared/modules';
@@ -54,6 +54,24 @@ export interface ProgressSteps {
   perFile: number;
 }
 
+/**
+ * The screens a tool can show after the analysis, by the role of each: the reading (always the first), the results, the
+ * tables, an input screen of justifications and the export. Name, order and landing come from the module (ToolView).
+ */
+export type View = 'reading' | 'overview' | 'analysis' | 'justifications' | 'export';
+
+/** One view of a tool in the rail (21/12/2026): each tool declares its own sequence and names, by its task. */
+export interface ToolView {
+  id: View;
+  label: string;
+  /** Glyph of components/Icon. */
+  icon: 'reconciliation' | 'panel' | 'flag' | 'justify' | 'download' | 'table' | 'reconcile';
+  /** Tooltip of the item of the rail. */
+  description: string;
+  /** Uses the whole width of the window (wide tables); otherwise the content is centred at a reading width. */
+  wide?: boolean;
+}
+
 /** Whether a workbook looks like the input of a module: its header found, no way to tell, or another layout. */
 export type Detection = 'match' | 'maybe' | 'no';
 
@@ -83,11 +101,10 @@ export interface AvailableModule<C = unknown> extends ModuleTexts {
   accepts: AcceptedFiles;
   /** Section of the user manual (public/ajuda.html#<anchor>). */
   helpAnchor: string;
-  /**
-   * Views offered after the Leitura, which every module has (flow revision of 25/11/2026): Visão geral (composition),
-   * Análise (the tests and the tables, with the detail of a row), Justificativas (an input screen) and Exportação.
-   */
-  features: { overview: boolean; analysis: boolean; justifications: boolean; export: boolean };
+  /** The views of the tool, in the order of the rail; the first is always the reading. */
+  views: readonly ToolView[];
+  /** The view shown when the analysis ends with nothing to check in the reading (otherwise the reading comes first). */
+  landing: View;
   /**
    * Own configuration, validated and versioned by the module. `saved`: edited on the Configuração screen and kept on
    * this computer; otherwise the analysis runs with the defaults.

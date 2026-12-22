@@ -38,6 +38,23 @@
   --font-display: 'Sora', 'Geist', Aptos, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono', Consolas, 'Cascadia Mono', ui-monospace, monospace;
 
+  /*
+   * Type scale: six sizes, and nothing else in the modules (the two numbers of the start and progress screens aside).
+   * micro: notes, headers and codes · small: tables and forms · body · subtitle: heads of cards · title: heads of
+   * screens and panels · figure: the number that sums a card up.
+   */
+  --fs-micro: 12px;
+  --fs-small: 13px;
+  --fs-body: 14px;
+  --fs-subtitle: 16px;
+  --fs-title: 19px;
+  --fs-figure: 22px;
+
+  /*
+   * Breakpoints of the modules (a media query cannot read a token): 600 px phone, 900 px tablet (the rail becomes a
+   * bar on top), 1200 px small desktop.
+   */
+
   --bg: #eef1f5;
   --surface: #ffffff;
   --surface-muted: #f6f8fa;
@@ -175,7 +192,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   font-feature-settings: 'tnum' 1;
   -webkit-font-smoothing: antialiased;

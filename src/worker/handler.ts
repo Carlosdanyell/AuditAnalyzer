@@ -175,7 +175,7 @@ export function createCommandHandler(
           return;
         }
         try {
-          post({ type: 'fields', requestId: command.requestId, data: session.fields(command.table, command.column) });
+          post({ type: 'fields', requestId: command.requestId, data: session.fields(command.table, command.column, command.scope ?? 0) });
         } catch (e) {
           post(errorEvent(e, 'page', command.requestId));
         }
@@ -189,6 +189,19 @@ export function createCommandHandler(
         }
         try {
           post({ type: 'document', requestId: command.requestId, data: session.document(command.index) });
+        } catch (e) {
+          post(errorEvent(e, 'page', command.requestId));
+        }
+        return;
+      }
+
+      case 'logDocument': {
+        if (!session || !session.logDocument) {
+          post({ type: 'error', stage: 'page', message: session ? NOT_OFFERED : NO_SESSION, requestId: command.requestId });
+          return;
+        }
+        try {
+          post({ type: 'logDocument', requestId: command.requestId, data: session.logDocument(command.scope, command.index) });
         } catch (e) {
           post(errorEvent(e, 'page', command.requestId));
         }

@@ -4,13 +4,12 @@
  */
 import type { ReactNode } from 'react';
 import type { Alert, CheckResult, EntryIntegrity } from '../shared/protocol';
-import { formatBytes, formatCrc, formatElapsed, formatInteger } from '../shared/format';
+import { agree, count, formatBytes, formatCrc, formatElapsed } from '../shared/format';
 import { Icon, type IconName } from './Icon';
 import { cx } from './cx';
 import ui from './ui.module.css';
 import styles from './ReconciliationView.module.css';
 
-const n = formatInteger;
 
 export interface StatusTile {
   icon: IconName;
@@ -66,7 +65,7 @@ export function RunStatus({ checks, tiles, okText, failText, children }: { check
       </details>
     );
   }
-  const title = failures ? `${n(failures)} verificação(ões) bloqueante(s) falhou(aram)` : `Integridade confirmada, com ${n(warnings)} alerta(s)`;
+  const title = failures ? count(failures, 'verificação bloqueante falhou', 'verificações bloqueantes falharam') : `Integridade confirmada, com ${count(warnings, 'alerta', 'alertas')}`;
   return (
     <>
       <section className={cx(ui.card, styles.status, styles[`status_${tone}`])}>
@@ -117,7 +116,7 @@ export function Checks({ checks, totalMs }: { checks: CheckResult[]; totalMs: nu
         <details className={styles.more}>
           <summary>
             <Icon name="chevronRight" size={16} />
-            {passed.length === checks.length ? `Todas as ${passed.length} verificações OK` : `${passed.length} verificação(ões) OK`}
+            {passed.length === checks.length ? `Todas as ${passed.length} verificações OK` : `${count(passed.length, 'verificação', 'verificações')} OK`}
           </summary>
           <CheckList checks={passed} />
         </details>
@@ -138,7 +137,7 @@ export function CheckList({ checks }: { checks: CheckResult[] }) {
             </span>
             <span>
               <span className={styles.badge}>{c.passed ? 'OK' : c.severity === 'error' ? 'Falha' : 'Alerta'}</span>
-              <strong>{c.label}.</strong> {c.message}
+              <strong>{c.label}.</strong> {agree(c.message)}
             </span>
           </li>
         );
@@ -154,7 +153,7 @@ export function Alerts({ alerts }: { alerts: Alert[] }) {
       {alerts.map((a, i) => (
         <li key={i} className={cx(ui.alert, a.level === 'warning' ? ui.warn : ui.info)}>
           <Icon name={a.level === 'warning' ? 'alert' : 'info'} size={17} />
-          <span>{a.message}</span>
+          <span>{agree(a.message)}</span>
         </li>
       ))}
     </ul>

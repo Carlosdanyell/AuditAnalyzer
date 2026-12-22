@@ -4,13 +4,9 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { cfgr700Module } from '../../src/modules/cfgr700/module';
-import { ct2IntegrityModule } from '../../src/modules/ct2Integrity/module';
-import type { AvailableModule } from '../../src/modules/types';
-import { railViews } from '../../src/app/rail';
 import { Ct2DocumentDetailView, currency1Differs, documentSearchKey, documentTitle } from '../../src/app/modules/ct2Integrity/Ct2DocumentPanel';
 import { DEBIT_UNAVAILABLE, dayColumns, manualShare, routineBars, valueSegment } from '../../src/app/modules/ct2Integrity/charts';
-import { dateDraftCommit, dayRange } from '../../src/components/DateInput';
+import { dateDraftCommit, maskDate, dayRange } from '../../src/components/DateInput';
 import { NOT_APPLICABLE, accountFrom, activeFilters, amountFrom, commonOf, filterChips, isEmptyFilter, isLineLevel, ownOf, toggleOrigin, withFilter, withoutFilter } from '../../src/app/modules/ct2Integrity/filters';
 import { MIXED_KEY, ct2AnalysisResult, ct2AnalysisTests, ct2TestTarget } from '../../src/app/modules/ct2Integrity/analysisTests';
 import { COLUMN_MAX, COLUMN_MIN, clampWidth, stretchColumns } from '../../src/app/views/TablesView';
@@ -84,9 +80,9 @@ describe('common filter of the CT2 screens', () => {
     expect(dayRange(day('01/09/2026'), day('30/09/2026'))).toEqual({ from: day('01/09/2026'), to: day('30/09/2026') });
     expect(dayRange(null, day('30/09/2026'))).toEqual({ to: day('30/09/2026') });
     expect(dayRange(undefined, null)).toBeUndefined();
-    // The year typed digit by digit: the browser reports 0002, 0020, 0202 before 2026; none of those is handed over.
-    for (const draft of ['0002-09-15', '0020-09-15', '0202-09-15']) expect(dateDraftCommit(draft)).toBeUndefined();
-    expect(dateDraftCommit('2026-09-15')).toBe(day('15/09/2026'));
+    // Typed digit by digit: nothing is handed over before the date is complete and exists.
+    for (const draft of ['1', '15/09', '15/09/2', '15/09/202', '31/02/2026']) expect(dateDraftCommit(draft)).toBeUndefined();
+    expect(dateDraftCommit('15/09/2026')).toBe(day('15/09/2026'));
     expect(dateDraftCommit('')).toBeNull();
     expect(accountFrom('  211 ', true)).toEqual({ code: '211', prefix: true });
     expect(accountFrom('   ', false)).toBeUndefined();
@@ -409,6 +405,14 @@ describe('side panel of a document', () => {
     expect(two).toContain('Saldo 9 · Moeda 01');
   });
 
+  it('writes a date as dd/mm/aaaa whatever the language of the browser: the slashes come by themselves', () => {
+    expect(['1', '15', '150', '1509', '15092026', '150920267'].map(maskDate)).toEqual(['1', '15', '15/0', '15/09', '15/09/2026', '15/09/2026']);
+    expect(maskDate('5/9/2026')).toBe('05/09/2026');
+    expect(maskDate('15/')).toBe('15/');
+    expect(maskDate('2026-09-15')).toBe('15/09/2026');
+    expect(maskDate('abc')).toBe('');
+  });
+
   it('shows Valor Moeda1 only where it differs from Valor', () => {
     expect(currency1Differs(detail.lines[0]!)).toBe(false);
     expect(currency1Differs(detail.lines[1]!)).toBe(true);
@@ -417,12 +421,5 @@ describe('side panel of a document', () => {
     expect(html).toContain('120,00');
     const same = renderToStaticMarkup(<Ct2DocumentDetailView detail={{ ...detail, lines: [detail.lines[0]!] }} segments={[]} titleId="t" />);
     expect(same).not.toContain('Valor Moeda1');
-  });
-});
-
-describe('rail of the views', () => {
-  it('four views for every tool, Justificativas where the tool takes them (25/11/2026)', () => {
-    expect(railViews(ct2IntegrityModule as unknown as AvailableModule).map((v) => v.label)).toEqual(['Leitura', 'Visão geral', 'Análise', 'Exportação']);
-    expect(railViews(cfgr700Module as unknown as AvailableModule).map((v) => v.label)).toEqual(['Leitura', 'Visão geral', 'Análise', 'Justificativas', 'Exportação']);
   });
 });

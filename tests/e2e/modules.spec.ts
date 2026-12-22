@@ -12,7 +12,7 @@ import { spoolPdf } from '../synthetic/pdfFixture';
 import { payrollProfileFile } from '../synthetic/reconciliationProfile';
 import { readWorkbookData } from '../support/xlsxStyles';
 import { profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
-import { analyze, chooseModule, expect, showReadingDetails, test } from './fixtures';
+import { analyze, chooseModule, confirmDialog, expect, openView, rowsOf, showReadingDetails, test } from './fixtures';
 
 const CFGR700 = 'Log de auditoria';
 const CT2 = 'Integridade da CT2';
@@ -158,8 +158,8 @@ test('Integridade da CT2: lê, reconcilia, aplica os testes e mostra a base; ofe
   await page.locator('input[type=file]').first().setInputFiles([ct2Files.withProblems, ct2Files.clean]);
   await page.getByRole('button', { name: 'Analisar' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('navigation', { name: 'Trilha' }).getByText(/^2 arquivo\(s\)/)).toBeVisible();
-  await expect(page.getByText('1 verificação(ões) bloqueante(s) falhou(aram)')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Trilha' }).getByText(/^2 arquivos /)).toBeVisible();
+  await expect(page.getByText('1 verificação bloqueante falhou')).toBeVisible();
   // A reading that fails keeps its details open; the board of tests is the list of the Análise (25/11/2026).
   await expect(page.getByText('Base de lançamentos por tipo de saldo e moeda')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Quadro de testes' })).toHaveCount(0);
@@ -183,7 +183,10 @@ test('Integridade da CT2: lê o XML gerado pelo sistema, puro ou dentro de um .z
   await page.locator('input[type=file]').first().setInputFiles([ct2Files.xml]);
   await page.getByRole('button', { name: 'Analisar' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/bloqueante\(s\) falhou/)).toHaveCount(0);
+  // Everything passed: the analysis opens on the results.
+  await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Visão geral', exact: true })).toHaveAttribute('aria-current', 'page');
+  await openView(page, 'Leitura');
+  await expect(page.getByText(/bloqueantes? falh/)).toHaveCount(0);
   // Everything passed: one green line, the details folded until asked (25/11/2026).
   await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await expect(page.getByText('Reconciliação de linhas — aba “SCACKST0.XML”')).toBeHidden();
@@ -193,10 +196,13 @@ test('Integridade da CT2: lê o XML gerado pelo sistema, puro ou dentro de um .z
   await expect(page.getByText('XML gerado pelo sistema (XML Spreadsheet 2003)')).toBeAttached();
 
   await page.getByRole('button', { name: 'Nova análise' }).click();
+  await confirmDialog(page, 'Começar uma nova análise?', 'Nova análise');
   await page.getByRole('button', { name: /Remover/ }).first().click();
   await page.locator('input[type=file]').first().setInputFiles([ct2Files.xmlZip]);
   await page.getByRole('button', { name: 'Analisar' }).click();
-  await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('navigation', { name: 'Visões' })).toBeVisible({ timeout: 60_000 });
+  await openView(page, 'Leitura');
+  await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await showReadingDetails(page);
   await expect(page.getByText(/Integridade do ZIP \(1 de 1 entradas conferem\)/)).toBeVisible();
   await expect(page.getByText('XML gerado pelo sistema, dentro de um .zip')).toBeAttached();
@@ -242,30 +248,30 @@ test('Integridade da CT2: análise por segmento, cada número da lista abre a ta
 
   // A test opens the table with exactly its rows; the chip shows the test.
   await list.getByRole('option', { name: 'B1 Documento desbalanceado: 6 documentos' }).click();
-  await expect(page.getByText('6 linha(s)')).toBeVisible();
+  await expect(page.getByText('6 linhas', { exact: true })).toBeVisible();
   await expect(testButton(page)).toHaveAttribute('aria-label', /^Teste: B1 /);
   // Documentos lists B1 too: the test stays and the table has as many rows.
   await tables.getByRole('button', { name: 'Documentos' }).click();
   await expect(tables.getByRole('button', { name: 'Documentos' })).toHaveAttribute('aria-current', 'page');
   await expect(testButton(page)).toHaveAttribute('aria-label', /^Teste: B1 /);
-  await expect(page.getByText('6 linha(s)')).toBeVisible();
+  await expect(page.getByText('6 linhas', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Tirar o filtro de teste' }).click();
   await expect(testButton(page)).toHaveAttribute('aria-label', 'Teste: todos os testes');
   // Phase 14: every finding, 28 exceptions, 2 to check against an approval document and 17 informative (without the
   // holiday of the unit tests, E6 has only the Saturday).
   await tables.getByRole('button', { name: 'Ocorrências' }).click();
-  await expect(page.getByText('47 linha(s)')).toBeVisible();
+  await expect(page.getByText('47 linhas', { exact: true })).toBeVisible();
   // A test of a line opens Ocorrências from Lotes (Lotes does not list it); the chip takes it off.
   await tables.getByRole('button', { name: 'Lotes' }).click();
   await (await testList(page)).getByRole('option', { name: /^E4 / }).click();
   await expect(tables.getByRole('button', { name: 'Ocorrências' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('2 linha(s)')).toBeVisible();
+  await expect(page.getByText('2 linhas', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro Teste' }).click();
-  await expect(page.getByText('47 linha(s)')).toBeVisible();
+  await expect(page.getByText('47 linhas', { exact: true })).toBeVisible();
 
   // The Base shows the mapped columns and, on request, every column of the extraction.
   await tables.getByRole('button', { name: 'Base' }).click();
-  await expect(page.getByText('1.050 linha(s)')).toBeVisible();
+  await expect(page.getByText('1.050 linhas', { exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /^Campo Livre 01/ })).toHaveCount(0);
   await page.getByLabel('Mostrar todas as colunas').check();
   await expect(page.getByRole('columnheader', { name: /^Campo Livre 01/ })).toHaveCount(1);
@@ -310,11 +316,11 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   await result.getByRole('button', { name: 'B1 Documento desbalanceado: 6 documentos' }).click();
   await expect(analysis).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Documentos' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('6 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('6 linhas', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro Teste' }).click();
   await overview.click();
   // History lines are a footnote, not a figure.
-  await expect(page.getByText(/linha\(s\) de histórico \(Cont\.Hist\)/)).toBeVisible();
+  await expect(page.getByText(/linhas? de histórico \(Cont\.Hist\)/)).toBeVisible();
 
   const bar = page.getByRole('button', { name: /^CTBANFE: [\d.]+ linhas?$/ });
   const lines = numberIn(await bar.getAttribute('aria-label'));
@@ -324,7 +330,7 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   const tables = page.getByRole('navigation', { name: 'Tabelas' });
   await analysis.click();
   await tables.getByRole('button', { name: 'Base' }).click();
-  await expect(page.getByText(`${lines} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(lines), { exact: true })).toBeVisible();
   // The routine does not apply to the Lotes table: the chip is dimmed with the hint.
   await tables.getByRole('button', { name: 'Lotes' }).click();
   await expect(page.getByText('não se aplica a esta tabela')).toBeVisible();
@@ -340,11 +346,11 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   await expect(analysis).toHaveAttribute('aria-current', 'page');
   await expect(tables.getByRole('button', { name: 'Lotes' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Lotes com intervenção manual', { exact: true })).toBeVisible();
-  await expect(page.getByText(`${interventionCount} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(interventionCount), { exact: true })).toBeVisible();
 
   // An origin number applies the origin filter; under it the documents of the selection open the Documentos table.
   await overview.click();
-  const manual = page.getByRole('button', { name: /^Manual: [\d.]+ documento\(s\)$/ });
+  const manual = page.getByRole('button', { name: /^Manual: [\d.]+ documentos?$/ });
   const manualCount = numberIn(await manual.getAttribute('aria-label'));
   await manual.click();
   await expect(page.getByRole('button', { name: 'Remover filtro Origem' })).toBeVisible();
@@ -353,7 +359,7 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   await expect.poll(async () => numberIn(await documents.getAttribute('aria-label'))).toBe(manualCount);
   await documents.click();
   await expect(tables.getByRole('button', { name: 'Documentos' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(`${manualCount} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(manualCount), { exact: true })).toBeVisible();
 
   // A day column applies the day filter.
   await overview.click();
@@ -376,19 +382,17 @@ test('Integridade da CT2: visão geral da composição; clique numa rotina filtr
   await expect(filters).toBeFocused();
   await analysis.click();
   await tables.getByRole('button', { name: 'Base' }).click();
-  await expect(page.getByText('2 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 linhas', { exact: true })).toBeVisible();
   // Account and value look at the lines: the Lotes table ignores them and dims their chips.
   await tables.getByRole('button', { name: 'Lotes' }).click();
   await expect(page.getByText('não se aplica a esta tabela')).toHaveCount(2);
 
-  // A date typed key by key (30/11/2026): the browser reports the year as 0002, 0020, 0202 before 2026; the field keeps
-  // what is typed and the filter takes the complete date only.
+  // A date typed key by key: the slashes come by themselves and the filter takes the complete date only.
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await filters.click();
   const from = page.getByLabel('Período: de');
-  // Day and month equal: the order of the parts of the field follows the language of the browser.
   await from.pressSequentially('05052026', { delay: 20 });
-  await expect(from).toHaveValue('2026-05-05');
+  await expect(from).toHaveValue('05/05/2026');
   await expect(page.getByRole('button', { name: 'Remover filtro Período' })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro Período' }).click();
   await expect(from).toHaveValue('');
@@ -416,14 +420,14 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
   const i4a = list.getByRole('option', { name: /^I4a / });
   const occurrences = numberIn(await i4a.getAttribute('aria-label'));
   await i4a.click();
-  await expect(page.getByText(`${occurrences} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(occurrences), { exact: true })).toBeVisible();
   list = await testList(page);
   const mixed = list.getByRole('option', { name: /^Documentos mistos/ });
   const mixedCount = numberIn(await mixed.getAttribute('aria-label'));
   await mixed.click();
   await expect(tables.getByRole('button', { name: 'Documentos' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: 'Remover filtro Origem' })).toBeVisible();
-  await expect(page.getByText(`${mixedCount} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(mixedCount), { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro Origem' }).click();
 
   // The document opens in a side panel over the table (modal at every width): Esc, the backdrop and the close button
@@ -458,15 +462,15 @@ test('Integridade da CT2: o filtro Teste com os grupos; cada linha abre o docume
 
   // "Ver na Base": the lines of the document, as many as the panel says.
   await row.click();
-  const total = /^([\d.]+) linhas?$/.exec((await dialog.getByRole('region', { name: 'Linhas' }).getByText(/^[\d.]+ linhas?$/).textContent())!)![1];
+  const total = /^([\d.]+) linhas?$/.exec((await dialog.getByRole('region', { name: 'Linhas' }).getByText(/^[\d.]+ linhas?$/).textContent())!)![1]!;
   await dialog.getByRole('button', { name: 'Ver na Base' }).click();
   await expect(page.getByText('Linhas de um documento')).toBeVisible();
-  await expect(page.getByText(`${total} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(total), { exact: true })).toBeVisible();
 
   // The group of Ocorrências; a row opens its document by keyboard too.
   await tables.getByRole('button', { name: 'Ocorrências' }).click();
   await page.getByRole('combobox', { name: 'Grupo' }).selectOption({ label: 'Conferir com aprovação' });
-  await expect(page.getByText(`${occurrences} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(occurrences), { exact: true })).toBeVisible();
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(dialog).toBeVisible();
@@ -502,7 +506,8 @@ test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, cont
   await nav.getByRole('button', { name: 'Análise', exact: true }).click();
   const tables = page.getByRole('navigation', { name: 'Tabelas' });
   await tables.getByRole('button', { name: 'Base' }).click();
-  const all = await page.getByText(/^[\d.]+ linha\(s\)$/).textContent();
+  const all = '1.050 linhas';
+  await expect(page.getByText(all, { exact: true })).toBeVisible();
 
   // (Tipo Lcto igual a "credito" E Cta Credito vazio) OU (Tipo Lcto na lista XYZ)
   await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
@@ -520,7 +525,7 @@ test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, cont
   await panel.getByRole('group', { name: 'Ligar os grupos por' }).getByRole('button', { name: 'OU' }).click();
   await expect(panel.getByText(/^\(Tipo Lcto\s+igual a “credito” E Cta Credito\s+vazio\) OU \(Tipo Lcto\s+na lista \(XYZ\)\)$/)).toBeVisible();
   // The rows that pass, counted by the worker before applying.
-  const count = panel.locator('p', { hasText: 'linha(s) da tabela passam' });
+  const count = panel.locator('p', { hasText: /linhas? da tabela passam?/ });
   await expect(count).toBeVisible();
   const passing = (await count.locator('strong').textContent())!;
   expect(Number(passing.replace(/\./g, ''))).toBeGreaterThan(0);
@@ -532,23 +537,23 @@ test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, cont
   await expect(panel).toHaveCount(0);
   const chip = page.getByRole('button', { name: /^Editar o filtro avançado:/ });
   await expect(chip).toHaveText('Filtro avançado: 3 condições');
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
 
   // Each table keeps its own filter: Documentos has none; back on the Base, it applies again.
   await tables.getByRole('button', { name: 'Documentos' }).click();
   await expect(chip).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Filtro avançado', exact: true })).toHaveAttribute('title', /Também há filtro avançado em: Base/);
   await tables.getByRole('button', { name: 'Base' }).click();
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
 
   // Removed, every row is back; the saved filter brings it again.
   await page.getByRole('button', { name: 'Remover filtro avançado' }).click();
-  await expect(page.getByText(all!, { exact: true })).toBeVisible();
+  await expect(page.getByText(all, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
   await panel.getByRole('button', { name: 'Usar o filtro Créditos sem conta C' }).click();
   await expect(panel.getByRole('checkbox', { name: /^XYZ/ })).toBeChecked();
   await panel.getByRole('button', { name: 'Aplicar filtro' }).click();
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
   // An incomplete condition cannot be applied and says what is missing.
   await chip.click();
   await panel.getByRole('button', { name: 'Adicionar condição ao grupo 2' }).click();
@@ -559,7 +564,7 @@ test('Integridade da CT2: filtro avançado num painel à parte, com E e OU, cont
   await expect(panel.getByRole('button', { name: 'Aplicar filtro' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
 
   // The row clicked stays highlighted after its document panel closes.
   const rows = page.locator('[role=row][tabindex="0"]');
@@ -588,6 +593,7 @@ test('Integridade da CT2: o plano de contas vai na lista com a extração; a Lei
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
+  await openView(page, 'Leitura');
   await showReadingDetails(page);
   await expect(page.getByRole('heading', { name: 'Plano de contas — plano-de-contas.xlsx' })).toBeVisible();
   await expect(page.getByText('Contas — aba “Plano de Contas”')).toBeVisible();
@@ -596,7 +602,7 @@ test('Integridade da CT2: o plano de contas vai na lista com a extração; a Lei
   // The count opens Ocorrências with as many rows, each with its reason.
   await (await testList(page)).getByRole('option', { name: 'C1 Centro de custo obrigatório não informado: 7 linhas' }).click();
   await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Ocorrências' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('7 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('7 linhas', { exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Conta C 31101001 exige centro de custo; C Custo Crd vazio', exact: true }).first()).toBeAttached();
 });
 
@@ -606,24 +612,24 @@ test('configuração da CT2: aba própria, chave própria no computador e reproc
   await page.locator('input[type=file]').first().setInputFiles([ct2Files.clean]);
   await page.getByRole('button', { name: 'Analisar' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Análise', exact: true })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   // The tab of the open tool comes selected.
   await expect(page.getByRole('tab', { name: CT2 })).toHaveAttribute('aria-selected', 'true');
   await page.getByLabel('Ligar I5').uncheck();
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
   await expect(page.getByText('Configuração salva neste computador.')).toBeVisible();
   expect(await idb(page, 'analyzerConfig:ct2Integrity')).toMatchObject({ schemaVersion: 6, tests: { I5: { enabled: false } } });
-  await expect(page.getByText('1 diferença(s) em relação ao padrão.')).toBeVisible();
+  await expect(page.getByText('1 diferença em relação ao padrão.')).toBeVisible();
   await page.getByRole('button', { name: 'Reprocessar com esta configuração' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Análise', exact: true })).toBeVisible({ timeout: 60_000 });
   // The other tab keeps the CFGR700 rules, untouched.
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   await page.getByRole('tab', { name: CFGR700 }).click();
   await expect(page.getByText('Configuração padrão CT2, sem alterações.')).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   await page.getByRole('tab', { name: CT2 }).click();
-  await expect(page.getByText('1 diferença(s) em relação ao padrão.')).toBeVisible();
+  await expect(page.getByText('1 diferença em relação ao padrão.')).toBeVisible();
 });
 
 test('arquivo com mais de uma aba: escolha da aba na lista; com duas abas da análise, pede a escolha antes de analisar', async ({ page, ct2Files }) => {
@@ -638,6 +644,7 @@ test('arquivo com mais de uma aba: escolha da aba na lista; com duas abas da an�
   await expect(page.getByText(/Mais de uma aba parece ser/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Analisar' }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Análise', exact: true })).toBeVisible({ timeout: 60_000 });
+  await openView(page, 'Leitura');
   await showReadingDetails(page);
   await expect(page.getByText('Reconciliação de linhas — aba “SCACKST0.XML”')).toBeVisible();
 });
@@ -663,14 +670,19 @@ test('trilha no topo; a análise fica aberta ao voltar às ferramentas e termina
   await analyze(page, [files.august]);
   const trail = page.getByRole('navigation', { name: 'Trilha' });
   await expect(trail.getByText(CFGR700, { exact: true })).toBeVisible();
-  await expect(trail.getByText(/^1 arquivo\(s\)/)).toBeVisible();
+  await expect(trail.getByText(/^1 arquivo /)).toBeVisible();
   await trail.getByRole('button', { name: 'Ferramentas' }).click();
   await expect(page.getByText('Análise aberta')).toBeVisible();
   // The same tool comes back as it was.
   await page.getByRole('button', { name: CFGR700, exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Visões' })).toBeVisible();
-  // Another tool ends the analysis.
-  await chooseModule(page, CT2);
+  // Another tool ends the analysis, after asking.
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).first().click();
+  await page.getByRole('button', { name: CT2, exact: true }).click();
+  await page.getByRole('dialog', { name: `Abrir ${CT2}?` }).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByText('Análise aberta')).toBeVisible();
+  await page.getByRole('button', { name: CT2, exact: true }).click();
+  await confirmDialog(page, `Abrir ${CT2}?`, 'Descartar e abrir');
   await expect(page.getByText('Nenhum arquivo selecionado')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Visões' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Analisar' })).toBeDisabled();
@@ -696,8 +708,8 @@ test('configuração salva pela versão 1.0.0 é migrada para a chave do módulo
   await expect(page.getByRole('button', { name: CFGR700, exact: true })).toBeVisible();
   await idb(page, 'analyzerConfig', { ...defaultConfig(), balanceToleranceCents: 5, calendar: { holidays: ['07/09/2026'] } });
   await page.reload();
-  await page.getByRole('button', { name: 'Configuração' }).click();
-  await expect(page.getByText('2 diferença(s) em relação ao padrão CT2.')).toBeVisible();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  await expect(page.getByText('2 diferenças em relação ao padrão CT2.')).toBeVisible();
   expect(await idb(page, 'analyzerConfig:cfgr700')).toMatchObject({ balanceToleranceCents: 5, calendar: { holidays: ['07/09/2026'] } });
   expect(await idb(page, 'platformConfig')).toEqual({ schemaVersion: 1, holidays: ['07/09/2026'] });
   // The key of version 1.0.0 stays, so a tab still open with that version keeps the same rules.
@@ -706,11 +718,13 @@ test('configuração salva pela versão 1.0.0 é migrada para a chave do módulo
 
 test('cópia de segurança da versão 1.0.0 é restaurada sem perda', async ({ page }) => {
   await page.goto('');
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  await page.getByRole('tab', { name: 'Geral' }).click();
   await page.getByLabel('Arquivo da cópia de segurança').setInputFiles('tests/synthetic/backups/backup-v1.json');
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
   await expect(page.getByText(/Cópia restaurada/)).toBeVisible();
-  await expect(page.getByText('3 diferença(s) em relação ao padrão CT2.')).toBeVisible();
+  await page.getByRole('tab', { name: CFGR700 }).click();
+  await expect(page.getByText('3 diferenças em relação ao padrão CT2.')).toBeVisible();
   expect(await idb(page, 'platformConfig')).toEqual({ schemaVersion: 1, holidays: ['07/09/2026', '12/10/2026'] });
 });
 
@@ -719,11 +733,13 @@ test('cópia de segurança restaurada depois de carregar um arquivo (sem anális
   await chooseModule(page);
   // Loading a file starts the worker (the probe of the first rows): the restore must not depend on a loaded analysis.
   await page.locator('input[type=file]').first().setInputFiles([files.august]);
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  await page.getByRole('tab', { name: 'Geral' }).click();
   await page.getByLabel('Arquivo da cópia de segurança').setInputFiles('tests/synthetic/backups/backup-v1.json');
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
   await expect(page.getByText(/Cópia restaurada/)).toBeVisible();
-  await expect(page.getByText('3 diferença(s) em relação ao padrão CT2.')).toBeVisible();
+  await page.getByRole('tab', { name: CFGR700 }).click();
+  await expect(page.getByText('3 diferenças em relação ao padrão CT2.')).toBeVisible();
 });
 
 test('Conciliador: aceita qualquer extensão; Analisar desabilitado sem perfil e habilitado depois de importar o perfil na Configuração', async ({ page }, testInfo) => {
@@ -747,7 +763,7 @@ test('Conciliador: aceita qualquer extensão; Analisar desabilitado sem perfil e
   await expect(analyzeButton).toBeDisabled();
   await expect(page.getByText('Monte ou importe o perfil de contas na Configuração')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   await expect(page.getByRole('tab', { name: CONC })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Perfil sem contas: monte o perfil abaixo ou importe o arquivo JSON para analisar.')).toBeVisible();
   // An invalid profile goes through the same schema: errors in Portuguese, by field; nothing changes.
@@ -755,10 +771,10 @@ test('Conciliador: aceita qualquer extensão; Analisar desabilitado sem perfil e
   await expect(page.getByText(/não é um perfil válido do Conciliador/)).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'accounts.3.account' })).toContainText('Conta repetida');
   await page.getByLabel('Arquivo do perfil de contas (JSON)').setInputFiles(profilePath);
-  await expect(page.getByText(/carregado no rascunho \(3 conta\(s\)\)/)).toBeVisible();
+  await expect(page.getByText(/carregado no rascunho \(3 contas\)/)).toBeVisible();
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
   await expect(page.getByText('Configuração salva neste computador.')).toBeVisible();
-  await expect(page.getByText('Perfil com 3 conta(s).')).toBeVisible();
+  await expect(page.getByText('Perfil com 3 contas.')).toBeVisible();
   expect(await idb(page, 'analyzerConfig:reconciliation')).toMatchObject({ schemaVersion: 1, profiles: { payroll: { accounts: [{ tickMark: '#01' }, { tickMark: '#02' }, { tickMark: '#03' }] } } });
   // The exported profile is the file format of the import: version, profile, then the profile itself.
   const download = page.waitForEvent('download');
@@ -781,7 +797,7 @@ test('Conciliador: o perfil montado na Configuração, campo a campo, sem JSON; 
   await chooseModule(page, CONC);
   await page.locator('input[type=file]').first().setInputFiles([spoolPath]);
   await expect(page.getByRole('button', { name: 'Analisar' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   await expect(page.getByText('Nenhuma conta no perfil.')).toBeVisible();
   const save = page.getByRole('button', { name: 'Salvar configuração' });
 
@@ -790,7 +806,7 @@ test('Conciliador: o perfil montado na Configuração, campo a campo, sem JSON; 
   let account = page.getByRole('group', { name: 'Dados da conta 1 (sem código)' });
   await expect(account.getByLabel(/^Código da conta/)).toBeFocused();
   await expect(account.getByText('Não pode ficar vazio.').first()).toBeVisible();
-  await expect(page.getByText(/problema\(s\) no perfil; corrija para salvar/)).toBeVisible();
+  await expect(page.getByText(/problemas? no perfil; corrija para salvar/)).toBeVisible();
   await expect(save).toBeDisabled();
   await page.keyboard.type('9.9.1.0.10.02');
   account = page.getByRole('group', { name: 'Dados da conta 9.9.1.0.10.02' });
@@ -802,7 +818,7 @@ test('Conciliador: o perfil montado na Configuração, campo a campo, sem JSON; 
   await expect(account.getByLabel('Código da verba 2')).toBeFocused();
   await page.keyboard.type('7AB');
   await account.getByLabel('Sinal da verba 2').selectOption({ label: '− subtrai' });
-  await expect(page.getByText(/problema\(s\) no perfil/)).toHaveCount(0);
+  await expect(page.getByText(/problemas? no perfil/)).toHaveCount(0);
 
   // 2. The net-pay account, by mode: its verba in capitals.
   await page.getByLabel('Modo da nova conta').selectOption({ label: 'Padrão A — líquido da folha (salários a pagar)' });
@@ -843,7 +859,7 @@ test('Conciliador: o perfil montado na Configuração, campo a campo, sem JSON; 
 
   await save.click();
   await expect(page.getByText('Configuração salva neste computador.')).toBeVisible();
-  await expect(page.getByText('Perfil com 3 conta(s).')).toBeVisible();
+  await expect(page.getByText('Perfil com 3 contas.')).toBeVisible();
   expect(await idb(page, 'analyzerConfig:reconciliation')).toEqual({
     schemaVersion: 1,
     profiles: {
@@ -892,7 +908,7 @@ test('Conciliador: o perfil montado na Configuração, campo a campo, sem JSON; 
 test('Conciliador: o modelo do perfil é baixado (sintético, com a nota em português) e importado de volta sem problemas', async ({ page }) => {
   await page.goto('');
   await chooseModule(page, CONC);
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar modelo do perfil' }).click();
   const file = await download;
@@ -903,10 +919,10 @@ test('Conciliador: o modelo do perfil é baixado (sintético, com a nota em port
   expect(template.schemaVersion).toBe(1);
   expect(template.accounts.map((a) => a.mode)).toEqual(['netPay', 'verbas', 'provision']);
   await page.getByLabel('Arquivo do perfil de contas (JSON)').setInputFiles(path);
-  await expect(page.getByText(/carregado no rascunho \(3 conta\(s\)\)/)).toBeVisible();
+  await expect(page.getByText(/carregado no rascunho \(3 contas\)/)).toBeVisible();
   await expect(page.getByText(/^Avisos? do perfil/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
-  await expect(page.getByText('Perfil com 3 conta(s).')).toBeVisible();
+  await expect(page.getByText('Perfil com 3 contas.')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Provisão de férias (exemplo)' })).toBeVisible();
 });
 
@@ -931,10 +947,10 @@ async function concSession(page: Page, testInfo: { outputPath: (name: string) =>
   writeFileSync(profilePath, JSON.stringify(profileWithStatuses(fx.profile)));
   await page.goto('');
   await chooseModule(page, CONC);
-  await page.getByRole('button', { name: 'Configuração' }).click();
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
   await page.getByLabel('Arquivo do perfil de contas (JSON)').setInputFiles(profilePath);
   await page.getByRole('button', { name: 'Salvar configuração' }).click();
-  await expect(page.getByText('Perfil com 3 conta(s).')).toBeVisible();
+  await expect(page.getByText('Perfil com 3 contas.')).toBeVisible();
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await page.locator('input[type=file]').first().setInputFiles(files);
   await page.getByRole('button', { name: 'Analisar' }).click();
@@ -945,19 +961,21 @@ async function concSession(page: Page, testInfo: { outputPath: (name: string) =>
 
 test('Conciliador: lê a folha e o razão em PDF (pdf.js do próprio app, sem rede), iguais ao TXT (V-1, V-3)', async ({ page }, testInfo) => {
   const nav = await concSession(page, testInfo, true);
+  await openView(page, 'Leitura');
   await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await showReadingDetails(page);
   await expect(page.getByText('GPER040 · PDF')).toBeVisible();
   await expect(page.getByText('CTBR400 · PDF')).toBeVisible();
   await expect(page.getByText('V-1 · PDF: todo caractere monoespaçado na grade')).toBeAttached();
-  await expect(page.getByText(/1 par\(es\) de arquivos do mesmo relatório com leituras iguais/)).toBeAttached();
-  await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(page.getByText(/1 par de arquivos do mesmo relatório com leituras iguais/)).toBeAttached();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Contas do perfil' })).toBeVisible();
 });
 
 test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por conta, ponte no painel lateral, análise e justificativas', async ({ page }, testInfo) => {
   const nav = await concSession(page, testInfo);
   // Leitura: one green line; its details have the two kinds of file side by side and the board of invariants.
+  await openView(page, 'Leitura');
   await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await showReadingDetails(page);
   await expect(page.getByRole('heading', { name: 'Quadro de invariantes' })).toBeVisible();
@@ -969,16 +987,16 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   await expect(figures).toContainText('10/2026');
 
   // Visão geral: a number opens the table behind it in the Análise (the criterion of the account: two verbas).
-  await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Contas do perfil' })).toBeVisible();
   await page.getByRole('button', { name: /^Esperado da conta 9\.9\.1\.0\.10\.02: / }).click();
   await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Folha' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('2 linha(s)')).toBeVisible();
+  await expect(page.getByText('2 linhas', { exact: true })).toBeVisible();
   await expect(page.getByText('conta 9.9.1.0.10.02', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro da conciliação' }).click();
 
   // Side panel of an account: the bridge closes, the settlement was identified, the text of the criterion.
-  await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
   await page.getByRole('button', { name: 'Abrir a conta 9.9.1.0.10.02' }).click();
   const dialog = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.02 · / });
   await expect(dialog).toBeVisible();
@@ -990,16 +1008,16 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
 
   // Visão geral (26/11/2026): the findings by severity under the accounts; the F1c of the net pay account (the
   // provento posted by hand) opens Achados with the Teste filter on it.
-  await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
   await page.getByRole('region', { name: 'Achados por gravidade' }).getByRole('button', { name: 'F1c Verba da folha sem integração na conta: 1 ocorrência' }).click();
-  await expect(nav.getByRole('button', { name: 'Análise', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('button', { name: 'Tabelas', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Achados' })).toHaveAttribute('aria-current', 'page');
   await expect(testButton(page)).toHaveAttribute('aria-label', 'Teste: F1c Verba da folha sem integração na conta: 1 ocorrência');
-  await expect(page.getByText('1 linha(s)')).toBeVisible();
+  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
   // The same through the Teste filter of the bar.
   await page.getByRole('button', { name: 'Remover filtro Teste' }).click();
   await (await testList(page)).getByRole('option', { name: 'F1c Verba da folha sem integração na conta: 1 ocorrência' }).click();
-  await expect(page.getByText('1 linha(s)')).toBeVisible();
+  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
   // The row opens its account, with the way to the keys without integration.
   await page.locator('[role=row][tabindex="0"]').first().click();
   const account = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.01 · / });
@@ -1009,11 +1027,22 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   await expect(page.getByText('conta 9.9.1.0.10.01 · sem integração', { exact: true })).toBeVisible();
 
   // Justificativas: free text and the situation of the user's workpaper, saved on this computer.
-  await nav.getByRole('button', { name: 'Justificativas', exact: true }).click();
-  await page.getByLabel('Justificativa da conta 9.9.1.0.10.01').fill('Verba lançada manualmente e compensada no mês.');
-  await page.getByLabel('Situação no papel de trabalho da conta 9.9.1.0.10.01').selectOption('Conciliado');
-  await page.getByRole('button', { name: 'Salvar a justificativa da conta 9.9.1.0.10.01' }).click();
-  await expect(page.getByText('Justificativa salva neste computador.')).toBeVisible();
+  // It is written in the detail of the account, with the bridge in sight; what is not saved is kept and marked.
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
+  await page.getByRole('button', { name: 'Justificar a conta 9.9.1.0.10.01' }).click();
+  const first = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.01 · / });
+  await first.getByRole('textbox', { name: 'Justificativa da conta 9.9.1.0.10.01' }).fill('Verba lançada manualmente e compensada no mês.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Não salva', { exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'Tabelas', exact: true }).click();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar a conta 9.9.1.0.10.01' }).click();
+  await expect(first.getByRole('textbox', { name: 'Justificativa da conta 9.9.1.0.10.01' })).toHaveValue('Verba lançada manualmente e compensada no mês.');
+  await first.getByLabel('Situação no papel de trabalho').selectOption('Conciliado');
+  await first.getByRole('button', { name: 'Salvar justificativa' }).click();
+  await expect(first.getByText('Justificativa salva neste computador.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('table', { name: 'Contas do perfil' }).getByText('Conciliado', { exact: true })).toBeVisible();
   expect(await idb(page, 'reconciliationJustifications')).toMatchObject({
     schemaVersion: 1,
     items: { '202610|9.9.1.0.10.01': { period: '202610', account: '9.9.1.0.10.01', text: 'Verba lançada manualmente e compensada no mês.', status: 'Conciliado' } },
@@ -1022,7 +1051,7 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   // Exportação (step 6): the workpaper tied out by formulas; every account of the Resumo "Confere" in the evaluator, with
   // the justification just saved.
   await nav.getByRole('button', { name: 'Exportação', exact: true }).click();
-  await expect(page.getByText('1 conta(s) com justificativa ou situação nesta competência', { exact: false })).toBeVisible();
+  await expect(page.getByText('1 conta com justificativa ou situação nesta competência', { exact: false })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Gerar planilha/ }).click();
   const file = await download;
@@ -1048,8 +1077,8 @@ test('Plano de contas: filtro avançado com E e OU sobre as colunas da tabela, c
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
-  await nav.getByRole('button', { name: 'Análise', exact: true }).click();
-  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
+  await expect(page.getByText('39 linhas', { exact: true })).toBeVisible();
 
   // (Nível igual a 4 E Tipo na lista Analítica) OU (Conta começa com 42)
   await page.getByRole('button', { name: 'Filtro avançado', exact: true }).click();
@@ -1065,24 +1094,24 @@ test('Plano de contas: filtro avançado com E e OU sobre as colunas da tabela, c
   await panel.getByRole('combobox', { name: 'Operador da condição 1 do grupo 2' }).selectOption({ label: 'começa com' });
   await panel.getByLabel('Valor da condição 1 do grupo 2', { exact: true }).fill('42');
   await panel.getByRole('group', { name: 'Ligar os grupos por' }).getByRole('button', { name: 'OU' }).click();
-  const count = panel.locator('p', { hasText: 'linha(s) da tabela passam' });
+  const count = panel.locator('p', { hasText: /linhas? da tabela passam?/ });
   await expect(count).toContainText('de 39');
   const passing = (await count.locator('strong').textContent())!;
   expect(Number(passing)).toBeGreaterThan(2);
   await panel.getByRole('button', { name: 'Aplicar filtro' }).click();
   await expect(page.getByRole('button', { name: /^Editar o filtro avançado:/ })).toHaveText('Filtro avançado: 3 condições');
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
   await expect(page.getByText('filtrado por filtro avançado')).toBeVisible();
   // Another table has its own; back on the accounts, the filter applies again.
   await page.getByRole('button', { name: 'Vínculos CVD', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Editar o filtro avançado:/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Plano de contas', exact: true }).click();
-  await expect(page.getByText(`${passing} linha(s)`, { exact: true })).toBeVisible();
+  await expect(page.getByText(rowsOf(passing), { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remover filtro avançado' }).click();
-  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('39 linhas', { exact: true })).toBeVisible();
 });
 
-test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o filtro Teste, painel lateral); baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {
+test('Plano de contas: duas telas (Resultado e Contas, com o filtro Teste e o painel lateral); baixa a planilha quando pedida, sem parâmetros; erro bloqueante impede', async ({ page }, testInfo) => {
   const csv = testInfo.outputPath('plano-sintetico.csv');
   writeFileSync(csv, encodeWindows1252(chartCsv()));
   await page.goto('');
@@ -1094,46 +1123,46 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
-  // The views of the CT2 (Leitura, Visão geral, Análise), without Exportação: nothing to configure.
-  for (const offered of ['Leitura', 'Visão geral', 'Análise']) await expect(nav.getByRole('button', { name: offered })).toBeVisible();
-  for (const absent of ['Justificativas', 'Exportação']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
+  // Two views: the result and the table of accounts. The download is at the top: nothing to configure.
+  for (const offered of ['Resultado', 'Contas']) await expect(nav.getByRole('button', { name: offered, exact: true })).toBeVisible();
+  for (const absent of ['Leitura', 'Visão geral', 'Análise', 'Justificativas', 'Exportação']) await expect(nav.getByRole('button', { name: absent })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exportar planilha' })).toHaveCount(0);
-  // Leitura: the reading and its validations.
-  await expect(page.getByText('Integridade confirmada, com 5 alerta(s)')).toBeVisible();
+  // Resultado: the reading and its validations.
+  await expect(page.getByText('Integridade confirmada, com 5 alertas')).toBeVisible();
   await page.getByText('Conta analítica com vínculo CVD').click();
   await expect(page.getByRole('cell', { name: '90001001', exact: true })).toBeVisible();
+  await page.getByRole('heading', { name: 'Arquivo lido' }).click();
   await expect(page.getByText('ANSI (windows-1252)')).toBeVisible();
   // Nothing is downloaded before the user asks.
   expect(downloads).toBe(0);
 
-  // Visão geral: a bar opens the Análise with exactly those accounts.
-  await nav.getByRole('button', { name: 'Visão geral' }).click();
+  // A bar of the totals opens the table with exactly those accounts.
   await expect(page.getByRole('heading', { name: 'Contas por nível' })).toBeVisible();
   await page.getByRole('button', { name: 'Nível 4: 9 contas' }).click();
-  await expect(page.getByText('9 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('9 linhas', { exact: true })).toBeVisible();
   const bar = page.getByRole('region', { name: 'Filtros' });
   await expect(bar.getByRole('button', { name: 'Remover filtro Nível' })).toBeVisible();
 
   // Filtros: complete filters of the accounts, kept from one table to another.
   await bar.getByRole('button', { name: 'Remover filtro Nível' }).click();
-  await expect(page.getByText('39 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('39 linhas', { exact: true })).toBeVisible();
   await bar.getByRole('button', { name: /^Filtros/ }).click();
   await bar.getByRole('button', { name: 'Analíticas', exact: true }).click();
   await bar.getByRole('button', { name: 'Credoras', exact: true }).click();
   // 21101001, 31101 and 42101001.
-  await expect(page.getByText('3 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('3 linhas', { exact: true })).toBeVisible();
   await bar.getByLabel('Conta começa com').fill('42');
   await bar.getByRole('button', { name: 'Aplicar' }).click();
-  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Vínculos CVD', exact: true }).click();
-  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
   await bar.getByRole('button', { name: 'Limpar filtros' }).click();
-  await expect(page.getByText('12 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('12 linhas', { exact: true })).toBeVisible();
   // The date typed key by key keeps the year being typed (30/11/2026).
   if ((await bar.getByRole('button', { name: /^Filtros/ }).getAttribute('aria-expanded')) !== 'true') await bar.getByRole('button', { name: /^Filtros/ }).click();
   const existsFrom = bar.getByLabel('Início existência: de');
   await existsFrom.pressSequentially('01012020', { delay: 20 });
-  await expect(existsFrom).toHaveValue('2020-01-01');
+  await expect(existsFrom).toHaveValue('01/01/2020');
   await expect(bar.getByRole('button', { name: 'Remover filtro Início existência' })).toBeVisible();
   await bar.getByRole('button', { name: 'Limpar filtros' }).click();
   await page.getByRole('button', { name: 'Plano de contas', exact: true }).click();
@@ -1159,32 +1188,32 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before));
   await expect(page.getByRole('button', { name: 'Larguras automáticas' })).toHaveCount(0);
 
-  // The download is on the Análise too.
+  // The download is at the top of every view.
   const fromAnalysis = page.waitForEvent('download');
-  await bar.getByRole('button', { name: 'Baixar planilha' }).click();
+  await page.getByRole('button', { name: 'Baixar planilha' }).click();
   expect((await fromAnalysis).suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
 
-  // Análise: the Teste filter lists the validations; one opens its occurrences, a row opens its account.
+  // Contas: the Teste filter lists the validations; one opens its occurrences, a row opens its account.
   const list = await testList(page);
   await list.getByRole('option', { name: 'A02 Conta analítica sem vínculo CVD: 2 ocorrências' }).click();
   await expect(testButton(page)).toHaveAttribute('aria-label', /^Teste: A02 /);
-  await expect(page.getByText('2 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 linhas', { exact: true })).toBeVisible();
   await page.getByRole('row').filter({ hasText: '90001001' }).first().click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('heading', { name: /90001001/ })).toBeVisible();
   await expect(panel.getByText(/^Sem vínculo CVD para esta conta/)).toBeVisible();
   await expect(panel.getByRole('region', { name: 'Controles de lançamento' })).toBeVisible();
-  await expect(panel.getByText('1 alerta(s)')).toBeVisible();
+  await expect(panel.getByText('1 alerta')).toBeVisible();
   await panel.getByRole('button', { name: '9', exact: true }).click();
   await expect(panel.getByRole('heading', { name: /CONTAS TRANSITÓRIAS/ })).toBeVisible();
   await panel.getByRole('button', { name: 'Ver a estrutura na tabela' }).click();
-  await expect(page.getByText('4 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 linhas', { exact: true })).toBeVisible();
   // Search without accents: the orphan CVD record (A04).
   await page.getByRole('button', { name: 'Ocorrências', exact: true }).click();
   await page.getByPlaceholder(/Buscar/).fill('orfao');
-  await expect(page.getByText('1 linha(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
 
-  await nav.getByRole('button', { name: 'Leitura' }).click();
+  await nav.getByRole('button', { name: 'Resultado' }).click();
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar planilha' }).click();
@@ -1197,17 +1226,18 @@ test('Plano de contas: telas como a CT2 (Leitura, Visão geral, Análise com o f
   expect(data.sheets[0]!.maxRow).toBe(4 + 39);
   await expect(page.getByText(/^Baixada: /)).toBeVisible();
   const again = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar novamente' }).click();
+  await page.getByRole('button', { name: 'Baixar planilha' }).click();
   expect((await again).suggestedFilename()).toBe('Plano_de_Contas_plano-sintetico.xlsx');
 
   // A file with a blocking error: the account and the line on screen, and no download button.
   const broken = testInfo.outputPath('plano-com-erro.csv');
   writeFileSync(broken, encodeWindows1252(chartCsv({ accounts: withAccount('11103', { sup: '119' }) })));
   await page.getByRole('button', { name: 'Nova análise' }).click();
+  await confirmDialog(page, 'Começar uma nova análise?', 'Nova análise');
   await page.getByRole('button', { name: /Remover/ }).first().click();
   await page.locator('input[type=file]').first().setInputFiles([broken]);
   await page.getByRole('button', { name: 'Analisar' }).click();
-  await expect(page.getByText('1 verificação(ões) bloqueante(s) falhou(aram)')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('1 verificação bloqueante falhou')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('cell', { name: '11103 · 119' })).toBeVisible();
   await expect(page.getByText('Planilha não gerada: há erro bloqueante')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Baixar/ })).toHaveCount(0);

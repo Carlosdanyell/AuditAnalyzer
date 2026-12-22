@@ -1,0 +1,43 @@
+.box {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+}
+
+.input {
+  width: 134px;
+  padding-right: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.open {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.open:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/* Only the anchor of the browser's calendar: the date is shown by the field. */
+.calendar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

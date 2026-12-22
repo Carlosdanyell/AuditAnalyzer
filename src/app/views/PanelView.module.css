@@ -59,7 +59,7 @@
   gap: 6px;
   cursor: pointer;
   color: var(--accent);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 600;
   list-style: none;
 }
@@ -95,7 +95,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 10px;
 }
 
@@ -120,7 +120,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .items li {
@@ -161,7 +161,7 @@
 
 .matrix thead tr:first-child th.group {
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   border-bottom: 2px solid var(--border-strong);
 }
 
@@ -214,7 +214,7 @@ thead .totalCol {
   border-radius: var(--radius);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
   background: var(--accent-soft);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .hintIcon {
@@ -302,7 +302,7 @@ thead .totalCol {
 
 .ringValue {
   position: relative;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -312,13 +312,13 @@ thead .totalCol {
   flex-direction: column;
   gap: 2px;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.35;
 }
 
 .ringLabel strong {
   color: var(--text);
-  font-size: 14.5px;
+  font-size: var(--fs-subtitle);
 }
 
 .coverageStats {
@@ -343,14 +343,14 @@ thead .totalCol {
 
 .coverageStats dt {
   color: var(--text-subtle);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   line-height: 1.3;
 }
 
 .coverageStats dd {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -371,7 +371,7 @@ thead .totalCol {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
@@ -404,7 +404,7 @@ thead .totalCol {
   position: relative;
   height: 220px;
   color: var(--text-subtle);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
 }
 
@@ -492,13 +492,14 @@ thead .totalCol {
   left: 50%;
   transform: translateX(-50%);
   color: var(--text-subtle);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .weekendLabel {
-  opacity: 0.6;
+  fill: var(--text-subtle);
+  font-style: italic;
 }
 
 .tooltip {
@@ -515,7 +516,7 @@ thead .totalCol {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   pointer-events: none;
   animation: tip-in 140ms var(--ease);
 }
@@ -534,7 +535,7 @@ thead .totalCol {
 
 .tooltip strong {
   margin-bottom: 3px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
 }
 
 .tooltip strong span {
@@ -572,7 +573,7 @@ thead .totalCol {
   gap: 6px;
   cursor: pointer;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   list-style: none;
 }
@@ -619,7 +620,7 @@ thead .totalCol {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -666,20 +667,20 @@ thead .totalCol {
 }
 
 .sameUser dt {
-  font-size: 12px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--text-muted);
 }
 
 .sameUser dd {
   margin: 4px 0 0;
-  font-size: 22px;
+  font-size: var(--fs-figure);
   font-weight: 650;
 }
 
 .limitations p {
   margin: 8px 0 0;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   line-height: 1.55;
   color: var(--text-muted);
 }
@@ -738,7 +739,7 @@ thead .totalCol {
   min-height: 32px;
   padding-top: 4px;
   padding-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .periodBar > .periodField {
@@ -756,5 +757,27 @@ thead .totalCol {
 }
 
 .result h2 {
-  font-size: 17px;
+  font-size: var(--fs-title);
+}
+
+@media (max-width: 600px) {
+  .hintBody {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hintActions button {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .periodField {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .periodField select {
+    width: 100%;
+    min-width: 0;
+  }
 }

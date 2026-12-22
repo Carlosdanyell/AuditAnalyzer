@@ -10,7 +10,7 @@ import { draftOf, emptyCondition, filterOfDraft, type ConditionDraft, type Filte
 import { headersOf, loadSavedFilters, restoreSavedFilter, storeSavedFilters, withSavedFilter, type SavedFilter, SAVED_FILTER_NAME_MAX } from '../app/savedFiltersStore';
 import type { WorkerClient } from '../app/workerClient';
 import { JOIN_LABEL, OPERATOR_LABEL, conditionCount, describeAdvancedFilter, needsNoValue, operatorsFor, type AdvancedFilter, type FilterJoin, type TableFields } from '../shared/advancedFilter';
-import { formatInteger } from '../shared/format';
+import { count, formatInteger } from '../shared/format';
 import type { AnyTableFilter, AnyTableId, ColumnSpec } from '../shared/protocol';
 import { DateInput } from './DateInput';
 import { DetailPane } from './DetailPane';
@@ -72,7 +72,7 @@ export function AdvancedFilterPanel({ client, scope, table, tableLabel, base, va
   useEffect(() => {
     let current = true;
     client
-      .query({ type: 'fields', table })
+      .query({ type: 'fields', table, scope })
       .then((answer) => {
         if (!current) return;
         setColumns(answer.data.columns);
@@ -88,7 +88,7 @@ export function AdvancedFilterPanel({ client, scope, table, tableLabel, base, va
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, table]);
+  }, [client, table, scope]);
 
   const parsed = useMemo(() => (draft && columns ? filterOfDraft(draft, columns) : null), [draft, columns]);
   const conditions = parsed ? conditionCount(parsed.filter) : 0;
@@ -140,7 +140,7 @@ export function AdvancedFilterPanel({ client, scope, table, tableLabel, base, va
     if (!spec || spec.type !== 'text' || values[column] !== undefined) return;
     setValues((v) => ({ ...v, [column]: 'loading' }));
     client
-      .query({ type: 'fields', table, column })
+      .query({ type: 'fields', table, column, scope })
       .then((answer) => setValues((v) => ({ ...v, [column]: answer.data.values ?? null })))
       .catch(() => setValues((v) => ({ ...v, [column]: null })));
   };
@@ -306,7 +306,7 @@ export function AdvancedFilterPanel({ client, scope, table, tableLabel, base, va
                     'Contando…'
                   ) : (
                     <>
-                      <strong>{formatInteger(counts.passing)}</strong> de {counts.all === null ? '…' : formatInteger(counts.all)} linha(s) da tabela passam (com os demais filtros).
+                      <strong>{formatInteger(counts.passing)}</strong> de {counts.all === null ? '… linhas' : count(counts.all, 'linha', 'linhas')} da tabela {counts.passing === 1 ? 'passa' : 'passam'} (com os demais filtros).
                     </>
                   )}
                 </p>
@@ -413,7 +413,7 @@ function ConditionRow({
                 </label>
               ))}
             </div>
-            <span className={ui.muted}>{c.values.length} marcado(s)</span>
+            <span className={ui.muted}>{count(c.values.length, 'marcado', 'marcados')}</span>
           </div>
         );
     } else if (spec.type === 'text') {

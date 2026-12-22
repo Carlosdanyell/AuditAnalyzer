@@ -46,7 +46,13 @@ export const reconciliationModule: AvailableModule<ReconciliationConfig> = {
   // The spool has no fixed extension: any file is listed and recognized by its content (section 3.2).
   accepts: { extensions: 'any', hint: 'TXT do spool, PDF, XML ou XLSX exportados do Protheus', maxFiles: 255 },
   helpAnchor: 'reconciliation',
-  features: { overview: true, analysis: true, justifications: true, export: true },
+  views: [
+    { id: 'reading', label: 'Leitura', icon: 'reconciliation', description: 'Integridade dos relatórios, reconciliação de leitura e verificações' },
+    { id: 'overview', label: 'Contas', icon: 'reconcile', description: 'Esperado, saldo contábil e diferença de cada conta; abra a conta para ver a ponte e justificar', wide: true },
+    { id: 'analysis', label: 'Tabelas', icon: 'table', description: 'Achados, folha, integração e razão, linha a linha', wide: true },
+    { id: 'export', label: 'Exportação', icon: 'download', description: 'Papel de trabalho em Excel, gerado neste computador' },
+  ],
+  landing: 'overview',
   config: { defaults: reconciliationDefaultConfig, read: readReconciliationConfig, saved: true },
   notReady: reconciliationNotReady,
   detect(sheets, config) {

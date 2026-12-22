@@ -9,6 +9,26 @@ export function formatInteger(value: number): string {
   return integer.format(value);
 }
 
+/** A number with its noun in the singular or the plural: "1 arquivo", "2 arquivos", "0 arquivos". */
+export function count(value: number, one: string, many: string): string {
+  return `${integer.format(value)} ${value === 1 ? one : many}`;
+}
+
+const FORM = /([A-Za-zÀ-ÿ]+)\((s|es|ões|ns|is|aram|em|as)\)/g;
+/** "ções" from "ção", "itens" from "item": how many letters of the singular each ending replaces. */
+const REPLACES: Record<string, number> = { s: 0, es: 0, em: 0, as: 0, ns: 1, is: 1, ões: 2, aram: 2 };
+
+/**
+ * A message of the worker written with the ending in parentheses ("1 linha(s) lida(s)"), in the number of the count
+ * before it: "1 linha lida". The messages stay as they are in the workbook; this is only for the screens.
+ */
+export function agree(text: string): string {
+  return text.replace(/(\d[\d.]*)((?: [A-Za-zÀ-ÿ]+(?:\([a-zõ]+\))?)+)/g, (_all, number: string, words: string) => {
+    const one = number === '1';
+    return number + words.replace(FORM, (_form, word: string, ending: string) => (one ? word : word.slice(0, word.length - REPLACES[ending]!) + ending));
+  });
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${integer.format(bytes)} B`;
   if (bytes < 1024 * 1024) return `${oneDecimal.format(bytes / 1024)} KB`;
@@ -51,7 +71,7 @@ export function formatCents(cents: number): string {
 
 export { formatDay } from './dates';
 
-/** Day number ↔ value of an <input type="date"> ("aaaa-mm-dd"), without Date objects. */
+/** Day number ↔ value of the calendar of the browser ("aaaa-mm-dd"), without Date objects. */
 export function dayToInput(day: number): string {
   const [y, m, d] = dateParts(day);
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

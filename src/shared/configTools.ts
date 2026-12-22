@@ -36,14 +36,14 @@ export function issueMessage(issue: z.core.$ZodIssue): string {
       return issue.origin === 'string' && Number(issue.minimum) <= 1
         ? 'Não pode ficar vazio.'
         : issue.origin === 'array'
-          ? `Informe pelo menos ${String(issue.minimum)} item(ns).`
+          ? `Informe pelo menos ${String(issue.minimum)} ${Number(issue.minimum) === 1 ? 'item' : 'itens'}.`
           : `Valor abaixo do mínimo (${String(issue.minimum)}).`;
     case 'invalid_type':
       return `Valor ausente ou de tipo inválido (esperado: ${TYPE_NAMES[issue.expected] ?? issue.expected}).`;
     case 'invalid_value':
       return `Valor inválido (esperado: ${issue.values.map(String).join(' ou ')}).`;
     case 'unrecognized_keys':
-      return `Chave(s) desconhecida(s): ${issue.keys.join(', ')}.`;
+      return `${issue.keys.length === 1 ? 'Chave desconhecida' : 'Chaves desconhecidas'}: ${issue.keys.join(', ')}.`;
     case 'custom':
       return issue.message;
     default:

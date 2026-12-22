@@ -130,7 +130,7 @@ export class Session {
     return { ...data, settings: this.settings };
   }
 
-  page(scopeIndex: number, table: TableId, filter: TableFilter | undefined, sort: Sort | undefined, offset: number, limit: number) {
+  private queries(scopeIndex: number): TableQueries {
     let queries = this.tables.get(scopeIndex);
     if (!queries) {
       queries = new TableQueries(this.scope(scopeIndex), this.context.sourceNames, (kind, key) =>
@@ -138,7 +138,21 @@ export class Session {
       );
       this.tables.set(scopeIndex, queries);
     }
-    return queries.page(table, filter, sort, Math.max(0, offset), Math.min(Math.max(0, limit), 2000));
+    return queries;
+  }
+
+  page(scopeIndex: number, table: TableId, filter: TableFilter | undefined, sort: Sort | undefined, offset: number, limit: number) {
+    return this.queries(scopeIndex).page(table, filter, sort, Math.max(0, offset), Math.min(Math.max(0, limit), 2000));
+  }
+
+  /** The columns of a table for the advanced filter and the distinct values of one of them. */
+  fields(scopeIndex: number, table: TableId, column?: string) {
+    return this.queries(scopeIndex).fields(table, column);
+  }
+
+  /** A document of a scope in detail (side panel of the Análise). */
+  document(scopeIndex: number, index: number) {
+    return this.queries(scopeIndex).document(index);
   }
 
   /**

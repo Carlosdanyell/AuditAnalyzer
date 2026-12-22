@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckResult, ExportOptions } from '../../shared/protocol';
-import { formatInteger } from '../../shared/format';
+import { agree, count, formatInteger } from '../../shared/format';
 import { downloadBlob } from '../download';
 import type { WorkerClient } from '../workerClient';
 import { Icon, type IconName } from '../../components/Icon';
@@ -185,11 +185,11 @@ export function ExportView({ client, scopes, scope, onScopeChange, failures, con
           <div className={cx(ui.alert, ui.warn, styles.warning)} role="alert">
             <Icon name="alert" />
             <div>
-              <strong>{formatInteger(failures.length)} verificação(ões) bloqueante(s) falhou(aram) nesta análise:</strong>
+              <strong>{count(failures.length, 'verificação bloqueante falhou', 'verificações bloqueantes falharam')} nesta análise:</strong>
               <ul>
                 {failures.map((f) => (
                   <li key={f.id}>
-                    {f.label}: {f.message}
+                    {f.label}: {agree(f.message)}
                   </li>
                 ))}
               </ul>

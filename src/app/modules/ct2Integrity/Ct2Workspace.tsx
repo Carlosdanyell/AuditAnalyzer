@@ -171,7 +171,6 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
   const reconciliation = anyReconciliation;
   const summary = anySummary && isCt2Summary(anySummary) ? anySummary : null;
   const preview = module.preview;
-  const exportOffered = module.features.export;
   const table = request.table as Ct2TableId;
   const own = ownOf(request.filter as Ct2TableFilter);
 
@@ -318,7 +317,7 @@ export function Ct2Workspace({ viewClassName, client, module, view, onView, reco
         </AnalysisLayout>
       );
     }
-    if (view === 'export' && exportOffered) {
+    if (view === 'export') {
       return (
         <ExportView
           client={client}

@@ -463,7 +463,7 @@ export class Ct2Tables {
       col('code', 'Código', 'text', 60),
       col('test', 'Teste', 'text', 260),
       col('level', 'Nível', 'text', 90),
-      col('severity', 'Severidade', 'text', 80),
+      col('severity', 'Severidade', 'text', 110),
       col('segment', 'Segmento', 'text', 150),
       col('date', 'Data', 'date', 100),
       col('batch', 'Lote', 'text', 80),

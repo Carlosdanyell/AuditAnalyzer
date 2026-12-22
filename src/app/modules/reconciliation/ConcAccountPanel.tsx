@@ -2,24 +2,27 @@
  * Side panel of an account of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 9): a dialog over the screen with
  * the answer of the `account` query — the criterion (verbas and signs), the bridge from the expected value to the book
  * balance (7.5) with the lines of each parcel, the settlement of the opening balance (F3) and the text of the criterion
- * (7.7) with a copy button. Focus is trapped inside and given back to the element that opened it; Esc closes.
+ * (7.7) with a copy button — and, fixed at the bottom, the justification of the account (ConcJustification). Focus is trapped inside and given back to the element that opened it; Esc closes.
  */
 import { useEffect, useState } from 'react';
+import { ScrollBox } from '../../../components/ScrollBox';
 import { DetailPane } from '../../../components/DetailPane';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatCents, formatDay, formatInteger } from '../../../shared/format';
+import { agree, count, formatCents, formatDay, formatInteger } from '../../../shared/format';
 import {
   LEDGER_BALANCE_TYPE_LABELS,
   RECONCILIATION_SEVERITY_LABELS,
   SETTLEMENT_SITUATION_LABELS,
   SUGGESTED_SITUATION_LABELS,
   type ReconciliationAccountDetail,
+  type ReconciliationAccountRow,
   type ReconciliationFinding,
   type ReconciliationLineView,
 } from '../../../shared/modules/reconciliation';
 import type { WorkerClient } from '../../workerClient';
+import { ConcJustification, type ConcJustificationProps } from './ConcJustification';
 import { MODE_LABELS, SEVERITY_TONE, money } from './labels';
 import styles from './ConcScreens.module.css';
 
@@ -30,7 +33,7 @@ export const accountTitle = (d: Pick<ReconciliationAccountDetail['row'], 'accoun
 
 function LinesTable({ lines, caption }: { lines: readonly ReconciliationLineView[]; caption?: string }) {
   return (
-    <div className={ui.scroll}>
+    <ScrollBox>
       <table className={cx(ui.table, styles.lines)}>
         {caption && <caption className={styles.caption}>{caption}</caption>}
         <thead>
@@ -60,7 +63,7 @@ function LinesTable({ lines, caption }: { lines: readonly ReconciliationLineView
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -102,7 +105,7 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
         <h3 className={styles.subTitle} id="conc-criterion">
           Critério: verbas da folha ({criterion.scopeLabel})
         </h3>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -141,7 +144,7 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollBox>
         {criterion.mode === 'netPay' && <p className={ui.muted}>Conta de contrapartida geral: uma linha de integração para cada verba de provento (P) e de desconto (D); esperado = verba do líquido.</p>}
         {criterion.settlementVerbas.length > 0 && <p className={ui.muted}>Verbas da baixa do saldo anterior: {criterion.settlementVerbas.join(', ')}.</p>}
       </section>
@@ -157,7 +160,7 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
               <details key={p.id} className={styles.parcel}>
                 <summary>
                   <span className={styles.parcelLabel}>{p.label}</span>
-                  <span className={ui.muted}>{p.lineCount > 0 ? `${n(p.lineCount)} lançamento(s)` : ''}</span>
+                  <span className={ui.muted}>{p.lineCount > 0 ? count(p.lineCount, 'lançamento', 'lançamentos') : ''}</span>
                   <span className={styles.mono}>{formatCents(p.amount)}</span>
                 </summary>
                 {p.base !== 0 && <p className={ui.muted}>Parte fixa: {formatCents(p.base)}{p.lineCount > 0 ? `; lançamentos: ${formatCents(p.amount - p.base)}` : ''}.</p>}
@@ -178,7 +181,7 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
               </details>
             ))}
           </div>
-          <dl className={styles.facts}>
+          <dl className={cx(styles.facts, styles.bridgeTotal)}>
             <dt>(=) Soma das parcelas</dt>
             <dd className={styles.mono}>{formatCents(bridge.total)}</dd>
             <dt>Saldo contábil</dt>
@@ -193,9 +196,9 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
             Baixa do saldo anterior (F3): {SETTLEMENT_SITUATION_LABELS[settlement.situation]}
           </h3>
           <p className={ui.muted}>
-            Saldo inicial da competência {formatCents(settlement.target)}; {n(settlement.candidates)} lançamento(s) candidato(s) (reduzem o saldo, fora da integração das verbas do
+            Saldo inicial da competência {formatCents(settlement.target)}; {count(settlement.candidates, 'lançamento candidato', 'lançamentos candidatos')} (reduzem o saldo, fora da integração das verbas do
             critério); combinação exata, sem tolerância.
-            {settlement.settled.length > 0 && ` Baixado em ${n(settlement.settled.length)} lançamento(s), ${formatCents(settlement.settledAmount)}.`}
+            {settlement.settled.length > 0 && ` Baixado em ${count(settlement.settled.length, 'lançamento', 'lançamentos')}, ${formatCents(settlement.settledAmount)}.`}
           </p>
           {settlement.settled.length > 0 && <LinesTable lines={settlement.settled} caption="Lançamentos da baixa" />}
           {settlement.runnerUp && <LinesTable lines={settlement.runnerUp} caption="Outra combinação empatada (não escolhida)" />}
@@ -213,7 +216,7 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
                 <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
                   {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
                 </span>
-                <span className={styles.sampleWhy}>{f.message}</span>
+                <span className={styles.sampleWhy}>{agree(f.message)}</span>
                 {onFinding && f.lines > 0 && (
                   <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
                     Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
@@ -254,17 +257,22 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
 /** The detail of an account: asks the worker for it; a side panel over the screen (DetailPane). */
 export function ConcAccountDialog({
   client,
-  index,
+  row,
+  justification,
   onClose,
   onLedger,
   onFinding,
 }: {
   client: WorkerClient;
-  index: number;
+  /** The account in the summary; one not analysed shows only the reason, and can be justified too. */
+  row: ReconciliationAccountRow;
+  justification: Omit<ConcJustificationProps, 'row'>;
   onClose: () => void;
   onLedger: (index: number) => void;
   onFinding?: OnFinding;
 }) {
+  const { index } = row;
+  const analyzed = row.status === 'analyzed';
   const [detail, setDetail] = useState<ReconciliationAccountDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -273,6 +281,7 @@ export function ConcAccountDialog({
     let current = true;
     setDetail(null);
     setCopied(false);
+    if (!analyzed) return;
     client
       .query({ type: 'account', index })
       .then((answer) => current && (setDetail(answer.data), setError(null)))
@@ -280,7 +289,7 @@ export function ConcAccountDialog({
     return () => {
       current = false;
     };
-  }, [client, index]);
+  }, [client, index, analyzed]);
 
   const copy = () => {
     if (!detail) return;
@@ -297,11 +306,14 @@ export function ConcAccountDialog({
       closeLabel="Fechar os detalhes da conta"
       onClose={onClose}
       bodyClassName={styles.drawerBody}
+      footer={<ConcJustification key={row.account} row={row} {...justification} />}
       actions={
+        analyzed && (
         <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} disabled={!detail} onClick={() => onLedger(index)}>
           <Icon name="table" size={15} />
           Ver no Razão
         </button>
+        )
       }
     >
       {error ? (
@@ -309,6 +321,16 @@ export function ConcAccountDialog({
           <Icon name="xCircle" />
           <span>{error}</span>
         </p>
+      ) : !analyzed ? (
+        <>
+          <h2 id="conc-account-title" className={styles.drawerTitle}>
+            {accountTitle(row)}
+          </h2>
+          <p className={cx(ui.alert, ui.info)}>
+            <Icon name="info" />
+            <span>Conta não analisada nesta sessão: {row.reason}</span>
+          </p>
+        </>
       ) : detail ? (
         <ConcAccountDetailView detail={detail} titleId="conc-account-title" onCopy={copy} copied={copied} {...(onFinding && { onFinding })} />
       ) : (

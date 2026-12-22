@@ -4,6 +4,7 @@
  * visitPeriod, the same allocation as the panel, so a table opened from a panel number has exactly that
  * number of rows. Results are cached per (table, filter, sort).
  */
+import { compileAdvancedFilter, conditionCount, distinctValues, type TableFields } from '../../shared/advancedFilter';
 import { INVALID_TIME, dayOfSeconds, formatDateTime } from '../../shared/dates';
 import type {
   Category,
@@ -19,7 +20,9 @@ import type {
   TableId,
 } from '../../shared/protocol';
 import { documentIdentification, documentMovement, justificationStatus, type DocumentIdentification } from './justifications';
+import { documentDetail } from './documentDetail';
 import { displayValue } from './values';
+import type { LogDocumentDetail } from '../../shared/modules/cfgr700';
 import { EMPTY_ID } from '../store/dictionary';
 import type { ScopeAnalysis } from './analysis';
 import type { DocumentInfo } from './documents';
@@ -51,6 +54,8 @@ interface TableDef {
   /** Rows filtered by the event filters of the segregation table. */
   eventFilter?(filter: TableFilter, refs: Ref[]): Ref[];
   origin(ref: Ref): OriginFilter;
+  /** Index of the document of the row; -1 without one. */
+  document(ref: Ref): number;
   cell(ref: Ref, column: string): Cell;
 }
 
@@ -81,6 +86,15 @@ const normalize = (s: string) =>
     .toLowerCase();
 
 const col = (id: string, header: string, type: ColumnSpec['type'], width: number): ColumnSpec => ({ id, header, type, width });
+/** The advanced filter compares a moment by its day, as the period filters do: its columns are offered as dates. */
+const filterColumns = (columns: ColumnSpec[]): ColumnSpec[] => columns.map((c) => (c.type === 'datetime' ? { ...c, type: 'date' } : c));
+const filterCell = (def: TableDef, columns: readonly ColumnSpec[]) => {
+  const moments = new Set(columns.filter((c) => c.type === 'datetime').map((c) => c.id));
+  return (ref: Ref, id: string): Cell => {
+    const v = def.cell(ref, id);
+    return typeof v === 'number' && moments.has(id) ? dayOfSeconds(v) : v;
+  };
+};
 const time = (t: number): Cell => (t === INVALID_TIME ? null : t);
 
 export class TableQueries {
@@ -116,7 +130,43 @@ export class TableQueries {
     const columns = def.columns(filter);
     const refs = this.rows(table, filter, sort);
     const rows = refs.slice(offset, offset + limit).map((ref) => columns.map((c) => def.cell(ref, c.id)));
-    return { columns, rows, total: refs.length };
+    const documents = refs.slice(offset, offset + limit).map((ref) => {
+      const index = def.document(ref);
+      return index < 0 ? null : index;
+    });
+    return { columns, rows, total: refs.length, documents };
+  }
+
+  /** The columns of a table for the advanced filter and, for a text one, its distinct values. */
+  fields(table: TableId, column?: string): TableFields {
+    const def = this.defs[table];
+    const own = def.columns({});
+    const columns = filterColumns(own);
+    if (column === undefined) return { columns };
+    if (columns.find((c) => c.id === column)?.type !== 'text') return { columns, values: null };
+    const refs = def.all();
+    return { columns, values: distinctValues(refs.length, (k) => def.cell(refs[k]!, column)) };
+  }
+
+  /** A document with its history, its lines and its rows in the lists of justifications. */
+  document(index: number): LogDocumentDetail {
+    const detail = documentDetail(this.scope, index, {
+      user: (id) => this.user(id) as string | null,
+      field: (r, name) => this.field(r, name) as string | null,
+      source: (s) => this.sourceNames[s] ?? String(s + 1),
+    });
+    const { deletedLines, changedLines } = this.scope.documents[index]!;
+    const row = (table: TableId) => {
+      const def = this.defs[table];
+      return Object.fromEntries(def.columns({}).map((c) => [c.id, def.cell(makeRef(index), c.id)]));
+    };
+    return {
+      ...detail,
+      justifications: {
+        deletion: deletedLines > 0 ? row('deletionJustifications') : null,
+        change: changedLines > 0 ? row('changeJustifications') : null,
+      },
+    };
   }
 
   private rows(table: TableId, filter: TableFilter, sort: Sort | undefined): Ref[] {
@@ -150,6 +200,10 @@ export class TableQueries {
       const needle = normalize(filter.search.trim());
       const columns = def.columns(filter).filter((c) => c.type === 'text');
       refs = refs.filter((ref) => this.textOf(table, def, columns, ref).includes(needle));
+    }
+    if (filter.advanced && conditionCount(filter.advanced) > 0) {
+      const own = def.columns(filter);
+      refs = refs.filter(compileAdvancedFilter(filter.advanced, filterColumns(own), filterCell(def, own)));
     }
     if (sort) {
       const position = new Map(refs.map((ref, i) => [ref, i]));
@@ -273,6 +327,7 @@ export class TableQueries {
       },
       eventTime: () => null,
       origin: (ref) => documents[refIndex(ref)]!.origin,
+      document: refIndex,
       categoryPhase: (category, ref) => documentPhase(this.scope.phases, this.scope.log.sourceCount, category, refIndex(ref), refSource(ref)),
       cell: (ref, id) => {
         const d = documents[refIndex(ref)]!;
@@ -354,6 +409,7 @@ export class TableQueries {
       },
       eventTime: (ref) => (deletions ? records[refIndex(ref)]!.deletionTime : null),
       origin: (ref) => records[refIndex(ref)]!.origin,
+      document: (ref) => records[refIndex(ref)]!.documentIndex,
       categoryPhase: (category, ref) => linePhase(this.scope.phases, this.scope.log.sourceCount, category, refIndex(ref), refSource(ref)),
       cell: (ref, id) => {
         const r = records[refIndex(ref)]!;
@@ -405,6 +461,7 @@ export class TableQueries {
       byCategory: () => rows.map((row) => makeRef(row)),
       eventTime: (ref) => d.dateTime[refIndex(ref)]!,
       origin: (ref) => recordOf(refIndex(ref)).origin,
+      document: (ref) => recordOf(refIndex(ref)).documentIndex,
       cell: (ref, id) => {
         const row = refIndex(ref);
         switch (id) {
@@ -442,6 +499,7 @@ export class TableQueries {
       byCategory: () => discarded,
       eventTime: (ref) => eventOf(ref).time,
       origin: (ref) => this.scope.records[eventOf(ref).recordIndex]!.origin,
+      document: (ref) => this.scope.records[eventOf(ref).recordIndex]!.documentIndex,
       cell: (ref, id) => {
         const e = eventOf(ref);
         switch (id) {
@@ -498,6 +556,7 @@ export class TableQueries {
       byCategory: () => all,
       eventTime: (ref) => d.dateTime[rowOf(refIndex(ref))]!,
       origin: (ref) => records[p.record[refIndex(ref)]!]!.origin,
+      document: (ref) => records[p.record[refIndex(ref)]!]!.documentIndex,
       eventFilter: (filter, refs) => {
         let out = refs;
         if (filter.phase) {
@@ -613,6 +672,7 @@ export class TableQueries {
       },
       eventTime: () => null,
       origin: (ref) => documents[refIndex(ref)]!.origin,
+      document: refIndex,
       status,
       cell: (ref, id) => {
         const index = refIndex(ref);

@@ -47,7 +47,14 @@ export const cfgr700Module: AvailableModule<AnalyzerConfig> = {
   // The worker enforces the same limit (src/worker/ingest/pipeline.ts).
   accepts: { extensions: ['.xlsx'], maxFiles: 255 },
   helpAnchor: 'cfgr700',
-  features: { overview: true, analysis: true, justifications: true, export: true },
+  views: [
+    { id: 'reading', label: 'Leitura', icon: 'reconciliation', description: 'Integridade dos arquivos, reconciliação de linhas e verificações' },
+    { id: 'overview', label: 'Visão geral', icon: 'panel', description: 'Resultado da análise, totais e gráficos do período', wide: true },
+    { id: 'analysis', label: 'Análise', icon: 'flag', description: 'Os testes e as tabelas: escolha um teste, filtre e abra o documento de uma linha', wide: true },
+    { id: 'justifications', label: 'Justificativas', icon: 'justify', description: 'O motivo de cada documento excluído ou alterado', wide: true },
+    { id: 'export', label: 'Exportação', icon: 'download', description: 'Papel de trabalho em Excel, gerado neste computador' },
+  ],
+  landing: 'overview',
   config: { defaults: defaultConfig, read: readConfig, saved: true },
   // The report sheet starts with the configured column titles in row 1 (src/worker/ingest/pipeline.ts).
   detect(sheets, config) {

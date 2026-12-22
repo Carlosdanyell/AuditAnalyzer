@@ -6,27 +6,29 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CT2_INFO_ONLY, CT2_TESTS, ct2DefaultConfig, readCt2Config, type Ct2IntegrityConfig, type Ct2Severity } from '../../config/ct2IntegritySchema';
 import { configDiff, configHash, configToJson, type ConfigIssue } from '../../shared/configTools';
-import { formatInteger } from '../../shared/format';
+import { count } from '../../shared/format';
 import { CT2_TEST_INFO } from '../../shared/modules/ct2Integrity';
 import { getIn, issuesAt, setIn, type Draft, type Json } from '../configEditor';
 import { downloadBlob } from '../download';
 import { Icon } from '../../components/Icon';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
-import { BUTTON, Field, IssueList, ListInput, MoneyInput, PRIMARY, Section, shown } from './configParts';
+import { BUTTON, Field, IssueList, ListInput, MoneyInput, PRIMARY, Section, shown, useUnsaved } from './configParts';
 import styles from './ConfigView.module.css';
 
 interface Props {
   /** Configuration saved on this computer. */
   config: Ct2IntegrityConfig;
   onSave: (config: Ct2IntegrityConfig) => Promise<boolean>;
-  /** Platform holidays (E6), edited in the configuration of the CFGR700. */
+  /** Platform holidays (E6), edited on the Geral tab. */
   holidays: readonly string[];
   analysisLoaded: boolean;
   needsReprocess: boolean;
   canReprocess: boolean;
   onReprocess: () => void;
   onClose: () => void;
+  /** Whether the draft has something not saved, so leaving the screen asks first. */
+  onDirty: (dirty: boolean) => void;
 }
 
 const toDraft = (c: Ct2IntegrityConfig): Draft => structuredClone(c) as unknown as Draft;
@@ -40,7 +42,7 @@ const SEVERITIES: { value: Ct2Severity; label: string }[] = [
 ];
 const LEVELS = { line: 'Linha', document: 'Documento', batch: 'Lote', day: 'Dia', profile: 'Perfil' } as const;
 
-export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose }: Props) {
+export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsReprocess, canReprocess, onReprocess, onClose, onDirty }: Props) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(config));
   const [message, setMessage] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const [hash, setHash] = useState('');
@@ -60,6 +62,7 @@ export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsR
   const read = useMemo(() => readCt2Config(draft), [draft]);
   const issues = read.ok ? [] : read.errors;
   const dirty = !same(draft, config);
+  useUnsaved(dirty || jsonText !== null, onDirty);
   const differences = useMemo(() => configDiff(config, defaults), [config, defaults]);
 
   const set = (path: string[], value: Json) => setDraft((d) => setIn(d, path, value));
@@ -117,7 +120,7 @@ export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsR
 
   async function save() {
     if (!read.ok) {
-      setMessage({ kind: 'error', text: `A configuração tem ${formatInteger(issues.length)} problema(s); corrija antes de salvar.` });
+      setMessage({ kind: 'error', text: `A configuração tem ${count(issues.length, 'problema', 'problemas')}; corrija antes de salvar.` });
       return;
     }
     const saved = await onSave(read.config);
@@ -157,7 +160,7 @@ export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsR
           ) : (
             <strong className={cx(ui.pill, styles.statusChanged)}>
               <Icon name="pen" size={15} />
-              {formatInteger(differences.length)} diferença(s) em relação ao padrão.
+              {count(differences.length, 'diferença', 'diferenças')} em relação ao padrão.
             </strong>
           )}{' '}
           <span className={styles.hash} title="SHA-256 da configuração salva">
@@ -337,8 +340,8 @@ export function Ct2ConfigView({ config, onSave, holidays, analysisLoaded, needsR
 
       <Section title="Calendário" icon="calendar">
         <p className={styles.muted}>
-          Feriados da plataforma, usados no E6 (dia não útil): {holidays.length > 0 ? holidays.join(', ') : 'nenhum'}. São editados na configuração do CFGR700
-          (Calendário) e valem para todas as análises.
+          Feriados da plataforma, usados no E6 (dia não útil): {holidays.length > 0 ? holidays.join(', ') : 'nenhum'}. São editados na aba Geral e
+          valem para todas as análises.
         </p>
       </Section>
 

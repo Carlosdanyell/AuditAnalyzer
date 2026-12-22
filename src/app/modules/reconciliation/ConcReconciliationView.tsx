@@ -5,11 +5,12 @@
  * employees, scopes, competence, interval and balance type; then the combined view of the ledger by account.
  */
 import { Fragment } from 'react';
+import { ScrollBox } from '../../../components/ScrollBox';
 import { Icon } from '../../../components/Icon';
 import { Alerts, CheckList, Checks, RunStatus, type StatusTile } from '../../../components/ReconciliationParts';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatBytes, formatCents, formatDay, formatElapsed, formatInteger } from '../../../shared/format';
+import { agree, count, formatBytes, formatCents, formatDay, formatElapsed, formatInteger } from '../../../shared/format';
 import {
   LEDGER_BALANCE_TYPE_LABELS,
   type LedgerFileCard,
@@ -76,7 +77,7 @@ export function ConcReconciliationView({ data, summary, preview }: { data: Recon
         checks={data.checks}
         tiles={tiles}
         okText="Folha e razão lidos por inteiro, leitura reconciliada e ponte de cada conta fechada."
-        failText="A leitura tem problemas que impedem usar os números como estão. Confira os detalhes abaixo antes da Visão geral e da Análise."
+        failText="A leitura tem problemas que impedem usar os números como estão. Confira os detalhes abaixo antes de usar as telas Contas e Tabelas."
       >
       <Alerts alerts={data.alerts} />
       <InvariantBoard checks={data.checks} />
@@ -122,7 +123,7 @@ export function ConcReconciliationView({ data, summary, preview }: { data: Recon
           {others.map((f) => (
             <div key={f.fileIndex}>
               <FileHead file={f} badge={f.report ?? 'não reconhecido'} />
-              <p className={ui.muted}>{f.message}</p>
+              <p className={ui.muted}>{agree(f.message)}</p>
             </div>
           ))}
         </section>
@@ -188,7 +189,7 @@ function FileChecks({ checks }: { checks: CheckResult[] }) {
       {failed.length > 0 && <CheckList checks={failed} />}
       <details className={styles.more}>
         <summary>
-          {n(checks.length - failed.length)} de {n(checks.length)} invariante(s) do arquivo OK
+          {n(checks.length - failed.length)} de {count(checks.length, 'invariante', 'invariantes')} do arquivo OK
         </summary>
         <CheckList checks={checks} />
       </details>
@@ -207,7 +208,7 @@ function PayrollCard({ file }: { file: PayrollFileCard }) {
         <dd>{ENCODING_LABELS[file.encoding] ?? file.encoding}</dd>
         <dt>Linhas</dt>
         <dd>
-          {n(file.lines)} ({n(file.verbaLines)} de verbas; {n(file.unknownOutsideBlocks)} desconhecida(s) fora dos blocos)
+          {n(file.lines)} ({n(file.verbaLines)} de verbas; {count(file.unknownOutsideBlocks, 'desconhecida', 'desconhecidas')} fora dos blocos)
         </dd>
         <dt>Blocos</dt>
         <dd>
@@ -223,7 +224,7 @@ function PayrollCard({ file }: { file: PayrollFileCard }) {
       </dl>
       <details className={styles.more}>
         <summary>Escopos de totalização ({n(file.scopes.length)})</summary>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -248,7 +249,7 @@ function PayrollCard({ file }: { file: PayrollFileCard }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       </details>
       <FileChecks checks={file.checks} />
     </section>
@@ -275,7 +276,7 @@ function ProvisionCard({ file }: { file: ProvisionFileCard }) {
         <dd>{ENCODING_LABELS[file.encoding] ?? file.encoding}</dd>
         <dt>{file.format === 'pdf' ? 'Linhas (texto reconstruído do PDF)' : 'Linhas'}</dt>
         <dd>
-          {n(file.lines)} ({n(file.unknownOutsideBlocks)} desconhecida(s) fora dos blocos; fim na linha {file.endLine === null ? '—' : n(file.endLine)}, {n(file.afterEnd)} depois dele)
+          {n(file.lines)} ({count(file.unknownOutsideBlocks, 'desconhecida', 'desconhecidas')} fora dos blocos; fim na linha {file.endLine === null ? '—' : n(file.endLine)}, {n(file.afterEnd)} depois dele)
         </dd>
         {file.pages !== undefined && (
           <>
@@ -285,7 +286,7 @@ function ProvisionCard({ file }: { file: ProvisionFileCard }) {
         )}
         <dt>Colaboradores</dt>
         <dd>
-          {n(file.employees)} ({n(file.employeeBlocks)} bloco(s); {n(file.withoutValues)} sem valores; {n(file.dismissedInMonth)} demitido(s) no mês)
+          {n(file.employees)} ({count(file.employeeBlocks, 'bloco', 'blocos')}; {n(file.withoutValues)} sem valores; {count(file.dismissedInMonth, 'demitido', 'demitidos')} no mês)
         </dd>
         <dt>Marcadores</dt>
         <dd>{markers.length === 0 ? 'nenhum' : markers.map(([m, c]) => `${m} ${n(c)}`).join(' · ')}</dd>
@@ -328,10 +329,10 @@ function LedgerCard({ file }: { file: LedgerFileCard }) {
         )}
         <dt>Linhas desconhecidas</dt>
         <dd>
-          {n(file.unknownOutside)} fora das contas, {n(file.unknownInside)} dentro (R-6); {n(file.invalid)} lançamento(s) ilegível(is) (R-3)
+          {n(file.unknownOutside)} fora das contas, {n(file.unknownInside)} dentro (R-6); {count(file.invalid, 'lançamento ilegível', 'lançamentos ilegíveis')} (R-3)
         </dd>
       </dl>
-      <div className={ui.scroll}>
+      <ScrollBox>
         <table className={ui.table}>
           <caption className={styles.caption}>Contas do arquivo (saldos como o razão imprime)</caption>
           <thead>
@@ -361,7 +362,7 @@ function LedgerCard({ file }: { file: LedgerFileCard }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
       <details className={styles.more}>
         <summary>Parâmetros do relatório ({n(file.parameters.length)})</summary>
         <dl className={styles.facts}>
@@ -392,7 +393,7 @@ function LedgerView({ data }: { data: ReconciliationReconciliation }) {
         Razão por conta: real (1) e pré-lançamento (9) combinados
       </h2>
       <More>Saldos como o razão imprime (crédito C, débito D). O motor usa a visão combinada; o saldo inicial da competência soma as linhas anteriores a ela.</More>
-      <div className={ui.scroll}>
+      <ScrollBox>
         <table className={ui.table}>
           <thead>
             <tr>
@@ -430,7 +431,7 @@ function LedgerView({ data }: { data: ReconciliationReconciliation }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   );
 }

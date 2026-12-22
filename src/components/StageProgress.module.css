@@ -15,14 +15,14 @@
 }
 
 .head h2 {
-  font-size: 19px;
+  font-size: var(--fs-title);
   font-weight: 600;
 }
 
 .sub {
   margin: 2px 0 0;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -220,7 +220,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: var(--fs-subtitle);
 }
 
 .label em {
@@ -234,7 +234,7 @@
   border-radius: 3px;
   background: var(--surface-sunken);
   color: var(--text-subtle);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
@@ -250,7 +250,7 @@
 
 .message {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .bar {
@@ -271,7 +271,7 @@
 }
 
 .stats {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -292,7 +292,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .fileIcon {
@@ -327,7 +327,7 @@
 
 .fileState {
   color: var(--text-subtle);
-  font-size: 12px;
+  font-size: var(--fs-micro);
 }
 
 @media (width < 900px) {

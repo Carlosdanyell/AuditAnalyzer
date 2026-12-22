@@ -44,6 +44,19 @@ export function DetailPane({ labelledBy, kind, actions, closeLabel, onClose, bod
     };
   }, []);
 
+  // A button that is disabled by its own click (Salvar) leaves the focus nowhere: Esc still closes the panel.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && document.activeElement === document.body) close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();

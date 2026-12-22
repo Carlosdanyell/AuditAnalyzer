@@ -8,7 +8,7 @@
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 
@@ -18,14 +18,14 @@
 
 .caption {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
 .subTitle {
   margin: 0 0 8px;
   font-family: var(--font);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -47,7 +47,7 @@
 
 .sideTitle {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
 }
 
 .hash {
@@ -55,7 +55,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
 }
 
@@ -70,7 +70,7 @@
   grid-template-columns: max-content 1fr;
   gap: 4px 16px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .facts dt {
@@ -98,7 +98,7 @@
 }
 
 .family dt {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
@@ -117,7 +117,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-micro);
 }
 
 .code[data-state='fail'] {
@@ -162,7 +162,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .samples li {
@@ -188,7 +188,7 @@
 }
 
 .drawerTitle {
-  font-size: 17px;
+  font-size: var(--fs-title);
   overflow-wrap: anywhere;
 }
 
@@ -197,11 +197,11 @@
   flex-wrap: wrap;
   gap: 6px 28px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .drawerFacts dt {
-  font-size: 12px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
 }
 
@@ -209,9 +209,15 @@
   margin: 0;
 }
 
+/* The totals close the column of the amounts above them. */
+.bridgeTotal dd {
+  text-align: right;
+}
+
 .parcel summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: calc(24px / var(--ui-zoom, 1));
   gap: 12px;
   cursor: pointer;
 }
@@ -235,29 +241,39 @@
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
-/* Justificativas: one card per account. */
+/* The justification at the bottom of the detail of an account. */
 .justify {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-  gap: 12px 20px;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
 }
 
-.justify textarea {
+.justifyText textarea {
   width: 100%;
-  min-height: 84px;
+  min-height: 60px;
+  max-height: 40vh;
   resize: vertical;
 }
 
 .justifyActions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 8px 14px;
+}
+
+.justifyNote {
+  flex: 1;
+  align-self: center;
+  min-width: 180px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 
 /* The filter that opened a table, in the toolbar of the tables. */
@@ -270,7 +286,7 @@
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
@@ -291,8 +307,7 @@
 }
 
 @media (width < 900px) {
-  .sides,
-  .justify {
+  .sides {
     grid-template-columns: 1fr;
   }
 

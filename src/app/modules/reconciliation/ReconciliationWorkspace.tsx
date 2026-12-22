@@ -1,16 +1,16 @@
 /**
- * Workspace of the Conciliador after the analysis (docs/REGRAS_CONCILIADOR.md, section 9; flow revisions of 25 and
- * 26/11/2026): Leitura, Visão geral (the findings by severity, then the accounts of the profile), Análise (the bar with
- * the Teste filter — the codes of finding — and the search; the tables Contas, Folha, Integração, Razão and Achados on
- * the whole screen; the account of a row in a side panel over the screen), Justificativas and Exportação (the
- * workpaper, with the justifications of the competence). The table, its filter, the side panel and the justifications
- * live here; the shell (App.tsx) owns the files, the processing and the view chosen.
+ * Workspace of the Conciliador after the analysis (docs/REGRAS_CONCILIADOR.md, section 9; by account since 21/12/2026):
+ * Leitura, Contas (the accounts of the profile, then the findings by severity), Tabelas (the bar with the Teste filter —
+ * the codes of finding — and the search; the tables Contas, Folha, Integração, Razão and Achados on the whole screen) and
+ * Exportação (the workpaper, with the justifications of the competence). The account of a row opens in a side panel over
+ * the screen, with the difference, the bridge and the justification together. The table, its filter, the side panel and
+ * the justifications live here; the shell (App.tsx) owns the files, the processing and the view chosen.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { Icon } from '../../../components/Icon';
 import ui from '../../../components/ui.module.css';
-import { formatInteger } from '../../../shared/format';
+import { count } from '../../../shared/format';
 import {
   RECONCILIATION_SEVERITY_LABELS,
   RECONCILIATION_TABLES,
@@ -27,7 +27,6 @@ import { ExportView, type ExportContent } from '../../views/ExportView';
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
 import { ConcAccountDialog } from './ConcAccountPanel';
-import { ConcJustificationsView } from './ConcJustificationsView';
 import { BlockingNotice, ConcPanelView } from './ConcPanelView';
 import { ConcReconciliationView } from './ConcReconciliationView';
 import { concAnalysisTests } from './analysisTests';
@@ -58,7 +57,7 @@ export function concExportContent(justificationCount: number, onOpenJustificatio
         <li>
           <Icon name="justify" size={16} />
           <span>
-            <strong>Justificativas:</strong> {formatInteger(justificationCount)} conta(s) com justificativa ou situação nesta competência; vão para o Resumo.{' '}
+            <strong>Justificativas:</strong> {count(justificationCount, 'conta', 'contas')} com justificativa ou situação nesta competência; vão para o Resumo.{' '}
             {justificationCount === 0 && (
               <button type="button" className={ui.link} onClick={onOpenJustifications}>
                 Escrever justificativas
@@ -149,9 +148,10 @@ export function ReconciliationWorkspace({ viewClassName, client, module, view, o
     const position = summary.findings.findIndex((x) => x.code === f.code && x.accountIndex === f.accountIndex && x.branch === f.branch && x.verba === f.verba && x.message === f.message);
     if (position >= 0) openTable('concLedger', { finding: position });
   };
+  const openedRow = opened === null ? undefined : summary?.accounts[opened];
   const dialog =
-    opened !== null ? (
-      <ConcAccountDialog client={client} index={opened} onClose={() => setOpened(null)} onLedger={(index) => openTable('concLedger', { account: index })} onFinding={onFinding} />
+    summary && openedRow ? (
+      <ConcAccountDialog client={client} row={openedRow} justification={{ period: summary.period, statuses: summary.workpaperStatuses, saved: justifications.get(reconciliationJustificationKey(summary.period, openedRow.account)) ?? null, loaded, onSave: saveJustification }} onClose={() => setOpened(null)} onLedger={(index) => openTable('concLedger', { account: index })} onFinding={onFinding} />
     ) : null;
 
   return (
@@ -164,10 +164,7 @@ export function ReconciliationWorkspace({ viewClassName, client, module, view, o
   );
 
   function content() {
-    if (summary && view === 'overview') return <ConcPanelView summary={summary} onOpenTable={openTable} onOpenAccount={setOpened} />;
-    if (summary && view === 'justifications') {
-      return <ConcJustificationsView summary={summary} justifications={justifications} loaded={loaded} onSave={saveJustification} onOpenAccount={setOpened} />;
-    }
+    if (summary && view === 'overview') return <ConcPanelView summary={summary} justifications={justifications} onOpenTable={openTable} onOpenAccount={setOpened} />;
     if (summary && view === 'analysis') {
       const conc = request.filter.conc ?? {};
       const selectedKey = request.table === 'concFindings' && conc.code ? conc.code : null;
@@ -189,7 +186,7 @@ export function ReconciliationWorkspace({ viewClassName, client, module, view, o
             tabs={RECONCILIATION_TABLES}
             originFilters={false}
             emptyHint="Ajuste a busca, o teste ou remova o filtro."
-            onRowClick={(_row, account) => account !== null && summary.accounts[account]?.status === 'analyzed' && setOpened(account)}
+            onRowClick={(_row, account) => account !== null && summary.accounts[account] !== undefined && summary.accounts[account]!.status !== 'notInLedger' && setOpened(account)}
             lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
             note={<TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />}
             toolbar={
@@ -216,7 +213,7 @@ export function ReconciliationWorkspace({ viewClassName, client, module, view, o
           scope={0}
           onScopeChange={() => {}}
           failures={reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed)}
-          content={concExportContent(items.length, () => onView('justifications'))}
+          content={concExportContent(items.length, () => onView('overview'))}
           unavailable={summary ? null : 'Análise sem resumo: não há o que exportar.'}
           extraOptions={{ conc: { justifications: items } }}
         />

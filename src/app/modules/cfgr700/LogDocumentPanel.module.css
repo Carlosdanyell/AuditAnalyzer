@@ -1,0 +1,96 @@
+/* Detail of a document of the log (LogDocumentPanel.tsx); tokens of global.css only. */
+
+.events {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.event:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.when {
+  padding-top: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.what,
+.eventHead,
+.changes {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.what,
+.changes {
+  flex-direction: column;
+}
+
+.what p {
+  margin: 0;
+}
+
+.eventHead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.changes div {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) minmax(0, 1fr);
+  gap: 2px 14px;
+}
+
+.changes dt {
+  color: var(--text-muted);
+}
+
+.changes dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.files {
+  font-size: var(--fs-small);
+}
+
+.lines td,
+.lines th {
+  padding: 5px 10px;
+}
+
+.left {
+  text-align: left !important;
+}
+
+.history {
+  min-width: 180px;
+  white-space: normal !important;
+}
+
+@media (width < 600px) {
+  .event {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

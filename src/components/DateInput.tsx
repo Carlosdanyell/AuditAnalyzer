@@ -1,25 +1,45 @@
 /**
- * A date field of a filter (30/11/2026). The browser's date field reports its value at every key once day, month and
- * year are filled, so while the year is typed digit by digit it reports "0002-03-15", "0020-03-15", "0202-03-15"... A
- * field bound straight to the filter turned those years into "no date" (outside the range the app reads) and erased
- * what was being typed, or snapped back to the previous date. This field keeps what is typed as a draft and hands over
- * only a complete date inside the range, or the empty field; when the filter changes from outside (a chip removed,
- * "Limpar"), the field follows it.
+ * A date field in dd/mm/aaaa whatever the language of the browser (21/12/2026; the native field follows the browser, and
+ * an English Chrome showed 09/01/2026 beside Brazilian dates). The slashes come by themselves; the calendar button opens
+ * the browser's calendar. While a date is typed it is a draft: only a complete date inside the range the app reads, or
+ * the emptied field, is handed over. When the filter changes from outside (a chip removed, "Limpar"), the field follows it.
  */
-import { useEffect, useState, type InputHTMLAttributes } from 'react';
-import { dayToInput, inputToDay } from '../shared/format';
+import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { INVALID_TIME, parseDate } from '../shared/dates';
+import { dayToInput, formatDay, inputToDay } from '../shared/format';
+import { Icon } from './Icon';
+import { cx } from './cx';
+import ui from './ui.module.css';
+import styles from './DateInput.module.css';
 
 /** What a change of the field hands over: a day, null when the field was emptied, undefined while it is incomplete. */
 export function dateDraftCommit(text: string): number | null | undefined {
   if (text === '') return null;
-  return inputToDay(text) ?? undefined;
+  const day = parseDate(text);
+  return day === INVALID_TIME ? undefined : day;
 }
 
-const textOf = (day: number | null | undefined) => (day === null || day === undefined ? '' : dayToInput(day));
+/**
+ * The typed text as dd/mm/aaaa: digits only, with the slashes in place; a slash typed after one digit completes it
+ * ("1/" is "01/"), and a pasted aaaa-mm-dd is turned round.
+ */
+export function maskDate(text: string): string {
+  const iso = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(text);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const padded = text.replace(/^(\d)\//, '0$1/').replace(/^(\d{2}\/)(\d)\//, '$10$2/');
+  const digits = padded.replace(/\D/g, '').slice(0, 8);
+  const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter((p) => p !== '');
+  // The slash just typed stays, so the next digit follows it.
+  const open = /\/\s*$/.test(padded) && (digits.length === 2 || digits.length === 4);
+  return parts.join('/') + (open ? '/' : '');
+}
+
+const textOf = (day: number | null | undefined) => (day === null || day === undefined ? '' : formatDay(day));
 
 export function DateInput({
   value,
   onCommit,
+  className,
   ...rest
 }: {
   value: number | null | undefined;
@@ -27,6 +47,7 @@ export function DateInput({
   onCommit: (day: number | null) => void;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'defaultValue'>) {
   const [text, setText] = useState(() => textOf(value));
+  const calendar = useRef<HTMLInputElement>(null);
   // The filter changed from outside: show it, unless the field already says the same (a draft of the same day).
   useEffect(() => {
     setText((current) => {
@@ -35,25 +56,48 @@ export function DateInput({
       return committed === external ? current : textOf(value);
     });
   }, [value]);
-  const draft = text !== '' && dateDraftCommit(text) === undefined;
+  const day = dateDraftCommit(text);
+  const change = (next: string) => {
+    setText(next);
+    const committed = dateDraftCommit(next);
+    if (committed !== undefined) onCommit(committed);
+  };
   return (
-    <input
-      {...rest}
-      type="date"
-      value={text}
-      aria-invalid={draft || undefined}
-      onChange={(e) => {
-        const next = e.target.value;
-        setText(next);
-        const day = dateDraftCommit(next);
-        if (day !== undefined) onCommit(day);
-      }}
-      onBlur={(e) => {
-        // Leaving the field with a date outside the range puts back the date of the filter.
-        if (dateDraftCommit(text) === undefined) setText(textOf(value));
-        rest.onBlur?.(e);
-      }}
-    />
+    <span className={styles.box}>
+      <input
+        {...rest}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="dd/mm/aaaa"
+        maxLength={10}
+        className={cx(ui.input, styles.input, className)}
+        value={text}
+        aria-invalid={day === undefined || undefined}
+        onChange={(e) => change(maskDate(e.target.value))}
+        onBlur={(e) => {
+          // Leaving the field with an incomplete date puts back the date of the filter.
+          if (day === undefined) setText(textOf(value));
+          rest.onBlur?.(e);
+        }}
+      />
+      {/* A shortcut for the mouse: with the keyboard the date is typed. */}
+      <button type="button" className={styles.open} tabIndex={-1} aria-hidden="true" title="Abrir o calendário" disabled={rest.disabled} onClick={() => calendar.current?.showPicker()}>
+        <Icon name="calendar" size={15} />
+      </button>
+      <input
+        ref={calendar}
+        type="date"
+        className={styles.calendar}
+        tabIndex={-1}
+        aria-hidden="true"
+        value={typeof day === 'number' ? dayToInput(day) : ''}
+        onChange={(e) => {
+          const chosen = inputToDay(e.target.value);
+          change(chosen === null ? '' : formatDay(chosen));
+        }}
+      />
+    </span>
   );
 }
 

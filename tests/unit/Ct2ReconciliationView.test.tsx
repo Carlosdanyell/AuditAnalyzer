@@ -22,7 +22,7 @@ describe('CT2 reconciliation screen', () => {
     expect(html).not.toContain('Prévia');
     // A module in preview still gets its notice on the reconciliation.
     expect(await render([{ name: 'a.xlsx', blob: ct2Blob(fileA()) }], undefined, 'Prévia: em conferência.')).toContain('Prévia: em conferência.');
-    expect(html).toContain('1 verificação(ões) bloqueante(s) falhou(aram)');
+    expect(html).toContain('1 verificação bloqueante falhou');
     expect(html).toContain('Reconciliação de linhas — aba “SCACKST0.XML”');
     expect(html).toMatch(/\(=\) Linhas de detalhe<\/th><td>10 <span[^>]*>confere/);
     expect(html).toContain('Chave do documento incompleta');
@@ -72,7 +72,7 @@ describe('CT2 reconciliation screen', () => {
     expect(clean).toContain('Ver detalhes');
     expect(clean).toContain('Reconciliação de linhas');
     const failing = await render([{ name: 'a.xlsx', blob: ct2Blob(fileA()) }], { holidays: new Set() });
-    expect(failing).toContain('bloqueante(s) falhou(aram)');
+    expect(failing).toContain('1 verificação bloqueante falhou');
     expect(failing).not.toContain('Ver detalhes');
   });
 
@@ -82,7 +82,7 @@ describe('CT2 reconciliation screen', () => {
       { name: 'ct2.xlsx', blob: ct2Blob({ rows: CHART_ROWS }) },
       { name: 'plano.xlsx', blob: chart },
     ], { holidays: new Set() });
-    expect(html).toMatch(/Plano de contas<\/dt><dd>10 conta\(s\)<\/dd>/);
+    expect(html).toMatch(/Plano de contas<\/dt><dd>10 contas<\/dd>/);
     expect(html).toContain('Plano de contas — plano.xlsx');
     expect(html).toContain('marcas a conferir');
     expect(html).toContain('Contas — aba “Plano de Contas”');

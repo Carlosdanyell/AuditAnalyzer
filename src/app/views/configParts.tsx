@@ -15,6 +15,14 @@ export function shown(v: unknown): string {
   return typeof v === 'string' ? v : JSON.stringify(v);
 }
 
+/** Tells the shell whether the draft on screen has something not saved (nothing, once the screen is left). */
+export function useUnsaved(dirty: boolean, onDirty: (dirty: boolean) => void) {
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+}
+
 export function Section({ title, icon, open, children }: { title: string; icon: IconName; open?: boolean; children: ReactNode }) {
   return (
     <details className={styles.section} open={open}>

@@ -141,6 +141,17 @@ export async function analyze(page: Page, paths: string[]): Promise<void> {
   await expect(page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name: 'Visão geral', exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
+/** The count of a table in words, from the number as written ("1.050" → "1.050 linhas"). */
+export const rowsOf = (count: string): string => `${count} ${count === '1' ? 'linha' : 'linhas'}`;
+
+/** Answers the confirmation of an action that discards something (ConfirmDialog.tsx). */
+export async function confirmDialog(page: Page, title: string, button: string): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: title });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: button, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 export async function openView(page: Page, name: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Visões' }).getByRole('button', { name, exact: true }).click();
 }

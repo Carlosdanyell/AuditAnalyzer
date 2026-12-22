@@ -4,7 +4,8 @@
  * importer keeps working; the types shared by every module stay there.
  */
 import type { OperationKey } from '../../config/schema';
-import type { Alert, CheckResult, EntryIntegrity, Period, Stage } from '../protocol';
+import type { AdvancedFilter } from '../advancedFilter';
+import type { Alert, Cell, CheckResult, EntryIntegrity, Period, Stage } from '../protocol';
 import type { ExceptionId, InformativeId, MarkId, Phase } from '../segregation';
 
 /** Processing stages of the CFGR700 module shown in the UI (docs/ARQUITETURA.md, section 4). */
@@ -60,7 +61,59 @@ export interface TableFilter {
   exception?: ExceptionId | 'any';
   informative?: InformativeId;
   mark?: MarkId;
+  /** The advanced filter of the table (conditions on any of its columns; a moment counts by its day). */
+  advanced?: AdvancedFilter;
 }
+
+// ── Detail of a document (side panel of the Análise) ──
+
+/** Lines and history entries sent with the detail of a document; the tables have all of them. */
+export const LOG_DETAIL_LIMIT = 500;
+
+export interface LogDocumentEvent {
+  /** Seconds; null when the log brought an unreadable moment. */
+  time: number | null;
+  operation: OperationKey | null;
+  /** Alterations: an effective one, or why it is discarded (section 5). */
+  kind: 'effective' | 'activation' | 'stamp' | null;
+  user: string;
+  /** Lines of the document in the event, in the order of the document. */
+  lines: string[];
+  files: string[];
+  /** Fields changed (alterations), without the noise fields. */
+  changes: { field: string; label: string; before: string; after: string }[];
+}
+
+export interface LogDocumentDetail {
+  /** Index of the document in the scope. */
+  index: number;
+  key: string;
+  keyParts: { label: string; value: string }[];
+  origin: 'manual' | 'automatic' | 'mixed';
+  base: 'complete' | 'partial';
+  excluded: 'no' | 'total' | 'partial';
+  unbalanced: 'yes' | 'no' | 'not-evaluable';
+  history: string;
+  recorded: { debitCents: number; creditCents: number };
+  current: { debitCents: number; creditCents: number };
+  totalLines: number;
+  lines: {
+    recno: number;
+    line: string;
+    nature: string;
+    lineType: 'accounting' | 'complement' | 'undefined';
+    debitCents: number | null;
+    creditCents: number | null;
+    history: string;
+    deleted: boolean;
+    changes: number;
+  }[];
+  totalEvents: number;
+  events: LogDocumentEvent[];
+  /** The row of the document in each list of the Justificativas, by column id; null when it is not in the list. */
+  justifications: { deletion: Record<string, Cell> | null; change: Record<string, Cell> | null };
+}
+
 // ── Panel (docs/REGRAS_CFGR700.md, section 8) ──
 
 export interface OriginCell {

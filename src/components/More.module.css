@@ -1,7 +1,7 @@
 /* A long explanation collapsed behind "Saiba mais". */
 
 .more {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
 }
 

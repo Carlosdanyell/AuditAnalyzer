@@ -15,7 +15,7 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   transition: border-color 140ms var(--ease);
@@ -72,7 +72,7 @@
 
 .title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
 }
 
 .params {
@@ -85,7 +85,7 @@
   margin: 0;
   padding-left: 18px;
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .actions {
@@ -101,11 +101,11 @@
 
 .errorText {
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 /* A phone: the panel rises from the bottom of the screen. */
-@media (max-width: 700px) {
+@media (width < 900px) {
   .panel {
     position: fixed;
     top: auto;

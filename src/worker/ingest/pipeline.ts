@@ -590,7 +590,7 @@ function buildChecks(
                 return `${s.label}: ${s.segregation.exceptionEvents} movimentação(ões) fora do esperado — ${parts.join(', ')}`;
               })
               .join('; ') +
-            `. O esperado é incluir em saldo ${from}, efetivar (${transition}) e corrigir só por estorno. Veja a lista no Painel, modo Segregado.`,
+            `. O esperado é incluir em saldo ${from}, efetivar (${transition}) e corrigir só por estorno. Veja a lista na Visão geral, modo Segregado.`,
     },
     {
       id: 'zip-integrity',

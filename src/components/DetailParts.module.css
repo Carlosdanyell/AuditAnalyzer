@@ -11,13 +11,13 @@
 .kicker {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
 .title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-title);
   overflow-wrap: anywhere;
 }
 
@@ -36,7 +36,7 @@
   gap: 14px;
 }
 
-@media (max-width: 760px) {
+@media (width < 900px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -71,7 +71,7 @@
   gap: 7px;
   margin: 0;
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--text-muted);
@@ -83,7 +83,7 @@
   grid-template-columns: minmax(110px, max-content) 1fr;
   gap: 6px 16px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .fact {
@@ -102,7 +102,7 @@
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .toneError {
@@ -131,7 +131,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .issues li[data-tone='warn'] {
@@ -152,7 +152,7 @@
 
 .issueWhere {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -175,13 +175,13 @@ button.issueWhere {
 }
 
 .counters dt {
-  font-size: 12px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
 }
 
 .counters dd {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-title);
   font-weight: 500;
 }

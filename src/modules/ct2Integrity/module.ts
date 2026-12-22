@@ -49,7 +49,13 @@ export const ct2IntegrityModule: AvailableModule<Ct2IntegrityConfig> = {
   // The XML the system writes is read as it comes (docs/REGRAS_CT2_INTEGRIDADE.md, section 2.1), or inside a .zip.
   accepts: { extensions: ['.xlsx', '.xml', '.zip'], maxFiles: 255 },
   helpAnchor: 'ct2',
-  features: { overview: true, analysis: true, justifications: false, export: true },
+  views: [
+    { id: 'reading', label: 'Leitura', icon: 'reconciliation', description: 'Integridade dos arquivos, reconciliação de linhas e verificações' },
+    { id: 'overview', label: 'Visão geral', icon: 'panel', description: 'Resultado dos testes e composição da extração', wide: true },
+    { id: 'analysis', label: 'Análise', icon: 'flag', description: 'Os testes e as tabelas: escolha um teste, filtre e abra o documento de uma linha', wide: true },
+    { id: 'export', label: 'Exportação', icon: 'download', description: 'Papel de trabalho em Excel, gerado neste computador' },
+  ],
+  landing: 'overview',
   config: { defaults: ct2DefaultConfig, read: readCt2Config, saved: true },
   // A sheet whose first rows hold every mandatory title (the reading rule of section 2), or the chart of accounts,
   // which is loaded with the extraction.

@@ -91,12 +91,12 @@
 .title {
   font-family: var(--font-display);
   font-weight: 650;
-  font-size: 17px;
+  font-size: var(--fs-title);
 }
 
 .hint {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .link {
@@ -121,7 +121,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-subtle);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
@@ -139,5 +139,5 @@
   gap: 8px;
   margin: 10px 0 0;
   color: var(--error);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }

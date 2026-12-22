@@ -11,11 +11,13 @@ import type {
   TableFilter,
   TableId,
 } from '../../shared/protocol';
+import { ScrollBox } from '../../components/ScrollBox';
 import { DateInput } from '../../components/DateInput';
-import { formatCents, formatDay, formatInteger, inputToDay, weekdayName } from '../../shared/format';
+import { count, formatCents, formatDay, formatInteger, weekdayName } from '../../shared/format';
 import { PHASES, SEGREGATION_PT, balanceText, type Phase } from '../../shared/segregation';
 import type { WorkerClient } from '../workerClient';
-import { ResultLevels } from '../../components/AnalysisResult';
+import { HolidaysEditor } from './HolidaysEditor';
+import { ResultHighlights, ResultLevels, type ResultHighlight } from '../../components/AnalysisResult';
 import { Icon, type IconName } from '../../components/Icon';
 import { cfgr700AnalysisTests } from '../modules/cfgr700/analysisTests';
 import { cx } from '../../components/cx';
@@ -100,14 +102,52 @@ export function PeriodFields({ data, onPeriod, bar = false }: { data: Pick<Panel
   );
 }
 
+const UNBALANCED = 'signal:unbalancedDocuments';
+
+const highlight = (key: string, label: string, value: number, tone: 'error' | 'warning', description: string, open: () => void): ResultHighlight => ({
+  key,
+  label,
+  value: formatInteger(value),
+  tone: value > 0 ? tone : undefined,
+  description,
+  name: `${label}: ${count(value, 'documento', 'documentos')}`,
+  onOpen: value > 0 ? open : null,
+});
+
 /**
  * The result of the analysis of the period (second flow revision of 26/11/2026), first after the period: the flags that
- * need action and the exceptions of the posted phase (Alerta), the other flags and the segregated results (Informativo,
- * folded). A flag with a table opens the Análise with exactly its rows; the others show their text.
+ * need action (the unbalanced documents and the pending justifications large, each opening its list) and the exceptions
+ * of the posted phase (Alerta), the other flags and the segregated results (Informativo, folded). A flag with a table opens the Análise with exactly its rows; the others show their text.
  */
-function Result({ data, range, balanceType, onOpenTable }: { data: PanelData; range: string; balanceType: BalanceType; onOpenTable: OpenTable }) {
+function Result({
+  data,
+  range,
+  balanceType,
+  onOpenTable,
+  onOpenJustifications,
+}: {
+  data: PanelData;
+  range: string;
+  balanceType: BalanceType;
+  onOpenTable: OpenTable;
+  onOpenJustifications: OpenTable;
+}) {
   const tests = cfgr700AnalysisTests(data, balanceType);
   const found = tests.filter((t) => t.count > 0).length;
+  // The three figures of the highlight, each the total of the list it opens (the tests below keep the others).
+  const unbalanced = tests.find((t) => t.key === UNBALANCED);
+  const highlights: ResultHighlight[] = [
+    ...(unbalanced?.request
+      ? [highlight(unbalanced.key, unbalanced.label, unbalanced.count, 'error', unbalanced.description, () => onOpenTable(unbalanced.request!.table, unbalanced.request!.filter))]
+      : []),
+    highlight('deleted', 'Exclusões sem justificativa', data.coverage.deleted.pending, 'warning', 'Documentos excluídos no período ainda sem justificativa.', () =>
+      onOpenJustifications('deletionJustifications', { category: 'deleted', period: data.period, status: 'pending' }),
+    ),
+    highlight('changed', 'Alterações sem justificativa', data.coverage.changed.pending, 'warning', 'Documentos alterados no período ainda sem justificativa.', () =>
+      onOpenJustifications('changeJustifications', { category: 'changed', period: data.period, status: 'pending' }),
+    ),
+  ];
+  const others = tests.filter((t) => t.key !== UNBALANCED);
   return (
     <section className={cx(ui.card, styles.result)} aria-labelledby="cfgr700-result">
       <div className={ui.cardHead}>
@@ -124,8 +164,9 @@ function Result({ data, range, balanceType, onOpenTable }: { data: PanelData; ra
           {formatInteger(found)} com ocorrência · {formatInteger(tests.length - found)} sem ocorrência
         </span>
       </div>
+      <ResultHighlights label="O que ver primeiro" items={highlights} />
       <ResultLevels
-        items={tests.map((t) => ({ ...t, onOpen: t.request ? () => onOpenTable(t.request!.table, t.request!.filter) : null }))}
+        items={others.map((t) => ({ ...t, onOpen: t.request ? () => onOpenTable(t.request!.table, t.request!.filter) : null }))}
         empty="Nenhuma sinalização que exija ação e nenhuma exceção da fase postada no período."
       />
     </section>
@@ -282,7 +323,7 @@ export function PanelView({
         <Settings data={data} onChange={changeSettings} />
       </section>
 
-      <Result data={data} range={range} balanceType={balanceType} onOpenTable={onOpenTable} />
+      <Result data={data} range={range} balanceType={balanceType} onOpenTable={onOpenTable} onOpenJustifications={onOpenJustifications} />
 
       {mode === 'segregated' ? (
         <Segregated data={data} range={range} table={table} balanceType={balanceType} onOpenTable={onOpenTable} />
@@ -298,11 +339,13 @@ export function PanelView({
             Clique num número para abrir a tabela
           </span>
         </div>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={cx(ui.table, styles.matrix)}>
             <thead>
               <tr>
-                <th rowSpan={2} />
+                <th rowSpan={2}>
+              <span className={ui.srOnly}>Categoria</span>
+            </th>
                 <th colSpan={3} className={styles.group}>
                   Manual
                 </th>
@@ -349,7 +392,7 @@ export function PanelView({
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <p className={ui.note}>
           Documentos são contados no período do primeiro evento; alterações, pela data de cada arquivo.
         </p>
@@ -438,11 +481,11 @@ function IdentificationNote({
       </span>
       <div className={styles.hintBody}>
         <p>
-          <strong>{n(hint.records)} registro(s) alterado(s) no período sem documento identificado.</strong> {why}
+          <strong>{count(hint.records, 'registro alterado', 'registros alterados')} no período sem documento identificado.</strong> {why}
         </p>
         {rec && rec.records > 0 && (
           <p>
-            {n(rec.records)} deles ({n(rec.documents)} documento(s)) são identificados no escopo Consolidado, porque a inclusão está em outro
+            {n(rec.records)} deles ({count(rec.documents, 'documento', 'documentos')}) são identificados no escopo Consolidado, porque a inclusão está em outro
             arquivo carregado.
           </p>
         )}
@@ -513,11 +556,13 @@ function Comparison({ data }: { data: PanelData }) {
     ['Log completo', data.full],
   ];
   return (
-    <div className={ui.scroll}>
+    <ScrollBox>
       <table className={cx(ui.table, styles.matrix)}>
         <thead>
           <tr>
-            <th rowSpan={2} />
+            <th rowSpan={2}>
+              <span className={ui.srOnly}>Categoria</span>
+            </th>
             {cols.map(([label]) => (
               <th key={label} colSpan={3} className={styles.group}>
                 {label}
@@ -549,7 +594,7 @@ function Comparison({ data }: { data: PanelData }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -561,11 +606,13 @@ function Composition({ data }: { data: PanelData }) {
     ...(unreadable ? ([['Data contábil ilegível', 'unreadableDate']] as [string, 'unreadableDate'][]) : []),
   ];
   return (
-    <div className={ui.scroll}>
+    <ScrollBox>
       <table className={cx(ui.table, styles.matrix)}>
         <thead>
           <tr>
-            <th rowSpan={2} />
+            <th rowSpan={2}>
+              <span className={ui.srOnly}>Categoria</span>
+            </th>
             {buckets.map(([label]) => (
               <th key={label} colSpan={3} className={styles.group}>
                 {label}
@@ -602,7 +649,7 @@ function Composition({ data }: { data: PanelData }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -737,7 +784,7 @@ function Daily({ data }: { data: PanelData }) {
           <Icon name="table" size={15} />
           Ver como tabela
         </summary>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={cx(ui.table, styles.dailyTable)}>
             <thead>
               <tr>
@@ -765,7 +812,7 @@ function Daily({ data }: { data: PanelData }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <p className={ui.note}>Linhas destacadas: dias dentro do período selecionado.</p>
       </details>
     </div>
@@ -774,7 +821,6 @@ function Daily({ data }: { data: PanelData }) {
 
 function Settings({ data, onChange }: { data: PanelData; onChange: (s: PanelSettings) => Promise<boolean> }) {
   const [label, setLabel] = useState('');
-  const [holiday, setHoliday] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const { periodPresets, holidays } = data.settings;
 
@@ -787,7 +833,7 @@ function Settings({ data, onChange }: { data: PanelData; onChange: (s: PanelSett
     <details className={styles.settings}>
       <summary>
         <Icon name="chevronRight" size={15} />
-        Atalhos e feriados ({periodPresets.length} atalho(s), {holidays.length} feriado(s))
+        Atalhos e feriados ({count(periodPresets.length, 'atalho', 'atalhos')}, {count(holidays.length, 'feriado', 'feriados')})
       </summary>
       <div className={styles.settingsBody}>
         <div>
@@ -841,40 +887,9 @@ function Settings({ data, onChange }: { data: PanelData; onChange: (s: PanelSett
           <h3>
             <Icon name="flag" size={15} /> Feriados
           </h3>
-          <form
-            className={styles.inline}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const day = inputToDay(holiday);
-              if (day === null) return;
-              void save({ periodPresets, holidays: [...holidays, formatDay(day)] }, 'Feriado salvo neste computador.');
-              setHoliday('');
-            }}
-          >
-            <input className={ui.input} type="date" value={holiday} onChange={(e) => setHoliday(e.target.value)} aria-label="Data do feriado" />
-            <button type="submit" className={cx(ui.btn, ui.secondary, ui.sm)} disabled={inputToDay(holiday) === null}>
-              Adicionar feriado
-            </button>
-          </form>
-          {holidays.length > 0 && (
-            <ul className={styles.items}>
-              {holidays.map((h) => (
-                <li key={h}>
-                  <span>{h}</span>
-                  <button
-                    type="button"
-                    className={cx(ui.btn, ui.ghost, ui.sm, styles.removeItem)}
-                    aria-label={`Remover o feriado ${h}`}
-                    onClick={() => void save({ periodPresets, holidays: holidays.filter((x) => x !== h) }, 'Feriado removido.')}
-                  >
-                    Remover
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <HolidaysEditor holidays={holidays} onChange={(next) => onChange({ periodPresets, holidays: next })} />
           <p className={ui.note}>
-            Feriados não contam como dias úteis nas sinalizações. Nos alertas de cobertura da reconciliação, passam a valer na próxima
+            Valem para todas as análises, como na aba Geral da Configuração. Nos alertas de cobertura da reconciliação, passam a valer na próxima
             análise.
           </p>
         </div>
@@ -925,7 +940,7 @@ function Coverage({ data, onOpen }: { data: PanelData; onOpen: OpenTable }) {
                     <span className={styles.dot} style={{ background: color }} aria-hidden="true" />
                     {label}
                   </strong>
-                  Cobertura: {c.total === 0 ? 'sem documentos no período' : `${n(c.justified)} de ${n(c.total)} justificado(s)`}
+                  Cobertura: {c.total === 0 ? 'sem documentos no período' : `${n(c.justified)} de ${count(c.total, 'justificado', 'justificados')}`}
                 </span>
               </div>
               <dl className={styles.coverageStats}>
@@ -996,11 +1011,13 @@ function Segregated({
             Clique num número para abrir a tabela
           </span>
         </div>
-        <div className={ui.scroll}>
+        <ScrollBox>
           <table className={cx(ui.table, styles.matrix)} aria-label="Categorias por fase">
             <thead>
               <tr>
-                <th rowSpan={2} />
+                <th rowSpan={2}>
+              <span className={ui.srOnly}>Categoria</span>
+            </th>
                 <th colSpan={3} className={styles.group}>
                   Manual
                 </th>
@@ -1062,7 +1079,7 @@ function Segregated({
               );
             })}
           </table>
-        </div>
+        </ScrollBox>
         <p className={ui.note}>
           Cada lançamento e cada documento da categoria fica numa única fase: a de maior precedência entre os eventos que o colocam na
           categoria ({posted} &gt; outro tipo de saldo &gt; efetivação &gt; não determinado &gt; pré-lançamento). A soma das fases é igual ao
@@ -1076,15 +1093,17 @@ function Segregated({
             <div>
               <h2 className={ui.cardTitle}>Eventos por fase e operação</h2>
               <p className={ui.sub}>
-                {range} · {n(eventTotal)} evento(s)
+                {range} · {count(eventTotal, 'evento', 'eventos')}
               </p>
             </div>
           </div>
-          <div className={ui.scroll}>
+          <ScrollBox>
             <table className={cx(ui.table, styles.matrix)} aria-label="Eventos por fase e operação">
               <thead>
                 <tr>
-                  <th />
+                  <th>
+                    <span className={ui.srOnly}>Fase</span>
+                  </th>
                   {OPERATIONS.map(([, label]) => (
                     <th key={label}>{label}</th>
                   ))}
@@ -1112,7 +1131,7 @@ function Segregated({
                 </tr>
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
         </section>
 
         <section className={ui.card}>
@@ -1146,7 +1165,7 @@ function Segregated({
           </span>
           <div className={styles.hintBody}>
             <p>
-              <strong>{n(undetermined)} evento(s) do período com tipo de saldo não determinado.</strong> O registro foi lançado antes do período
+              <strong>{count(undetermined, 'evento', 'eventos')} do período com tipo de saldo não determinado.</strong> O registro foi lançado antes do período
               carregado, a alteração não traz o {balanceType.field} e não há efetivação posterior: o tipo de
               saldo não é presumido.
             </p>

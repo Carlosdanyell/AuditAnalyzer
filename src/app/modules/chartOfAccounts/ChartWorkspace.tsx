@@ -1,18 +1,13 @@
 /**
- * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7), with the views of
- * the platform as the CT2 and the Conciliador (flow revision of 25/11/2026): Leitura (the reading and its validations),
- * Visão geral (key figures, accounts by level and by SPED nature, largest groups) and Análise (the validations as the
- * Teste filter and the complete filters of the accounts over the tables Plano de contas, Vínculos CVD and Ocorrências),
- * and the side panel of an account. The workbook is downloaded from the Leitura, the Visão geral and the bar of the
- * Análise by a button, whenever the user wants; no parameters and no Exportação view (a conversion and formatting of
- * the file).
- * A blocking error leaves the button out. Nothing of the analysis is kept on this computer.
+ * Workspace of the Plano de contas after the analysis (docs/REGRAS_PLANO_DE_CONTAS.md, section 7): a conversion of one
+ * file, so two views (21/12/2026) — Resultado (the validation, then the totals) and Contas (the filters of the accounts
+ * and the validations over the tables, with the side panel of an account). The workbook is downloaded by the button at
+ * the top of every view (ChartDownload), absent with a blocking error. Nothing of the analysis is kept on this computer.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { formatBytes, formatInteger } from '../../../shared/format';
 import {
   CHART_ACCOUNT_FILTERS,
   CHART_TABLES,
@@ -22,8 +17,6 @@ import {
   type ChartTableFilter,
   type ChartTableId,
 } from '../../../shared/modules/chartOfAccounts';
-import { downloadBlob } from '../../download';
-import type { WorkerClient } from '../../workerClient';
 import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import { useAdvancedFilters } from '../../useAdvancedFilters';
@@ -33,88 +26,6 @@ import { ChartFilterBar } from './ChartFilterBar';
 import { chartAnalysisTests } from './analysisTests';
 import { ChartPanelView } from './ChartPanelView';
 import { ChartReadingView } from './ChartReadingView';
-import styles from './ChartScreens.module.css';
-
-type Download = { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; fileName: string; size: number } | { kind: 'error'; message: string };
-
-const nowText = () => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(Date.now()).replace(', ', ' ');
-
-/** The download of the workbook (generated again at each click, in well under a second), shared by the card and the button. */
-function useWorkbookDownload(client: WorkerClient, analysisId: number) {
-  const [download, setDownload] = useState<Download>({ kind: 'idle' });
-  useEffect(() => setDownload({ kind: 'idle' }), [analysisId]);
-  async function run() {
-    setDownload({ kind: 'running' });
-    try {
-      const answer = await client.query({ type: 'export', options: { scope: 0, language: 'pt', confirmFailures: false, generatedAt: nowText() } });
-      if (answer.type === 'exportBlocked') {
-        setDownload({ kind: 'error', message: 'há erro bloqueante no arquivo.' });
-        return;
-      }
-      downloadBlob(answer.blob, answer.fileName);
-      setDownload({ kind: 'done', fileName: answer.fileName, size: answer.blob.size });
-    } catch (e) {
-      setDownload({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
-    }
-  }
-  return { download, run: () => void run() };
-}
-
-/** The card with the button that downloads the workbook (Leitura and Visão geral). */
-function WorkbookCard({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
-  const { download, run } = useWorkbookDownload(client, analysisId);
-  return (
-    <section className={ui.card} aria-labelledby="chart-download">
-      <div className={styles.download}>
-        <span className={styles.downloadIcon} aria-hidden="true">
-          <Icon name="sheet" size={24} />
-        </span>
-        <div className={styles.downloadText}>
-          <h2 id="chart-download" className={ui.cardTitle}>
-            Planilha Doc-01-Plano de Contas
-          </h2>
-          {download.kind === 'done' ? (
-            <p className={ui.sub} role="status">
-              Baixada: <strong>{download.fileName}</strong> ({formatBytes(download.size)}). Se o navegador perguntar onde salvar, escolha a pasta.
-            </p>
-          ) : download.kind === 'error' ? (
-            <p className={styles.fieldError} role="alert">
-              Não foi possível gerar a planilha: {download.message}
-            </p>
-          ) : (
-            <p className={ui.sub}>Pronta para baixar: o plano com a hierarquia agrupada por nível e a aba Integridade. Gerada neste computador.</p>
-          )}
-        </div>
-        <button type="button" className={cx(ui.btn, ui.primary)} onClick={run} disabled={download.kind === 'running'}>
-          {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name="download" size={16} />}
-          {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixar novamente' : 'Baixar planilha'}
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/** The compact button of the bar of the Análise; the result goes to its title and to a screen reader. */
-function DownloadButton({ client, analysisId }: { client: WorkerClient; analysisId: number }) {
-  const { download, run } = useWorkbookDownload(client, analysisId);
-  const title =
-    download.kind === 'done'
-      ? `Baixada: ${download.fileName} (${formatBytes(download.size)})`
-      : download.kind === 'error'
-        ? `Não foi possível gerar a planilha: ${download.message}`
-        : 'Baixar a planilha Doc-01-Plano de Contas (com a aba Integridade)';
-  return (
-    <>
-      <button type="button" className={cx(ui.btn, ui.primary, ui.sm)} onClick={run} disabled={download.kind === 'running'} title={title}>
-        {download.kind === 'running' ? <span className={ui.spinner} /> : <Icon name={download.kind === 'done' ? 'check' : 'download'} size={15} />}
-        {download.kind === 'running' ? 'Gerando…' : download.kind === 'done' ? 'Baixada' : 'Baixar planilha'}
-      </button>
-      <span className={ui.srOnly} role="status">
-        {download.kind === 'done' || download.kind === 'error' ? title : ''}
-      </span>
-    </>
-  );
-}
 
 export function ChartWorkspace({
   viewClassName,
@@ -153,7 +64,6 @@ export function ChartWorkspace({
   if (!isChartReconciliation(anyReconciliation)) return null;
   const reconciliation = anyReconciliation;
   const blocking = reconciliation.checks.some((c) => c.severity === 'error' && !c.passed);
-  const card = blocking || !summary ? null : <WorkbookCard client={client} analysisId={analysisId} />;
 
   return (
     <>
@@ -172,14 +82,6 @@ export function ChartWorkspace({
   );
 
   function content() {
-    if (summary && view === 'overview') {
-      return (
-        <div className={cx(styles.view, ui.stagger)}>
-          {card}
-          <ChartPanelView summary={summary} onOpenTable={(t, f) => openTable(t, f)} onOpenAccount={setOpened} />
-        </div>
-      );
-    }
     if (view === 'analysis') {
       const own = request.filter.chart ?? {};
       // The code chosen in the Teste filter is shown by the filter itself; the bar names the filters of the accounts.
@@ -234,7 +136,6 @@ export function ChartWorkspace({
                   return { ...before, filter: text.trim() ? { ...rest, search: text } : rest };
                 }),
             }}
-            tools={blocking || !summary ? null : <DownloadButton client={client} analysisId={analysisId} />}
           />
           <TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />
           <TablesView
@@ -265,16 +166,9 @@ export function ChartWorkspace({
       );
     }
     return (
-      <>
-        <ChartReadingView data={reconciliation} preview={module.preview} workbook={card} />
-        {view !== 'reading' && !summary && <p className={ui.muted}>Análise sem resumo.</p>}
-        {blocking && (
-          <p className={ui.muted}>
-            {formatInteger(reconciliation.issues.filter((i) => i.severity === 'error').reduce((s, i) => s + i.count, 0))} ocorrência(s) de erro bloqueante: veja
-            a Análise.
-          </p>
-        )}
-      </>
+      <ChartReadingView data={reconciliation} preview={module.preview} onOpenCode={(code) => openTable('chartIssues', { code })}>
+        {summary ? <ChartPanelView summary={summary} onOpenTable={(t, f) => openTable(t, f)} onOpenAccount={setOpened} /> : <p className={ui.muted}>Arquivo sem contas a mostrar.</p>}
+      </ChartReadingView>
     );
   }
 }

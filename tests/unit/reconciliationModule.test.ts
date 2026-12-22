@@ -17,12 +17,12 @@ function profiled(): ReconciliationConfig {
 }
 
 describe('descriptor of the Conciliador', () => {
-  it('is registered, out of preview (12/12/2026), with every view and its own help section', () => {
+  it('is registered, out of preview (12/12/2026), with its views by account and its own help section', () => {
     expect(getModule('reconciliation')).toBe(reconciliationModule);
     const m = reconciliationModule;
     expect(m).toMatchObject({ status: 'available', id: 'reconciliation', title: 'Conciliador', shortTitle: 'CONC', helpAnchor: 'reconciliation', icon: 'reconcile' });
     expect(m.preview).toBeNull();
-    expect(m.features).toEqual({ overview: true, analysis: true, justifications: true, export: true });
+    expect(m.views.map((v) => v.label)).toEqual(['Leitura', 'Contas', 'Tabelas', 'Exportação']);
     expect(m.highlights.length).toBeGreaterThanOrEqual(2);
     expect(m.highlights.length).toBeLessThanOrEqual(3);
     expect(m.config.saved).toBe(true);
