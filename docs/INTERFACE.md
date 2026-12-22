@@ -66,7 +66,8 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    nunca impede de analisar. **"Nova análise"** (topo) mantém a ferramenta e os arquivos.
    **Marca:** a logo é o "tique de auditoria" (linhas do razão e o tique vermelho de item conferido): no trilho, sem o
    ladrilho, acima do nome; no favicon (`public/favicon.svg`), sobre o ladrilho azul-marinho. Vale para a plataforma
-   inteira; uma ferramenta nova não traz marca própria.
+   inteira; uma ferramenta nova não traz marca própria. No Excel exportado: logo e nome só no topo da aba de resumo, e
+   ferramenta, versão e página no rodapé de impressão (`src/worker/export/brand.ts`); nas abas de dados, sem logo.
    **Estrutura (console):** trilho azul-marinho estreito à esquerda, com ícone e rótulo curto em cada item:
    Ferramentas, a ferramenta aberta (código e situação) e as visões que ela declara, na ordem dela
    (`views` do descritor) —, e no pé Configuração, Ajuda e

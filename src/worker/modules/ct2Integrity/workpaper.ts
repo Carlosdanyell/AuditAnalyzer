@@ -5,6 +5,7 @@
  * (E1), the defined names of the Criterios tab and, for C1-C5, the chart of accounts the engine used (PlanoContas, by
  * MATCH and INDEX). Streamed by the XLSX writer; the same input gives the same bytes.
  */
+import { brandFooter, brandLogo } from '../../export/brand';
 import { CT2_CHART_FLAGS, CT2_CHART_TESTS, CT2_ENTITY_PAIRS, CT2_FIELDS, CT2_TESTS, type Ct2ChartFlag, type Ct2Field, type Ct2IntegrityConfig, type Ct2TestCode } from '../../../config/ct2IntegritySchema';
 import { INVALID_TIME, dateParts, formatDay } from '../../../shared/dates';
 import { CT2_BASE_SHEET_ROWS, CT2_MAX_EXPORT_ROWS, CT2_ORIGINS, CT2_TEST_INFO, findingGroup, type Ct2Level } from '../../../shared/modules/ct2Integrity';
@@ -179,7 +180,7 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
     }
     return lo;
   };
-  const w = new XlsxWriter();
+  const w = new XlsxWriter({ footer: brandFooter(language === 'pt' ? 'Integridade da CT2' : 'CT2 integrity', input.appVersion, language) });
   const T = createTheme(w.styles);
   const inputMoney = w.styles.style({ fill: COLORS.inputFill, font: { bold: true, size: 11, color: COLORS.inputFont }, border: 'box', borderColor: COLORS.inputBorder, numFmt: '#,##0.00', align: { h: 'center', v: 'center' } });
   const TOTAL_STEPS = 9;
@@ -449,11 +450,13 @@ export async function buildCt2Workpaper(input: Ct2WorkpaperInput, onProgress: (s
 
   // ════════ Resumo ════════
   {
+    const widths = [22, 40, 12, 12, 13, 13, 13, 15, 13, 13];
     const sheet = w.addSheet(SHEET.summary, {
-      columns: [{ width: 22 }, { width: 40 }, { width: 12 }, { width: 12 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 15 }, { width: 13 }, { width: 13 }],
+      columns: widths.map((width) => ({ width })),
       showGridLines: false,
       tabColor: COLORS.navy,
       fitToWidth: true,
+      image: brandLogo(widths),
     });
     const S = L.summary;
     sheet.row([{ v: S.title, s: T.title }], { height: 30 });

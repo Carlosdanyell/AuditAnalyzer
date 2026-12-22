@@ -14,6 +14,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
   Base.
 - **Conclusão automática** na Visão geral, com o mesmo texto da planilha e o botão de copiar.
 
+### Planilhas exportadas
+- **Identidade do AuditAnalyzer** no Excel das quatro ferramentas: logo e nome no topo da aba de resumo (no Plano de
+  contas, a aba Integridade) e, no rodapé de impressão de todas as abas, a ferramenta, a versão e a página. As abas de
+  dados não recebem logo.
+- O Resumo do Log de auditoria passa a imprimir em paisagem, ajustado à largura da página, como os demais.
+
 ## [2.11.0] — 2026-12-21
 
 ### Navegação

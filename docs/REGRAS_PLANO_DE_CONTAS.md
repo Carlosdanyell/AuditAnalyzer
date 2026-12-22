@@ -211,7 +211,8 @@ A 17 · B 52 · C 7 · D 11 · E 11 · F 15 · G 13 · H 21 · I 11 · J 11 · K
 
 A4, paisagem, ajustada à largura de uma página (`fitToPage`, `fitToWidth = 1`, `fitToHeight = 0`: o plano inteiro
 numa página só ficaria ilegível), margens 0,79" (esquerda/direita) e 0,98" (superior/inferior). Sem painéis congelados
-e sem autofiltro.
+e sem autofiltro. Na exportação do app, o rodapé de impressão traz a ferramenta, a versão e a página; a logo fica só na aba
+Integridade (22/12/2026), e a aba do plano continua igual à referência, célula a célula.
 
 ## 7. Telas
 

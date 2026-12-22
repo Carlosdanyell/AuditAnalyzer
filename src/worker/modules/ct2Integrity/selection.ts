@@ -5,6 +5,7 @@
  * formulas: a part of the Base has no blocks to add up. The totals are formulas over Linhas beside the numbers of the
  * tool. It does not replace the workpaper of the whole extraction (workpaper.ts). Same input, same bytes.
  */
+import { brandFooter, brandLogo } from '../../export/brand';
 import { formatDay } from '../../../shared/dates';
 import { describeAdvancedFilter } from '../../../shared/advancedFilter';
 import { formatCents, formatInteger } from '../../../shared/format';
@@ -80,7 +81,7 @@ export async function buildCt2Selection(input: Ct2SelectionInput, onProgress: (d
   const { columns, total, cell, totals } = input.tables.selected(table, filter, selection.sort);
   if (total === 0) throw new Error('a seleção não tem linhas.');
   if (total > CT2_MAX_EXPORT_ROWS) throw new Error(`a seleção tem ${formatInteger(total)} linhas e o limite é ${formatInteger(CT2_MAX_EXPORT_ROWS)}. Filtre mais a tabela.`);
-  const w = new XlsxWriter();
+  const w = new XlsxWriter({ footer: brandFooter('Integridade da CT2 (seleção)', input.appVersion) });
   const T = createTheme(w.styles);
   const [label, fileLabel] = TABLE_NAME[table];
   const last = total + 1;
@@ -89,7 +90,7 @@ export async function buildCt2Selection(input: Ct2SelectionInput, onProgress: (d
   // ════════ Selecao ════════
   const W = [30, 18, 18, 18, 18, 18, 18, 16];
   const valueWidth = W.slice(1).reduce((a, b) => a + b, 0);
-  const sheet = w.addSheet('Selecao', { columns: W.map((width) => ({ width })), showGridLines: false, fitToWidth: true });
+  const sheet = w.addSheet('Selecao', { columns: W.map((width) => ({ width })), showGridLines: false, fitToWidth: true, image: brandLogo(W) });
   const trace = new TraceSheet(sheet, T, W);
   const kv = (name: string, value: string) => trace.cellsSpan([{ cell: { v: name, s: T.kvLabel } }, { cell: { v: value, s: T.kvValue }, span: 7 }], Math.max(18, textHeight(value, valueWidth, 10)));
   const note = (text: string) => trace.cellsSpan([{ cell: { v: text, s: T.note }, span: 8 }], textHeight(text, valueWidth + W[0]!));

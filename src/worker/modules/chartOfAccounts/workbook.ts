@@ -5,6 +5,7 @@
  * +/- button on the synthetic row above each group (summaryBelow = false), A4 landscape fitted to the width. Written
  * with the platform's streaming writer (src/worker/export/xlsxWriter.ts); values only, no formulas.
  */
+import { brandFooter, brandLogo } from '../../export/brand';
 import { XlsxWriter, dateCell, type Cell, type StyleSpec } from '../../export/xlsxWriter';
 import {
   CHART_COLORS,
@@ -75,7 +76,7 @@ export async function buildChartWorkbook(
 ): Promise<{ blob: Blob; fileName: string; minDateSerial: number | null }> {
   const steps = 3;
   onProgress(0, steps);
-  const xw = new XlsxWriter({ defaultFontSize: CHART_FONT_SIZE });
+  const xw = new XlsxWriter({ defaultFontSize: CHART_FONT_SIZE, ...(options.integrity && { footer: brandFooter('Plano de contas (CT1)', options.integrity.appVersion) }) });
   const S = xw.styles;
   const cache = new Map<string, number>();
   const style = (kind: ChartColumnKind, cls: RowClass, indent: number, blocked: boolean) => {
@@ -136,7 +137,7 @@ function writeIntegrity(xw: XlsxWriter, rows: readonly PlanRow[], sourceName: st
   const { reconciliation: data, summary } = info;
   const f = data.file;
   const widths = [34, 12, 12, 18, 18, 18, 18, 18, 30];
-  const sheet = xw.addSheet(CHART_INTEGRITY_SHEET, { columns: widths.map((width) => ({ width })), showGridLines: false, fitToWidth: true });
+  const sheet = xw.addSheet(CHART_INTEGRITY_SHEET, { columns: widths.map((width) => ({ width })), showGridLines: false, fitToWidth: true, image: brandLogo(widths) });
   const trace = new TraceSheet(sheet, T, widths);
   sheet.row([{ v: 'Integridade — Plano de Contas (CT1)', s: T.title }], { height: 30 });
   trace.cellsSpan([{ cell: { v: 'Gerada neste computador pelo AuditAnalyzer, a partir do CSV abaixo; nenhum dado foi enviado para fora.', s: T.note }, span: 9 }], 16);

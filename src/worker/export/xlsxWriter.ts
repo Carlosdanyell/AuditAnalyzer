@@ -202,6 +202,37 @@ class StyleRegistry {
 
 // ── Sheets ──
 
+/** A picture over the cells, anchored to one cell (0-based) with an offset; measures in pixels (96 per inch). */
+export interface SheetImage {
+  png: Uint8Array;
+  /** Alternative text. */
+  description: string;
+  col: number;
+  row: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
+}
+
+/** Print footer of every sheet: a text at the left and "Página 1 de 9" at the right (the two words around the number). */
+export interface WorkbookFooter {
+  left: string;
+  page: readonly [page: string, of: string];
+}
+
+const EMU_PER_PX = 9525;
+
+/** `&` starts a code in headers and footers: doubled, it is the character. */
+const footerText = (s: string) => s.replace(/&/g, '&&');
+
+function footerXml(f: WorkbookFooter): string {
+  const code = `&L&8${footerText(f.left)}&R&8${footerText(f.page[0])} &P ${footerText(f.page[1])} &N`;
+  // Excel refuses (repairs) a footer longer than 255 characters.
+  if (code.length > 255) throw new Error('Rodapé de impressão longo demais para o Excel.');
+  return `<headerFooter><oddFooter>${escapeText(code)}</oddFooter></headerFooter>`;
+}
+
 export interface SheetOptions {
   columns?: { width: number; hidden?: boolean }[];
   freeze?: { rows: number; cols: number };
@@ -218,6 +249,8 @@ export interface SheetOptions {
   outline?: { maxLevel: number; summaryBelow: boolean };
   /** Page margins in inches (absent: 0.5 left and right, 0.6 top and bottom, 0.3 header and footer). */
   margins?: { left: number; right: number; top: number; bottom: number; header?: number; footer?: number };
+  /** Picture over the cells (the logo of the summary tab). */
+  image?: SheetImage;
 }
 
 export interface Validation {
@@ -428,6 +461,8 @@ export class SheetWriter {
       ? `<pageMargins left="${m.left}" right="${m.right}" top="${m.top}" bottom="${m.bottom}" header="${m.header ?? 0.3}" footer="${m.footer ?? 0.3}"/>`
       : '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>';
     if (this.options.fitToWidth) tail += '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+    if (this.writer.footer) tail += footerXml(this.writer.footer);
+    if (this.options.image) tail += '<drawing r:id="rId1"/>';
     tail += '</worksheet>';
     this.buffer += tail;
     this.flush(true);
@@ -452,6 +487,8 @@ export class XlsxWriter {
   private readonly zip: Zip;
   private readonly sheets: string[] = [];
   private readonly names: { name: string; ref: string; hidden?: boolean }[] = [];
+  /** Pictures by sheet number (1-based), in the order of the sheets. */
+  private readonly images: { sheet: number; image: SheetImage }[] = [];
   private open: SheetWriter | null = null;
   private priority = 0;
   private done: Promise<Blob>;
@@ -462,9 +499,11 @@ export class XlsxWriter {
   private readonly partBytes: number;
 
   readonly styles: StyleRegistry;
+  readonly footer: WorkbookFooter | undefined;
 
-  /** Limits smaller than the defaults only in tests; `defaultFontSize`: the font of the workbook (default Aptos 11). */
-  constructor(limits: { maxEntryBytes?: number; partBytes?: number; defaultFontSize?: number } = {}) {
+  /** Limits smaller than the defaults only in tests; `defaultFontSize`: the font of the workbook (default Aptos 11); `footer`: printed on every sheet. */
+  constructor(limits: { maxEntryBytes?: number; partBytes?: number; defaultFontSize?: number; footer?: WorkbookFooter } = {}) {
+    this.footer = limits.footer;
     this.styles = new StyleRegistry(limits.defaultFontSize);
     this.maxEntryBytes = limits.maxEntryBytes ?? MAX_ENTRY_BYTES;
     this.partBytes = limits.partBytes ?? BLOB_PART_BYTES;
@@ -509,6 +548,7 @@ export class XlsxWriter {
     if (this.open) throw new Error('Feche a aba anterior antes de abrir outra.');
     if (name.length > 31 || /[\\/?*[\]:]/.test(name)) throw new Error(`Nome de aba inválido para o Excel: ${name}`);
     this.sheets.push(name);
+    if (options.image) this.images.push({ sheet: this.sheets.length, image: options.image });
     this.open = new SheetWriter(this, this.entry(`xl/worksheets/sheet${this.sheets.length}.xml`), options, name);
     return this.open;
   }
@@ -521,6 +561,31 @@ export class XlsxWriter {
     this.names.push({ name, ref, hidden });
   }
 
+  /** The parts of a picture: the drawing, the PNG and the relationships from the sheet to them. */
+  private picture(sheet: number, image: SheetImage, id: number): void {
+    const rels = (type: string, target: string) =>
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/></Relationships>`;
+    const emu = (px: number) => Math.round(px * EMU_PER_PX);
+    const size = `cx="${emu(image.width)}" cy="${emu(image.height)}"`;
+    const text = escapeAttr(image.description);
+    this.text(`xl/worksheets/_rels/sheet${sheet}.xml.rels`, rels('drawing', `../drawings/drawing${id}.xml`));
+    this.text(
+      `xl/drawings/drawing${id}.xml`,
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+        '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+        `<xdr:oneCellAnchor><xdr:from><xdr:col>${image.col}</xdr:col><xdr:colOff>${emu(image.offsetX)}</xdr:colOff>` +
+        `<xdr:row>${image.row}</xdr:row><xdr:rowOff>${emu(image.offsetY)}</xdr:rowOff></xdr:from><xdr:ext ${size}/>` +
+        `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="${text}" descr="${text}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>` +
+        '<xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+        `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>` +
+        '<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>',
+    );
+    this.text(`xl/drawings/_rels/drawing${id}.xml.rels`, rels('image', `../media/image${id}.png`));
+    this.entry(`xl/media/image${id}.png`).push(image.png, true);
+  }
+
   async finish(): Promise<Blob> {
     this.open?.end();
     const n = this.sheets.length;
@@ -530,14 +595,17 @@ export class XlsxWriter {
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
+        (this.images.length ? '<Default Extension="png" ContentType="image/png"/>' : '') +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
         Array.from(
           { length: n },
           (_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
         ).join('') +
+        this.images.map((_, i) => `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') +
         '</Types>',
     );
+    this.images.forEach(({ sheet, image }, i) => this.picture(sheet, image, i + 1));
     this.text(
       '_rels/.rels',
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
