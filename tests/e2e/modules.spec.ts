@@ -6,12 +6,13 @@
 import type { Page } from '@playwright/test';
 import { defaultConfig } from '../../src/config/schema';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { Workbook } from '../support/xlsxEval';
 import { chartCsv, encodeWindows1252, withAccount } from '../synthetic/chartOfAccountsFixture';
 import { spoolPdf } from '../synthetic/pdfFixture';
 import { payrollProfileFile } from '../synthetic/reconciliationProfile';
 import { readWorkbookData } from '../support/xlsxStyles';
-import { profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
+import { screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
 import { analyze, chooseModule, confirmDialog, expect, openView, rowsOf, showReadingDetails, test } from './fixtures';
 
 const CFGR700 = 'Log de auditoria';
@@ -976,7 +977,7 @@ async function concSession(page: Page, testInfo: { outputPath: (name: string) =>
     return path;
   });
   const profilePath = testInfo.outputPath('perfil-sintetico.json');
-  writeFileSync(profilePath, JSON.stringify(profileWithStatuses(fx.profile)));
+  writeFileSync(profilePath, JSON.stringify(fx.profile));
   await page.goto('');
   await chooseModule(page, CONC);
   await page.getByRole('button', { name: 'Configuração', exact: true }).click();
@@ -988,26 +989,26 @@ async function concSession(page: Page, testInfo: { outputPath: (name: string) =>
   await page.getByRole('button', { name: 'Analisar' }).click();
   const nav = page.getByRole('navigation', { name: 'Visões' });
   await expect(nav).toBeVisible({ timeout: 60_000 });
-  return nav;
+  return { nav, files };
 }
 
 test('Conciliador: lê a folha e o razão em PDF (pdf.js do próprio app, sem rede), iguais ao TXT (V-1, V-3)', async ({ page }, testInfo) => {
-  const nav = await concSession(page, testInfo, true);
-  await openView(page, 'Leitura');
+  const { nav } = await concSession(page, testInfo, true);
+  await openView(page, 'Arquivos');
   await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await showReadingDetails(page);
   await expect(page.getByText('GPER040 · PDF')).toBeVisible();
   await expect(page.getByText('CTBR400 · PDF')).toBeVisible();
   await expect(page.getByText('V-1 · PDF: todo caractere monoespaçado na grade')).toBeAttached();
   await expect(page.getByText(/1 par de arquivos do mesmo relatório com leituras iguais/)).toBeAttached();
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Contas do perfil' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Conciliação', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Contas da conciliação' })).toBeVisible();
 });
 
-test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por conta, ponte no painel lateral, análise e justificativas', async ({ page }, testInfo) => {
-  const nav = await concSession(page, testInfo);
-  // Leitura: one green line; its details have the two kinds of file side by side and the board of invariants.
-  await openView(page, 'Leitura');
+test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a conta, exporta as diferenças e remove um arquivo', async ({ page }, testInfo) => {
+  const { nav, files } = await concSession(page, testInfo);
+  // Arquivos: one green line; its details have the two kinds of file side by side and the board of invariants.
+  await openView(page, 'Arquivos');
   await expect(page.getByRole('heading', { name: 'Integridade confirmada' })).toBeVisible();
   await showReadingDetails(page);
   await expect(page.getByRole('heading', { name: 'Quadro de invariantes' })).toBeVisible();
@@ -1018,86 +1019,51 @@ test('Conciliador: lê folha e razão, reconcilia a leitura, visão geral por co
   await expect(figures).toContainText('Verbas sem integração (F1c)');
   await expect(figures).toContainText('10/2026');
 
-  // Visão geral: a number opens the table behind it in the Análise (the criterion of the account: two verbas).
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Contas do perfil' })).toBeVisible();
-  await page.getByRole('button', { name: /^Esperado da conta 9\.9\.1\.0\.10\.02: / }).click();
-  await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Folha' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('2 linhas', { exact: true })).toBeVisible();
-  await expect(page.getByText('conta 9.9.1.0.10.02', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Remover filtro da conciliação' }).click();
+  // The desk: the accounts on the left, the one with a difference first and open.
+  await nav.getByRole('button', { name: 'Conciliação', exact: true }).click();
+  const list = page.getByRole('navigation', { name: 'Contas da conciliação' });
+  await expect(list.getByRole('button', { name: 'Com diferença 1' })).toBeVisible();
+  const first = list.getByRole('listitem').first().getByRole('button');
+  await expect(first).toHaveAttribute('aria-current', 'true');
+  await expect(first).toContainText('Com diferença — composição identificada');
+  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.02 · / })).toBeVisible();
+  await expect(page.getByLabel('Suporte, contábil e diferença')).toContainText('suporte − contábil');
+  await expect(page.getByText('A ponte fecha')).toBeVisible();
+  await expect(page.getByText('Texto do critério')).toHaveCount(0);
 
-  // Side panel of an account: the bridge closes, the settlement was identified, the text of the criterion.
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await page.getByRole('button', { name: 'Abrir a conta 9.9.1.0.10.02' }).click();
-  const dialog = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.02 · / });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('A ponte fecha')).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: 'Baixa do saldo anterior (F3): Identificada' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Copiar o texto do critério' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-
-  // Visão geral (26/11/2026): the findings by severity under the accounts; the F1c of the net pay account (the
-  // provento posted by hand) opens Achados with the Teste filter on it.
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await page.getByRole('region', { name: 'Achados por gravidade' }).getByRole('button', { name: 'F1c Verba da folha sem integração na conta: 1 ocorrência' }).click();
-  await expect(nav.getByRole('button', { name: 'Tabelas', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Achados' })).toHaveAttribute('aria-current', 'page');
-  await expect(testButton(page)).toHaveAttribute('aria-label', 'Teste: F1c Verba da folha sem integração na conta: 1 ocorrência');
+  // Another account: its divergent keys under it (the F1c of the net pay account), then all of them.
+  await list.getByRole('button', { name: /9\.9\.1\.0\.10\.01/ }).click();
+  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.01 · / })).toBeVisible();
+  const tabs = page.getByRole('navigation', { name: 'Tabelas' });
+  await expect(tabs.getByRole('button', { name: 'Conferência por chave' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
-  // The same through the Teste filter of the bar.
-  await page.getByRole('button', { name: 'Remover filtro Teste' }).click();
-  await (await testList(page)).getByRole('option', { name: 'F1c Verba da folha sem integração na conta: 1 ocorrência' }).click();
-  await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
-  // The row opens its account, with the way to the keys without integration.
-  await page.locator('[role=row][tabindex="0"]').first().click();
-  const account = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.01 · / });
-  await expect(account).toBeVisible();
-  await account.getByRole('button', { name: 'Ver na tabela de integração' }).click();
-  await expect(page.getByRole('navigation', { name: 'Tabelas' }).getByRole('button', { name: 'Integração' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Todas as chaves' }).click();
+  await expect(page.getByText('1 linha', { exact: true })).toHaveCount(0);
+  // A finding of the account opens its rows in place, under the account.
+  await page.getByRole('button', { name: 'Ver na tabela de integração' }).click();
   await expect(page.getByText('conta 9.9.1.0.10.01 · sem integração', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar à conta aberta' }).click();
+  await tabs.getByRole('button', { name: 'Lançamentos' }).click();
+  await expect(tabs.getByRole('button', { name: 'Lançamentos' })).toHaveAttribute('aria-current', 'page');
 
-  // Justificativas: free text and the situation of the user's workpaper, saved on this computer.
-  // It is written in the detail of the account, with the bridge in sight; what is not saved is kept and marked.
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await page.getByRole('button', { name: 'Justificar a conta 9.9.1.0.10.01' }).click();
-  const first = page.getByRole('dialog', { name: /^Conta 9\.9\.1\.0\.10\.01 · / });
-  await first.getByRole('textbox', { name: 'Justificativa da conta 9.9.1.0.10.01' }).fill('Verba lançada manualmente e compensada no mês.');
-  await page.keyboard.press('Escape');
-  await expect(page.getByText('Não salva', { exact: true })).toBeVisible();
-  await nav.getByRole('button', { name: 'Tabelas', exact: true }).click();
-  await nav.getByRole('button', { name: 'Contas', exact: true }).click();
-  await page.getByRole('button', { name: 'Editar a conta 9.9.1.0.10.01' }).click();
-  await expect(first.getByRole('textbox', { name: 'Justificativa da conta 9.9.1.0.10.01' })).toHaveValue('Verba lançada manualmente e compensada no mês.');
-  await first.getByLabel('Situação no papel de trabalho').selectOption('Conciliado');
-  await first.getByRole('button', { name: 'Salvar justificativa' }).click();
-  await expect(first.getByText('Justificativa salva neste computador.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('table', { name: 'Contas do perfil' }).getByText('Conciliado', { exact: true })).toBeVisible();
-  expect(await idb(page, 'reconciliationJustifications')).toMatchObject({
-    schemaVersion: 1,
-    items: { '202610|9.9.1.0.10.01': { period: '202610', account: '9.9.1.0.10.01', text: 'Verba lançada manualmente e compensada no mês.', status: 'Conciliado' } },
-  });
-
-  // Exportação (step 6): the workpaper tied out by formulas; every account of the Resumo "Confere" in the evaluator, with
-  // the justification just saved.
-  await nav.getByRole('button', { name: 'Exportação', exact: true }).click();
-  await expect(page.getByText('1 conta com justificativa ou situação nesta competência', { exact: false })).toBeVisible();
+  // Exportar diferenças: a simple Excel, values of the engine.
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: /^Gerar planilha/ }).click();
+  await page.getByRole('button', { name: 'Exportar diferenças' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^Conciliador_Folha_2026-10_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  expect(file.suggestedFilename()).toMatch(/^Conciliador_Diferencas_2026-10_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const path = testInfo.outputPath('conciliador.xlsx');
   await file.saveAs(path);
   const book = await Workbook.read(new Blob([readFileSync(path)]));
-  expect([...book.sheets.keys()]).toEqual(['Resumo', 'Criterios', 'Folha_Escopo', 'Folha_Filial', 'Integracao', 'Razao', 'Ponte', 'Rastreabilidade']);
-  const rows: { account: unknown; status: unknown; justification: unknown }[] = [];
-  for (let r = 7; book.raw('Resumo', `B${r}`)?.v; r++) rows.push({ account: book.value('Resumo', `B${r}`), status: book.value('Resumo', `O${r}`), justification: book.value('Resumo', `N${r}`) });
-  expect(rows.map((x) => x.account)).toEqual(['9.9.1.0.10.01', '9.9.1.0.10.02', '9.9.1.0.20.01']);
-  expect(rows.map((x) => x.status)).toEqual(['Confere', 'Confere', 'Confere']);
-  expect(rows[0]!.justification).toBe('Verba lançada manualmente e compensada no mês.');
-  await expect(page.getByText(/^Planilha gerada em/)).toBeVisible();
+  expect([...book.sheets.keys()]).toEqual(['Contas', 'Itens', 'Divergencias', 'Lancamentos', 'Arquivos']);
+  const accounts: unknown[] = [];
+  for (let r = 5; book.raw('Contas', `A${r}`)?.v; r++) accounts.push(book.value('Contas', `A${r}`));
+  expect(accounts).toEqual(['9.9.1.0.10.01', '9.9.1.0.10.02', '9.9.1.0.20.01']);
+  await expect(page.getByText(/^Salvo: Conciliador_Diferencas_/)).toBeVisible();
+
+  // Remove the pre-entry ledger: the analysis runs again with the files left and the same account stays open.
+  await page.getByRole('button', { name: `Remover ${basename(files[2]!)}` }).click();
+  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.01 · / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('group', { name: 'Arquivos da conciliação' }).getByRole('listitem')).toHaveCount(2);
 });
 
 test('Plano de contas: filtro avançado com E e OU sobre as colunas da tabela, como na CT2; cada tabela guarda o seu', async ({ page }, testInfo) => {

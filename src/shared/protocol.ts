@@ -21,7 +21,7 @@ import type {
 } from './modules/cfgr700';
 import type { TableFields } from './advancedFilter';
 import type { Ct2AdvancedOn, Ct2DocumentDetail, Ct2Filter, Ct2Overview, Ct2PanelData, Ct2Reconciliation, Ct2Summary, Ct2TableFilter, Ct2TableId, Ct2TestsData } from './modules/ct2Integrity';
-import type { ReconciliationAccountDetail, ReconciliationExportOptions, ReconciliationReconciliation, ReconciliationSummary, ReconciliationTableFilter, ReconciliationTableId } from './modules/reconciliation';
+import type { ReconciliationAccountDetail, ReconciliationReconciliation, ReconciliationSummary, ReconciliationTableFilter, ReconciliationTableId } from './modules/reconciliation';
 import type { ChartAccountDetail, ChartReconciliation, ChartSummary, ChartTableFilter, ChartTableId } from './modules/chartOfAccounts';
 
 // Types of the CFGR700 module, kept importable from here (docs/MODULOS.md, section 3).
@@ -131,8 +131,6 @@ export interface ExportOptions {
   confirmFailures: boolean;
   /** Local date and time of the export (dd/mm/aaaa hh:mm:ss), shown in the workbook. */
   generatedAt: string;
-  /** Conciliador: the justifications of the screen for the competence of the session (the other modules ignore it). */
-  conc?: ReconciliationExportOptions;
   /** CT2: only the rows of this table, as values, instead of the whole workpaper. */
   selection?: ExportSelection;
 }

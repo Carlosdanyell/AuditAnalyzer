@@ -106,14 +106,12 @@ describe('ingestion of the Conciliador (worker)', () => {
     expect(s.accounts[1]!.settlement).toMatchObject({ situation: 'IDENTIFICADA', lines: 3, amount: 100000 });
     expect(s.figures).toMatchObject({ accounts: 3, analyzed: 3, noDifference: 2, withDifference: 1, integrationErrors: 0, missingIntegration: 1 });
     expect(s.findings.filter((f) => f.code === 'F1c').map((f) => [f.account, f.branch, f.verba])).toEqual([[NET_ACCOUNT, '02', 'A20']]);
-    expect(s.workpaperStatuses).toEqual([]);
 
     // The session answers the side panel of an account and the tables.
     const detail = (await r.query({ type: 'account', index: 1 }, 'account')).data;
     expect(detail.bridge!.closes).toBe(true);
     expect(detail.bridge!.parcels.reduce((t, p) => t + p.amount, 0)).toBe(detail.row.balance);
     expect(detail.settlement!.settled.map((l) => l.settled)).toEqual([true, true, true]);
-    expect(detail.narrative).toMatch(/^Fizemos a comparação do saldo da conta/);
     const page = await r.query({ type: 'page', scope: 0, table: 'concLedger', filter: { conc: { account: 1 } }, offset: 0, limit: 2000 }, 'page');
     expect(page.total).toBe(page.rows.length);
     expect(page.documents).toEqual(page.rows.map(() => 1));

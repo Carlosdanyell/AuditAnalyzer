@@ -20,7 +20,7 @@ describe('views of each tool', () => {
     expect(all.map((m) => m.views.map((v) => v.label))).toEqual([
       ['Leitura', 'Visão geral', 'Análise', 'Justificativas', 'Exportação'],
       ['Leitura', 'Visão geral', 'Análise', 'Exportação'],
-      ['Leitura', 'Contas', 'Tabelas', 'Exportação'],
+      ['Arquivos', 'Conciliação'],
       ['Resultado', 'Contas'],
     ]);
     for (const m of all) expect(offered(m, m.landing)).toBe(true);

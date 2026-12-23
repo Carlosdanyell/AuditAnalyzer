@@ -62,7 +62,7 @@ const BOOKS: [name: string, build: () => Promise<Blob>, logoTab: string, footer:
   ['cfgr700-en', () => cfgr700({ language: 'en' }), 'Summary', 'AuditAnalyzer dev · Audit log (CFGR700)&amp;R&amp;8Page &amp;P of &amp;N'],
   ['ct2', () => ct2(), 'Resumo', 'AuditAnalyzer dev · Integridade da CT2&amp;R'],
   ['ct2-selecao', () => ct2({ selection: { table: 'ct2Base', filter: {} } }), 'Selecao', 'AuditAnalyzer dev · Integridade da CT2 (seleção)&amp;R'],
-  ['conciliador', payroll, 'Resumo', 'AuditAnalyzer dev · Conciliador&amp;R'],
+  ['conciliador', payroll, 'Contas', 'AuditAnalyzer dev · Conciliador&amp;R'],
   ['plano', chart, 'Integridade', 'AuditAnalyzer dev · Plano de contas (CT1)&amp;R'],
 ];
 

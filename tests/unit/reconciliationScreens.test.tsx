@@ -8,27 +8,24 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { reconciliationFigures } from '../../src/app/modules/reconciliation/figures';
 import { ConcAccountDetailView, accountTitle } from '../../src/app/modules/reconciliation/ConcAccountPanel';
-import { concAnalysisTests } from '../../src/app/modules/reconciliation/analysisTests';
-import { TestFilter, testGroups, testName } from '../../src/components/AnalysisLayout';
-import { ConcJustification, justificationState } from '../../src/app/modules/reconciliation/ConcJustification';
-import { clearDrafts, setDraft } from '../../src/app/drafts';
-import { ConcPanelView } from '../../src/app/modules/reconciliation/ConcPanelView';
+import { AccountList, ExportDifferences, deskAccounts } from '../../src/app/modules/reconciliation/ConcDeskView';
+import { ConcFiles, fileState } from '../../src/app/modules/reconciliation/ConcFiles';
 import { ConcReconciliationView, invariantBoard } from '../../src/app/modules/reconciliation/ConcReconciliationView';
-import { concExportContent, concExportJustifications, concFilterText } from '../../src/app/modules/reconciliation/ReconciliationWorkspace';
-import { readStoredJustifications, reconciliationJustificationKey, storedJustifications, type ReconciliationJustification } from '../../src/app/reconciliationJustificationStore';
+import { concFilterText, deskFilter, deskTabs } from '../../src/app/modules/reconciliation/ReconciliationWorkspace';
+import type { WorkerClient } from '../../src/app/workerClient';
 import { reconciliationModule } from '../../src/modules/reconciliation/module';
 import type { ReconciliationAccountDetail, ReconciliationReconciliation, ReconciliationSummary } from '../../src/shared/modules/reconciliation';
 import { reconciliationWorker } from '../../src/worker/modules/reconciliation';
 import type { ModuleSession } from '../../src/worker/modules/types';
-import { configOf, profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
+import { configOf, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
 import { VACATION_ACCOUNT, provisionCases, provisionEngineFixture } from '../synthetic/provisionLedgerFixture';
 
 const E2E_WORDS = /analisar|ajuda|configuração|painel|cancelar|nova análise|exportar planilha/i;
+const client = {} as WorkerClient;
 
-async function session(statuses = false) {
+async function session() {
   const { fx, real, preEntry } = screenFixture();
-  const profile = statuses ? profileWithStatuses(fx.profile) : fx.profile;
-  const ingest = reconciliationWorker.configure(configOf(profile), null);
+  const ingest = reconciliationWorker.configure(configOf(fx.profile), null);
   const files = sessionFiles(fx, [
     { format: 'text', fixture: real },
     { format: 'xml', fixture: preEntry },
@@ -73,71 +70,94 @@ describe('Reconciliação de leitura', () => {
   });
 });
 
-describe('Contas and Tabelas', () => {
-  it('one row per account; each number is a button that names the account', async () => {
+describe('reconciliation desk (23/12/2026)', () => {
+  it('lists the accounts of the session with status and difference; integration errors and differences first', async () => {
     const { summary } = await session();
-    const html = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={new Map()} onOpenTable={noop} onOpenAccount={noop} />);
-    const names = buttons(html);
+    const html = renderToStaticMarkup(<AccountList summary={summary} selected={1} onSelect={noop} />);
     for (const a of summary.accounts) {
-      expect(html).toContain(a.tickMark);
-      expect(names).toContain(`Abrir a conta ${a.account}`);
-      expect(names.some((n) => n.startsWith(`Esperado da conta ${a.account}: `))).toBe(true);
-      expect(names.some((n) => n.startsWith(`Saldo contábil da conta ${a.account}: `))).toBe(true);
-      expect(names.some((n) => n.startsWith(`Diferença da conta ${a.account}: `))).toBe(true);
+      expect(html).toContain(a.account);
+      expect(html).toContain(a.name);
     }
     expect(html).toContain('Sem diferença — conferir alertas');
     expect(html).toContain('Com diferença — composição identificada');
-    expect(html).toContain('Saldo pré-lançamento (9)');
-    // Under the accounts, the findings by severity (26/11/2026): each code with occurrence a button with its number.
-    expect(html).toContain('Achados por gravidade');
-    for (const t of concAnalysisTests(summary).filter((x) => x.count > 0)) expect(names).toContain(testName(t));
-    for (const b of names) expect(b).not.toMatch(E2E_WORDS);
+    expect(html).toContain('aria-current="true"');
+    expect(buttons(html).slice(0, 3)).toEqual(['Todas 3', 'Com diferença 1', 'Com erro 0']);
+    const order = deskAccounts(summary, 'all');
+    expect(order[0]!.difference).not.toBe(0);
+    expect(order.map((a) => a.index).sort()).toEqual(summary.accounts.map((a) => a.index).sort());
+    expect(deskAccounts(summary, 'difference').map((a) => a.account)).toEqual([order[0]!.account]);
+    expect(deskAccounts(summary, 'error')).toEqual([]);
+    for (const b of buttons(html)) expect(b).not.toMatch(E2E_WORDS);
   });
 
-  it('Análise: a code per finding with its occurrences (the rows of Achados), by severity; the known codes without occurrence folded', async () => {
-    const { summary } = await session();
-    const tests = concAnalysisTests(summary);
-    const f1c = tests.find((t) => t.key === 'F1c')!;
-    expect(f1c).toMatchObject({ level: 'warning', count: summary.findings.filter((f) => f.code === 'F1c').length, label: 'Verba da folha sem integração na conta' });
-    expect(testName(f1c)).toBe(`F1c Verba da folha sem integração na conta: ${f1c.countText}`);
-    expect(tests.find((t) => t.key === 'F2')!.level).toBe('warning');
-    expect(tests.find((t) => t.key === 'T2')!.level).toBe('info');
-    expect(tests.find((t) => t.key === 'F1a')!.count).toBe(0);
-    for (const t of tests) expect(t.count).toBe(summary.findings.filter((f) => f.code === t.key).length);
-    // The Teste filter of the bar (26/11/2026): the code chosen shows as a chip; the codes without occurrence apart.
-    const html = renderToStaticMarkup(<TestFilter tests={tests} selected="F1c" onSelect={noop} />);
-    expect(html).toContain(`aria-label="Teste: ${testName(f1c)}"`);
-    expect(html).toContain('aria-label="Remover filtro Teste"');
-    expect(testGroups(tests).quiet.map((t) => t.key)).toContain('F1a');
+  it('the files of the session: report, state and the actions to replace and remove each, and to add one', async () => {
+    const { reconciliation } = await session();
+    const files = reconciliation.files.map((f) => new File([], f.name));
+    const html = renderToStaticMarkup(<ConcFiles data={reconciliation} files={files} onReplace={noop} onOpenReading={noop} />);
+    for (const f of reconciliation.files) {
+      expect(html).toContain(f.name);
+      expect(buttons(html)).toContain(`Substituir ${f.name}`);
+      expect(buttons(html)).toContain(`Remover ${f.name}`);
+    }
+    expect(html).toContain('GPER040');
+    expect(html).toContain('CTBR400');
+    expect(buttons(html)).toContain('Adicionar arquivo');
+    expect(reconciliation.files.map((f) => fileState(f).label)).toEqual(reconciliation.files.map(() => 'OK'));
+    expect(fileState(undefined).label).toBe('Não lido');
     for (const b of buttons(html)) expect(b).not.toMatch(E2E_WORDS);
+  });
+
+  it('exports the differences with one button; a blocking failure asks for the explicit confirmation first', () => {
+    const html = renderToStaticMarkup(<ExportDifferences client={client} failures={[]} />);
+    expect(buttons(html)).toEqual(['Exportar diferenças']);
+    expect(html).not.toContain('disabled');
+    const failed = renderToStaticMarkup(<ExportDifferences client={client} failures={[{ id: 'L-1', label: 'L-1', passed: false, severity: 'error', message: 'x' }]} />);
+    expect(failed).toContain('Exportar mesmo com 1 verificação bloqueante falhando');
+    expect(failed).toContain('disabled');
+  });
+
+  it('the tables under the account open: the divergent keys first, the entries, the support and the findings', () => {
+    expect(deskTabs({ mode: 'verbas' }).map((t) => [t.id, t.label])).toEqual([
+      ['concIntegration', 'Conferência por chave'],
+      ['concLedger', 'Lançamentos'],
+      ['concPayroll', 'Suporte'],
+      ['concFindings', 'Achados'],
+    ]);
+    expect(deskTabs({ mode: 'provision' })[2]!.id).toBe('concProvisions');
+    expect(deskFilter('concIntegration', 2)).toEqual({ account: 2, keyStatus: 'divergent' });
+    expect(deskFilter('concPayroll', 2)).toEqual({ account: 2, criterion: true });
+    expect(deskFilter('concLedger', 2)).toEqual({ account: 2 });
   });
 
   it('a chip names the filter that opened a table', async () => {
     const { summary } = await session();
     expect(concFilterText({ account: 1, settled: true }, summary)).toBe('conta 9.9.1.0.10.02 · baixa do saldo anterior');
     expect(concFilterText({ code: 'F1c' }, summary)).toBe('F1c · Verba da folha sem integração na conta');
+    expect(concFilterText({ account: 1, keyStatus: 'divergent' }, summary)).toBe('conta 9.9.1.0.10.02 · só divergentes');
     expect(concFilterText({}, summary)).toBe('');
   });
 });
 
-describe('side panel of an account', () => {
-  it('criterion, the bridge that closes with its parcels, the settlement and the text with a copy button', async () => {
+describe('account open on the desk', () => {
+  it('support × book balance × difference, the reconciling items with their entries, the settlement; no text of the criterion', async () => {
     const { account } = await session();
     const d = account(1);
-    const html = renderToStaticMarkup(<ConcAccountDetailView detail={d} titleId="t" onCopy={noop} copied={false} />);
+    const html = renderToStaticMarkup(<ConcAccountDetailView detail={d} titleId="t" onFinding={noop} onOpenSide={noop} />);
     expect(accountTitle(d.row)).toBe(`Conta ${d.row.account} · ${d.row.name}`);
+    expect(buttons(html)).toEqual(expect.arrayContaining([expect.stringMatching(/^Suporte: /), expect.stringMatching(/^Contábil: /)]));
+    expect(html).toContain('suporte − contábil');
+    expect(html).toContain('Itens de conciliação: do suporte ao saldo contábil');
     expect(html).toContain('A ponte fecha');
     for (const p of d.bridge!.parcels) expect(html).toContain(p.label);
     expect(html).toContain('Baixa do saldo anterior (F3): Identificada');
     expect(html).toContain('Lançamentos da baixa');
-    expect(html).toContain('Texto do critério');
-    expect(html).toContain('Fizemos a comparação do saldo da conta');
-    expect(buttons(html)).toContain('Copiar o texto do critério');
+    expect(html).toContain('Critério da conta: verbas da folha');
+    expect(html).not.toContain('Texto do critério');
+    expect(html).not.toContain('Fizemos a comparação');
+    expect(html).not.toMatch(/justific/i);
   });
-});
 
-describe('side panel of a Padrão B account (Phase 16, step 5)', () => {
-  it('the report and its column, the group total, the board by branch with the B1a, the bridge of 8.4 and the text of 8.5', async () => {
+  it('Padrão B: the report and its column, the group total, the board by branch with the B1a and the bridge of 8.4', async () => {
     const fx = provisionEngineFixture();
     provisionCases.differentValue(fx);
     const ingest = reconciliationWorker.configure(configOf(fx.profile), null);
@@ -147,67 +167,18 @@ describe('side panel of a Padrão B account (Phase 16, step 5)', () => {
     const index = summary.accounts.findIndex((a) => a.account === VACATION_ACCOUNT);
     expect(summary.accounts[index]).toMatchObject({ pattern: 'B', status: 'analyzed', situation: 'integrationError' });
     const d = (result.session as Required<Pick<ModuleSession, 'account'>>).account(index) as ReconciliationAccountDetail;
-    const html = renderToStaticMarkup(<ConcAccountDetailView detail={d} titleId="t" onCopy={noop} copied={false} />);
+    const html = renderToStaticMarkup(<ConcAccountDetailView detail={d} titleId="t" />);
+    expect(html).toContain('GPER070, coluna TOTAL FERIAS (grupo)');
     expect(html).toContain('Critério: GPER070, coluna TOTAL FERIAS (total do grupo de empresas)');
     expect(html).toContain('Quadro por filial: relatório × razão (B1a)');
     expect(html).toContain('Diverge');
     expect(html).toContain('B1a · Erro');
+    expect(html).toContain('Erro de integração');
     for (const p of d.bridge!.parcels) expect(html).toContain(p.label);
-    expect(html).toContain('Fizemos a comparação do saldo da conta com o saldo atual da coluna TOTAL FERIAS');
     expect(html).not.toContain('Critério: verbas da folha');
-    // The Painel row opens the Provisões of the account from the Esperado.
-    const panel = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={new Map()} onOpenTable={noop} onOpenAccount={noop} />);
-    expect(panel).toContain(VACATION_ACCOUNT);
-  });
-});
-
-describe('justification of an account', () => {
-  it('free text in the detail of the account; the situations of the workpaper only with workpaperStatuses, never chosen by the module', async () => {
-    const row = { account: '9.9.1.0.10.01' };
-    const props = { row, period: '202610', loaded: true, onSave: async () => true };
-    const without = renderToStaticMarkup(<ConcJustification {...props} statuses={[]} saved={null} />);
-    expect(without).toContain('Justificativa da conta 9.9.1.0.10.01');
-    expect(without).not.toContain('Situação no papel de trabalho');
-
-    const { summary } = await session(true);
-    const none = renderToStaticMarkup(<ConcJustification {...props} statuses={summary.workpaperStatuses} saved={null} />);
-    expect(none).toContain('<option value="" selected="">');
-    const saved: ReconciliationJustification = { period: summary.period, account: row.account, text: 'Verba lançada à mão, conferida.', status: 'Conciliado', updatedAt: 1 };
-    const html = renderToStaticMarkup(<ConcJustification {...props} statuses={summary.workpaperStatuses} saved={saved} />);
-    expect(html).toContain('Verba lançada à mão, conferida.');
-    expect(html).toMatch(/<option value="Conciliado" selected="">Conciliado<\/option>/);
-    for (const b of buttons(html)) expect(b).not.toMatch(E2E_WORDS);
-  });
-
-  it('the table of accounts says which are justified and which have a text not saved, and the draft comes back', async () => {
-    const { summary } = await session();
-    const [first, second] = summary.accounts;
-    const saved: ReconciliationJustification = { period: summary.period, account: first!.account, text: 'ok', status: null, updatedAt: 1 };
-    const map = new Map([[reconciliationJustificationKey(saved.period, saved.account), saved]]);
-    setDraft(`conc|${summary.period}|${second!.account}`, { text: 'pela metade', extra: '' }, { text: '', extra: '' });
-    try {
-      expect(summary.accounts.map((a) => justificationState(summary, a.account, map))).toEqual(['saved', 'draft', 'none']);
-      const html = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={map} onOpenTable={noop} onOpenAccount={noop} />);
-      expect(html).toContain('Justificada');
-      expect(html).toContain('Não salva');
-      expect(buttons(html)).toContain(`Justificar a conta ${summary.accounts[2]!.account}`);
-      const editor = renderToStaticMarkup(<ConcJustification row={second!} period={summary.period} statuses={[]} saved={null} loaded onSave={async () => true} />);
-      expect(editor).toContain('pela metade');
-      expect(editor).toContain('Alterações não salvas.');
-    } finally {
-      clearDrafts();
-    }
-  });
-
-  it('stored value: versioned, keyed by competence and account, malformed items ignored', () => {
-    const a: ReconciliationJustification = { period: '202610', account: '9.9.1.0.10.02', text: 'x', status: null, updatedAt: 2 };
-    const b: ReconciliationJustification = { period: '202610', account: '9.9.1.0.10.01', text: 'y', status: 'Pendente', updatedAt: 3 };
-    const stored = storedJustifications(new Map([[reconciliationJustificationKey(a.period, a.account), a], [reconciliationJustificationKey(b.period, b.account), b]]));
-    expect(Object.keys(stored.items)).toEqual(['202610|9.9.1.0.10.01', '202610|9.9.1.0.10.02']);
-    expect([...readStoredJustifications(stored).values()]).toEqual([b, a]);
-    expect(readStoredJustifications({ schemaVersion: 2, items: stored.items }).size).toBe(0);
-    expect(readStoredJustifications({ schemaVersion: 1, items: { 'x|y': a, ...stored.items, bad: { text: 1 } } }).size).toBe(2);
-    expect(readStoredJustifications(undefined).size).toBe(0);
+    // Integration errors come first on the list.
+    expect(deskAccounts(summary, 'all')[0]!.account).toBe(VACATION_ACCOUNT);
+    expect(deskAccounts(summary, 'error').map((a) => a.account)).toContain(VACATION_ACCOUNT);
   });
 });
 
@@ -224,28 +195,5 @@ describe('key figures', () => {
       ['Linhas de integração conferidas', String(summary.figures.checkedLines)],
       ['Competência', '10/2026'],
     ]);
-  });
-});
-
-describe('Exportação', () => {
-  it('sends the justifications of the competence of the session, in the order of the profile, and none of another month', async () => {
-    const { summary } = await session();
-    const [net, verbas] = summary.accounts;
-    const item = (period: string, account: string, text: string, status: string | null): [string, ReconciliationJustification] => [reconciliationJustificationKey(period, account), { period, account, text, status, updatedAt: 1 }];
-    const stored = new Map([item(summary.period, verbas!.account, 'B', 'Conciliado'), item('202609', net!.account, 'outro mês', null), item(summary.period, net!.account, 'A', null), item(summary.period, 'fora', 'x', null)]);
-    expect(concExportJustifications(summary, stored)).toEqual([
-      { account: net!.account, text: 'A', status: null },
-      { account: verbas!.account, text: 'B', status: 'Conciliado' },
-    ]);
-    expect(concExportJustifications(summary, new Map([item(summary.period, net!.account, '  ', null)]))).toEqual([]);
-  });
-
-  it('names the tabs of section 10 and no word the e2e tests look for', () => {
-    const content = concExportContent(0, () => {});
-    expect(content.tabs).toEqual(['Resumo', 'Criterios', 'Folha_Escopo', 'Folha_Filial', 'Integracao', 'Razao', 'Ponte']);
-    const html = renderToStaticMarkup(<ul>{content.facts}</ul>);
-    expect(html).toContain('Escrever justificativas');
-    expect(html).not.toMatch(E2E_WORDS);
-    expect(renderToStaticMarkup(<ul>{concExportContent(2, () => {}).facts}</ul>)).not.toContain('Escrever justificativas');
   });
 });

@@ -1,13 +1,12 @@
 /**
- * Side panel of an account of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 9): a dialog over the screen with
- * the answer of the `account` query — the criterion (verbas and signs; Padrão B: the report, its group total and the
- * board by branch, 8.3), the bridge from the expected value to the book balance (7.5 or 8.4) with the lines of each parcel, the settlement of the opening balance (F3) and the text of the criterion
- * (7.7) with a copy button — and, fixed at the bottom, the justification of the account (ConcJustification). Focus is trapped inside and given back to the element that opened it; Esc closes.
+ * The account open on the reconciliation desk (docs/REGRAS_CONCILIADOR.md, section 9), from the answer of the `account`
+ * query: support × book balance × difference, the reconciling items (the bridge, 7.5 or 8.4) with the entries of each,
+ * what to look into (the findings of the account, each opening its entries), the settlement of the opening balance (F3)
+ * and, folded, the criterion (verbas and signs; Padrão B: the report, its group total and the board by branch, 8.3).
+ * The tool reconciles and does not write the workpaper (23/12/2026): no text of the criterion, no justification.
  */
 import { useEffect, useState } from 'react';
 import { ScrollBox } from '../../../components/ScrollBox';
-import { DetailPane } from '../../../components/DetailPane';
-import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
 import { agree, count, formatCents, formatDay, formatInteger } from '../../../shared/format';
@@ -24,7 +23,6 @@ import {
   type ReconciliationProvisionDetail,
 } from '../../../shared/modules/reconciliation';
 import type { WorkerClient } from '../../workerClient';
-import { ConcJustification, type ConcJustificationProps } from './ConcJustification';
 import { MODE_LABELS, SEVERITY_TONE, money } from './labels';
 import styles from './ConcScreens.module.css';
 
@@ -148,40 +146,143 @@ function ProvisionCriterion({ provision: p }: { provision: ReconciliationProvisi
   );
 }
 
-/** The content of the panel, without effects (rendered by the tests as static markup). */
 /** What a finding of the account opens: its lines in the Razão, or (F1c) the keys without integration. */
 export type OnFinding = (finding: ReconciliationFinding, what: 'lines' | 'integration') => void;
 
-export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFinding }: { detail: ReconciliationAccountDetail; titleId: string; onCopy?: () => void; copied?: boolean; onFinding?: OnFinding }) {
+/** Tone of the status of an account: green without difference, amber with one, red for an integration error. */
+export const SITUATION_TONE = { noDifference: 'ok', noDifferenceCheckAlerts: 'ok', differenceExplained: 'warn', differenceToCheck: 'warn', integrationError: 'error' } as const;
+
+/** Where a figure of the account opens its rows: the support (payroll or provision report) or the ledger. */
+export type OnOpenSide = (side: 'support' | 'ledger') => void;
+
+/** The account on the desk, without effects (rendered by the tests as static markup). */
+export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }: { detail: ReconciliationAccountDetail; titleId: string; onFinding?: OnFinding; onOpenSide?: OnOpenSide }) {
   const { row, criterion, bridge, settlement } = detail;
+  const support = detail.provision ? `${detail.provision.report}, coluna ${detail.provision.column} (grupo)` : row.mode === 'netPay' ? 'GPER040, verba do líquido' : `GPER040, ${criterion.verbas.length === 1 ? '1 verba' : `${criterion.verbas.length} verbas`}`;
+  const figure = (label: string, value: number | null, hint: string, side?: 'support' | 'ledger') => (
+    <div className={styles.figure}>
+      <dt>{label}</dt>
+      <dd>
+        {side && onOpenSide ? (
+          <button type="button" className={cx(ui.numLink, styles.figureValue)} aria-label={`${label}: ${money(value)}`} onClick={() => onOpenSide(side)}>
+            {money(value)}
+          </button>
+        ) : (
+          <span className={styles.figureValue}>{money(value)}</span>
+        )}
+        <small className={ui.muted}>{hint}</small>
+      </dd>
+    </div>
+  );
   return (
     <>
-      <h2 id={titleId} className={styles.drawerTitle}>
-        {accountTitle(row)}
-      </h2>
-      <dl className={styles.drawerFacts}>
-        <div>
-          <dt>Tick mark</dt>
-          <dd className={styles.mono}>{row.tickMark}</dd>
-        </div>
-        <div>
-          <dt>Natureza</dt>
-          <dd>{row.naturalSide === 'C' ? 'Credora (C)' : 'Devedora (D)'}</dd>
-        </div>
-        <div>
-          <dt>Critério</dt>
-          <dd>{MODE_LABELS[row.mode]}</dd>
-        </div>
-        <div>
-          <dt>Diferença (esperado − contábil)</dt>
-          <dd className={styles.mono}>{money(row.difference)}</dd>
-        </div>
-        <div>
-          <dt>Situação sugerida</dt>
-          <dd>{row.situation ? SUGGESTED_SITUATION_LABELS[row.situation] : (row.reason ?? '—')}</dd>
+      <div className={styles.accountHead}>
+        <h2 id={titleId} className={styles.drawerTitle}>
+          {accountTitle(row)}
+        </h2>
+        {row.situation && <span className={cx(ui.pill, ui[SITUATION_TONE[row.situation]])}>{SUGGESTED_SITUATION_LABELS[row.situation]}</span>}
+      </div>
+      <p className={ui.muted}>
+        {MODE_LABELS[row.mode]} · natureza {row.naturalSide === 'C' ? 'credora (C)' : 'devedora (D)'} · tick mark <span className={styles.mono}>{row.tickMark}</span>
+      </p>
+      <dl className={styles.figures} aria-label="Suporte, contábil e diferença">
+        {figure('Suporte', row.expected, support, 'support')}
+        {figure('Contábil', row.balance, row.missingType ? `saldo final, sem ${LEDGER_BALANCE_TYPE_LABELS[row.missingType]}` : 'saldo final da competência', 'ledger')}
+        <div className={cx(styles.figure, row.difference !== 0 && styles.figureAlert)}>
+          <dt>Diferença</dt>
+          <dd>
+            <span className={styles.figureValue}>{money(row.difference)}</span>
+            <small className={ui.muted}>suporte − contábil</small>
+          </dd>
         </div>
       </dl>
 
+      {bridge && (
+        <section aria-labelledby="conc-bridge">
+          <h3 className={styles.subTitle} id="conc-bridge">
+            Itens de conciliação: do suporte ao saldo contábil{' '}
+            <span className={cx(ui.pill, bridge.closes ? ui.ok : ui.error)}>{bridge.closes ? 'A ponte fecha' : 'A ponte não fecha'}</span>
+          </h3>
+          <div className={styles.blocks}>
+            {bridge.parcels.map((p) => (
+              <details key={p.id} className={styles.parcel}>
+                <summary>
+                  <span className={styles.parcelLabel}>{p.label}</span>
+                  <span className={ui.muted}>{p.lineCount > 0 ? count(p.lineCount, 'lançamento', 'lançamentos') : ''}</span>
+                  <span className={styles.mono}>{formatCents(p.amount)}</span>
+                </summary>
+                {p.base !== 0 && <p className={ui.muted}>Parte fixa: {formatCents(p.base)}{p.lineCount > 0 ? `; lançamentos: ${formatCents(p.amount - p.base)}` : ''}.</p>}
+                {Object.keys(p.byType).length > 1 && (
+                  <p className={ui.muted}>
+                    {(['1', '9'] as const)
+                      .filter((t) => p.byType[t] !== undefined)
+                      .map((t) => `${LEDGER_BALANCE_TYPE_LABELS[t]}: ${formatCents(p.byType[t]!)}`)
+                      .join(' · ')}
+                  </p>
+                )}
+                {p.lines.length > 0 && <LinesTable lines={p.lines} />}
+                {p.lineCount > p.lines.length && (
+                  <p className={ui.muted}>
+                    Mostrados os {n(p.lines.length)} primeiros de {n(p.lineCount)} lançamentos; a tabela Razão tem todos.
+                  </p>
+                )}
+              </details>
+            ))}
+          </div>
+          <dl className={cx(styles.facts, styles.bridgeTotal)}>
+            <dt>(=) Soma das parcelas</dt>
+            <dd className={styles.mono}>{formatCents(bridge.total)}</dd>
+            <dt>Saldo contábil</dt>
+            <dd className={styles.mono}>{formatCents(bridge.ledgerBalance)}</dd>
+          </dl>
+        </section>
+      )}
+
+      {detail.findings.length > 0 && (
+        <section aria-labelledby="conc-account-findings">
+          <h3 className={styles.subTitle} id="conc-account-findings">
+            Itens a investigar
+          </h3>
+          <ul className={styles.samples}>
+            {detail.findings.map((f, i) => (
+              <li key={i}>
+                <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
+                  {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
+                </span>
+                <span className={styles.sampleWhy}>{agree(f.message)}</span>
+                {onFinding && f.lines > 0 && (
+                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
+                    Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
+                  </button>
+                )}
+                {onFinding && f.code === 'F1c' && f.accountIndex !== null && (
+                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'integration')}>
+                    Ver na tabela de integração
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {settlement && (
+        <section aria-labelledby="conc-settlement">
+          <h3 className={styles.subTitle} id="conc-settlement">
+            Baixa do saldo anterior (F3): {SETTLEMENT_SITUATION_LABELS[settlement.situation]}
+          </h3>
+          <p className={ui.muted}>
+            Saldo inicial da competência {formatCents(settlement.target)}; {count(settlement.candidates, 'lançamento candidato', 'lançamentos candidatos')} (reduzem o saldo, fora da integração das verbas do
+            critério); combinação exata, sem tolerância.
+            {settlement.settled.length > 0 && ` Baixado em ${count(settlement.settled.length, 'lançamento', 'lançamentos')}, ${formatCents(settlement.settledAmount)}.`}
+          </p>
+          {settlement.settled.length > 0 && <LinesTable lines={settlement.settled} caption="Lançamentos da baixa" />}
+          {settlement.runnerUp && <LinesTable lines={settlement.runnerUp} caption="Outra combinação empatada (não escolhida)" />}
+        </section>
+      )}
+
+      <details className={styles.criterionFold}>
+        <summary>Critério da conta: {detail.provision ? `${detail.provision.report}, coluna ${detail.provision.column}` : `verbas da folha (${criterion.scopeLabel})`}</summary>
       {detail.provision ? (
         <ProvisionCriterion provision={detail.provision} />
       ) : (
@@ -233,196 +334,30 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
           {criterion.settlementVerbas.length > 0 && <p className={ui.muted}>Verbas da baixa do saldo anterior: {criterion.settlementVerbas.join(', ')}.</p>}
         </section>
       )}
+      </details>
 
-      {bridge && (
-        <section aria-labelledby="conc-bridge">
-          <h3 className={styles.subTitle} id="conc-bridge">
-            Ponte do esperado ao saldo contábil{' '}
-            <span className={cx(ui.pill, bridge.closes ? ui.ok : ui.error)}>{bridge.closes ? 'A ponte fecha' : 'A ponte não fecha'}</span>
-          </h3>
-          <div className={styles.blocks}>
-            {bridge.parcels.map((p) => (
-              <details key={p.id} className={styles.parcel}>
-                <summary>
-                  <span className={styles.parcelLabel}>{p.label}</span>
-                  <span className={ui.muted}>{p.lineCount > 0 ? count(p.lineCount, 'lançamento', 'lançamentos') : ''}</span>
-                  <span className={styles.mono}>{formatCents(p.amount)}</span>
-                </summary>
-                {p.base !== 0 && <p className={ui.muted}>Parte fixa: {formatCents(p.base)}{p.lineCount > 0 ? `; lançamentos: ${formatCents(p.amount - p.base)}` : ''}.</p>}
-                {Object.keys(p.byType).length > 1 && (
-                  <p className={ui.muted}>
-                    {(['1', '9'] as const)
-                      .filter((t) => p.byType[t] !== undefined)
-                      .map((t) => `${LEDGER_BALANCE_TYPE_LABELS[t]}: ${formatCents(p.byType[t]!)}`)
-                      .join(' · ')}
-                  </p>
-                )}
-                {p.lines.length > 0 && <LinesTable lines={p.lines} />}
-                {p.lineCount > p.lines.length && (
-                  <p className={ui.muted}>
-                    Mostrados os {n(p.lines.length)} primeiros de {n(p.lineCount)} lançamentos; a tabela Razão tem todos.
-                  </p>
-                )}
-              </details>
-            ))}
-          </div>
-          <dl className={cx(styles.facts, styles.bridgeTotal)}>
-            <dt>(=) Soma das parcelas</dt>
-            <dd className={styles.mono}>{formatCents(bridge.total)}</dd>
-            <dt>Saldo contábil</dt>
-            <dd className={styles.mono}>{formatCents(bridge.ledgerBalance)}</dd>
-          </dl>
-        </section>
-      )}
-
-      {settlement && (
-        <section aria-labelledby="conc-settlement">
-          <h3 className={styles.subTitle} id="conc-settlement">
-            Baixa do saldo anterior (F3): {SETTLEMENT_SITUATION_LABELS[settlement.situation]}
-          </h3>
-          <p className={ui.muted}>
-            Saldo inicial da competência {formatCents(settlement.target)}; {count(settlement.candidates, 'lançamento candidato', 'lançamentos candidatos')} (reduzem o saldo, fora da integração das verbas do
-            critério); combinação exata, sem tolerância.
-            {settlement.settled.length > 0 && ` Baixado em ${count(settlement.settled.length, 'lançamento', 'lançamentos')}, ${formatCents(settlement.settledAmount)}.`}
-          </p>
-          {settlement.settled.length > 0 && <LinesTable lines={settlement.settled} caption="Lançamentos da baixa" />}
-          {settlement.runnerUp && <LinesTable lines={settlement.runnerUp} caption="Outra combinação empatada (não escolhida)" />}
-        </section>
-      )}
-
-      {detail.findings.length > 0 && (
-        <section aria-labelledby="conc-account-findings">
-          <h3 className={styles.subTitle} id="conc-account-findings">
-            Achados da conta
-          </h3>
-          <ul className={styles.samples}>
-            {detail.findings.map((f, i) => (
-              <li key={i}>
-                <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
-                  {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
-                </span>
-                <span className={styles.sampleWhy}>{agree(f.message)}</span>
-                {onFinding && f.lines > 0 && (
-                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
-                    Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
-                  </button>
-                )}
-                {onFinding && f.code === 'F1c' && f.accountIndex !== null && (
-                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'integration')}>
-                    Ver na tabela de integração
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {detail.narrative && (
-        <section aria-labelledby="conc-narrative">
-          <h3 className={styles.subTitle} id="conc-narrative">
-            Texto do critério
-          </h3>
-          <p className={styles.narrative}>{detail.narrative}</p>
-          {onCopy && (
-            <div className={styles.justifyActions}>
-              <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} onClick={onCopy}>
-                <Icon name="copy" size={15} />
-                Copiar o texto do critério
-              </button>
-              {copied && <span className={ui.muted}>Texto copiado.</span>}
-            </div>
-          )}
-        </section>
-      )}
     </>
   );
 }
 
-/** The detail of an account: asks the worker for it; a side panel over the screen (DetailPane). */
-export function ConcAccountDialog({
-  client,
-  row,
-  justification,
-  onClose,
-  onLedger,
-  onFinding,
-}: {
-  client: WorkerClient;
-  /** The account in the summary; one not analysed shows only the reason, and can be justified too. */
-  row: ReconciliationAccountRow;
-  justification: Omit<ConcJustificationProps, 'row'>;
-  onClose: () => void;
-  onLedger: (index: number) => void;
-  onFinding?: OnFinding;
-}) {
-  const { index } = row;
-  const analyzed = row.status === 'analyzed';
+/** The detail of an account, asked to the worker when the account changes (null while it comes, or not analyzed). */
+export function useAccountDetail(client: WorkerClient, row: ReconciliationAccountRow | undefined): { detail: ReconciliationAccountDetail | null; error: string | null } {
+  const index = row?.index ?? null;
+  const analyzed = row?.status === 'analyzed';
   const [detail, setDetail] = useState<ReconciliationAccountDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
   useEffect(() => {
     let current = true;
     setDetail(null);
-    setCopied(false);
-    if (!analyzed) return;
+    setError(null);
+    if (index === null || !analyzed) return;
     client
       .query({ type: 'account', index })
-      .then((answer) => current && (setDetail(answer.data), setError(null)))
+      .then((answer) => current && setDetail(answer.data))
       .catch((e: Error) => current && setError(e.message));
     return () => {
       current = false;
     };
   }, [client, index, analyzed]);
-
-  const copy = () => {
-    if (!detail) return;
-    void navigator.clipboard
-      ?.writeText(detail.narrative)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false));
-  };
-
-  return (
-    <DetailPane
-      labelledBy="conc-account-title"
-      kind="Conta"
-      closeLabel="Fechar os detalhes da conta"
-      onClose={onClose}
-      bodyClassName={styles.drawerBody}
-      footer={<ConcJustification key={row.account} row={row} {...justification} />}
-      actions={
-        analyzed && (
-        <button type="button" className={cx(ui.btn, ui.secondary, ui.sm)} disabled={!detail} onClick={() => onLedger(index)}>
-          <Icon name="table" size={15} />
-          Ver no Razão
-        </button>
-        )
-      }
-    >
-      {error ? (
-        <p className={cx(ui.alert, ui.error)} role="alert">
-          <Icon name="xCircle" />
-          <span>{error}</span>
-        </p>
-      ) : !analyzed ? (
-        <>
-          <h2 id="conc-account-title" className={styles.drawerTitle}>
-            {accountTitle(row)}
-          </h2>
-          <p className={cx(ui.alert, ui.info)}>
-            <Icon name="info" />
-            <span>Conta não analisada nesta sessão: {row.reason}</span>
-          </p>
-        </>
-      ) : detail ? (
-        <ConcAccountDetailView detail={detail} titleId="conc-account-title" onCopy={copy} copied={copied} {...(onFinding && { onFinding })} />
-      ) : (
-        <p className={ui.muted} id="conc-account-title">
-          Carregando a conta…
-        </p>
-      )}
-    </DetailPane>
-  );
+  return { detail, error };
 }

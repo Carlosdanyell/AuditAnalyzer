@@ -24,7 +24,6 @@ import { PROVISION_BRIDGE_LINES, analyzeProvisionAccount, type ProvisionAccount,
 import { expectedOf, payrollScopes, type ExpectedResult, type PatternAAccount } from './expected';
 import { accountFindings, suggestedSituation, type AccountFinding, type SuggestedSituation } from './findings';
 import { checkIntegration, type IntegrationResult } from './integration';
-import { criterionText } from './narrative';
 import { findSettlement, type SettlementResult } from './settlement';
 
 export interface PayrollAnalysisInput {
@@ -99,7 +98,6 @@ export interface PayrollAccountResult {
   findings: AccountFinding[];
   /** 7.6; null when the account is not analyzed. */
   situation: SuggestedSituation | null;
-  narrative: string;
   invariants: { 'CC-2': boolean; 'CC-3': boolean; 'CC-4': boolean } | null;
   /** Padrão B: the result of the engine of the provisions (8.3 to 8.5); null for Padrão A and when not analyzed. */
   provision: ProvisionAccountResult | null;
@@ -155,7 +153,6 @@ function emptyResult(a: PayrollProfileConfig['accounts'][number], status: 'notIn
     bridge: null,
     findings: [],
     situation: null,
-    narrative: '',
     invariants: null,
     provision: null,
   };
@@ -201,7 +198,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
       accounts.push(emptyResult(a, 'notAnalyzed', 'não analisada — o GPER040 não tem o bloco do escopo do perfil'));
       continue;
     }
-    accounts.push(analyzeAccount(a, view, payroll, scopes, period, profile, ledger, classLabel));
+    accounts.push(analyzeAccount(a, view, payroll, scopes, profile, ledger, classLabel));
   }
 
   const analyzed = accounts.filter((x) => x.status === 'analyzed' && x.provision === null);
@@ -349,7 +346,6 @@ function provisionResult(a: ProvisionAccount, view: CombinedLedger['accounts'][n
     bridge: { parcels: b.parcels, total: b.total, ledgerBalance: provision.ledgerBalance, closes: b.closes, unassigned: b.unassigned, repeated: b.repeated },
     findings: [...provision.findings.map((f): AccountFinding => ({ code: f.code, severity: f.severity, account: f.account, message: f.message, ...(f.branch !== undefined ? { branch: f.branch } : {}), ...(f.verba !== undefined ? { verba: f.verba } : {}), ...(f.lines ? { lines: f.lines } : {}) })), ...ledgerFindings],
     situation: provision.situation,
-    narrative: provision.narrative,
     invariants: { ...provision.invariants },
     provision,
   };
@@ -360,7 +356,6 @@ function analyzeAccount(
   view: CombinedLedger['accounts'][number],
   payroll: PayrollReport,
   scopes: ReturnType<typeof payrollScopes>,
-  period: string,
   profile: PayrollProfileConfig,
   ledger: CombinedLedger,
   classLabel: (id: BatchClassId) => string,
@@ -417,16 +412,6 @@ function analyzeAccount(
     const part = view.types[t];
     if (part) balanceByType[t] = natural(side, part.competenceClosing);
   }
-  const identified = settlement.situation === 'IDENTIFICADA';
-  const narrative = criterionText({
-    period,
-    scope: profile.payrollReport.scope,
-    expected,
-    ledgerBalance: view.competenceClosing,
-    difference,
-    parcels: bridge.parcels.slice(1),
-    settlement: identified ? { opening: competenceOpening, dates: settlement.settled.map((i) => lines[i]!.date) } : null,
-  });
   return {
     account: a.account,
     name: a.name,
@@ -449,7 +434,6 @@ function analyzeAccount(
     bridge,
     findings,
     situation: suggestedSituation(difference, findings, settlement.situation),
-    narrative,
     invariants: {
       'CC-2': b.unassigned.length === 0 && b.repeated.length === 0 && b.unknown.length === 0,
       'CC-3': b.total === ledgerBalance,

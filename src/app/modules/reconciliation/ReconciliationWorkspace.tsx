@@ -1,83 +1,33 @@
 /**
- * Workspace of the Conciliador after the analysis (docs/REGRAS_CONCILIADOR.md, section 9; by account since 21/12/2026):
- * Leitura, Contas (the accounts of the profile, then the findings by severity), Tabelas (the bar with the Teste filter —
- * the codes of finding — and the search; the tables Contas, Folha, Integração, Razão and Achados on the whole screen) and
- * Exportação (the workpaper, with the justifications of the competence). The account of a row opens in a side panel over
- * the screen, with the difference, the bridge and the justification together. The table, its filter, the side panel and
- * the justifications live here; the shell (App.tsx) owns the files, the processing and the view chosen.
+ * Workspace of the Conciliador after the analysis (docs/REGRAS_CONCILIADOR.md, section 9; its own flow since 23/12/2026):
+ * two views. Arquivos is the reading — every file, its checks and the invariants — with the files of the session to
+ * replace, add or remove. Conciliação is the desk (ConcDeskView): the accounts on the left, the account open in the
+ * centre and, under it, the rows of that account. The export of the differences is a button on the desk. The shell
+ * (App.tsx) owns the files, the processing and the view chosen; the account open survives a new analysis of the same
+ * accounts (a file replaced after a correction), by its code, in memory only.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { AnalysisLayout, TestFilter, TestNote } from '../../../components/AnalysisLayout';
 import { Icon } from '../../../components/Icon';
+import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { count } from '../../../shared/format';
 import {
   RECONCILIATION_SEVERITY_LABELS,
-  RECONCILIATION_TABLES,
   isReconciliationReconciliation,
   isReconciliationSummary,
-  type ReconciliationExportJustification,
+  type ReconciliationAccountRow,
   type ReconciliationFinding,
   type ReconciliationSummary,
   type ReconciliationTableFilter,
   type ReconciliationTableId,
 } from '../../../shared/modules/reconciliation';
-import { loadReconciliationJustifications, reconciliationJustificationKey, saveReconciliationJustification, type ReconciliationJustification } from '../../reconciliationJustificationStore';
-import { ExportView, type ExportContent } from '../../views/ExportView';
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
-import { ConcAccountDialog } from './ConcAccountPanel';
-import { BlockingNotice, ConcPanelView } from './ConcPanelView';
+import { ConcAccountDetailView, useAccountDetail, type OnFinding } from './ConcAccountPanel';
+import { AccountList, BlockingNotice, DeskTitle, ExportDifferences, deskAccounts, inSession } from './ConcDeskView';
+import { ConcFiles } from './ConcFiles';
 import { ConcReconciliationView } from './ConcReconciliationView';
-import { concAnalysisTests } from './analysisTests';
 import { findingTitle } from './labels';
 import styles from './ConcScreens.module.css';
-
-/** The justifications of the screen for the competence of the session, in the order of the profile (sent to the export). */
-export function concExportJustifications(summary: ReconciliationSummary, justifications: ReadonlyMap<string, ReconciliationJustification>): ReconciliationExportJustification[] {
-  return summary.accounts.flatMap((a) => {
-    const j = justifications.get(reconciliationJustificationKey(summary.period, a.account));
-    return j && (j.text.trim() !== '' || j.status !== null) ? [{ account: a.account, text: j.text, status: j.status }] : [];
-  });
-}
-
-/** What the Exportação says about the workpaper of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 10). */
-export function concExportContent(justificationCount: number, onOpenJustifications: () => void): ExportContent {
-  return {
-    intro:
-      'A planilha é gerada neste computador e salva pelo navegador. Ela é toda amarrada por fórmulas: a Integracao soma o Razao e a Folha_Filial, a Ponte soma as parcelas do Razao até o saldo contábil, e o Resumo mostra "Confere" em cada conta quando tudo amarra e é igual ao que a ferramenta calculou.',
-    facts: (
-      <>
-        <li>
-          <Icon name="calendar" size={16} />
-          <span>
-            <strong>Competência:</strong> a da folha (GPER040); o razão entra com o saldo inicial da competência e os lançamentos dela, por tipo de saldo.
-          </span>
-        </li>
-        <li>
-          <Icon name="justify" size={16} />
-          <span>
-            <strong>Justificativas:</strong> {count(justificationCount, 'conta', 'contas')} com justificativa ou situação nesta competência; vão para o Resumo.{' '}
-            {justificationCount === 0 && (
-              <button type="button" className={ui.link} onClick={onOpenJustifications}>
-                Escrever justificativas
-              </button>
-            )}
-          </span>
-        </li>
-      </>
-    ),
-    sheets: [
-      ['Resumo', 'por conta: esperado, saldo real, pré-lançamento e combinado, diferença, situação, baixa, justificativa e amarração', 'panel'],
-      ['Criterios', 'verbas, sinais e colunas de cada conta, perfil, classes de lote e o texto do critério', 'sliders'],
-      ['Folha_Escopo e Folha_Filial', 'verba × valor no escopo e por filial, amarrados com o rodapé', 'table'],
-      ['Integracao e Razao', 'chave verba × filial e as linhas da competência, com tipo de saldo, classe e parcela', 'layers'],
-      ['Ponte', 'as parcelas de cada conta até o saldo contábil, ao lado dos valores da ferramenta', 'flag'],
-      ['Rastreabilidade', 'SHA-256 e formato dos arquivos, parâmetros do razão e verificações', 'hash'],
-    ],
-    tabs: ['Resumo', 'Criterios', 'Folha_Escopo', 'Folha_Filial', 'Integracao', 'Razao', 'Ponte'],
-  };
-}
 
 /** Text of the chip of the filter that opened a table. */
 export function concFilterText(filter: ReconciliationTableFilter, summary: ReconciliationSummary): string {
@@ -92,139 +42,190 @@ export function concFilterText(filter: ReconciliationTableFilter, summary: Recon
   if (filter.part === 'after') parts.push('depois da competência');
   if (filter.part === 'before') parts.push('antes da competência');
   if (filter.balanceType) parts.push(filter.balanceType === '1' ? 'real (1)' : 'pré-lançamento (9)');
-  if (filter.parcel) parts.push(`parcela ${filter.parcel}`);
+  if (filter.parcel) parts.push(`item ${filter.parcel}`);
   if (filter.report) parts.push(filter.report === 'vacation' ? 'GPER070' : 'GPER090');
   if (filter.settled) parts.push('baixa do saldo anterior');
   if (filter.checked) parts.push('integração conferida com a folha');
-  if (filter.keyStatus) parts.push({ equal: 'confere', different: 'diverge', missing: 'sem integração', zero: 'zero na folha' }[filter.keyStatus]);
+  if (filter.keyStatus) parts.push({ equal: 'confere', different: 'diverge', missing: 'sem integração', zero: 'zero na folha', divergent: 'só divergentes' }[filter.keyStatus]);
   if (filter.severity) parts.push(RECONCILIATION_SEVERITY_LABELS[filter.severity]);
   if (filter.code) parts.push(`${filter.code} · ${findingTitle(filter.code)}`);
   return parts.join(' · ');
 }
 
-export function ReconciliationWorkspace({ viewClassName, client, module, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId }: WorkspaceProps) {
-  const [request, setRequest] = useState<TableRequest>({ table: 'concFindings', filter: {} });
-  const [opened, setOpened] = useState<number | null>(null);
-  const [justifications, setJustifications] = useState<Map<string, ReconciliationJustification>>(new Map());
-  const [loaded, setLoaded] = useState(true);
+/** The tables under the account open, by what they show of it. */
+export function deskTabs(row: Pick<ReconciliationAccountRow, 'mode'> | undefined): { id: ReconciliationTableId; label: string }[] {
+  return [
+    { id: 'concIntegration', label: 'Conferência por chave' },
+    { id: 'concLedger', label: 'Lançamentos' },
+    { id: row?.mode === 'provision' ? 'concProvisions' : 'concPayroll', label: 'Suporte' },
+    { id: 'concFindings', label: 'Achados' },
+  ];
+}
 
-  // A new analysis starts the tables and the side panel over.
+/** What a table of the desk shows first for an account: the divergent keys, the entries of the competence, the criterion. */
+export function deskFilter(table: ReconciliationTableId, account: number): ReconciliationTableFilter {
+  if (table === 'concIntegration') return { account, keyStatus: 'divergent' };
+  if (table === 'concPayroll') return { account, criterion: true };
+  return { account };
+}
+
+/** The account open on the desk, kept across analyses of this session by its code (memory only). */
+let lastAccount: string | null = null;
+
+function initialAccount(summary: ReconciliationSummary | null): number | null {
+  if (!summary) return null;
+  const kept = summary.accounts.find((a) => inSession(a) && a.account === lastAccount);
+  return (kept ?? deskAccounts(summary, 'all')[0])?.index ?? null;
+}
+
+export function ReconciliationWorkspace({ viewClassName, client, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId, files }: WorkspaceProps) {
+  const summary = anySummary && isReconciliationSummary(anySummary) ? anySummary : null;
+  const [selected, setSelected] = useState<number | null>(() => initialAccount(summary));
+  const tableFor = (index: number | null, table: ReconciliationTableId = 'concIntegration'): TableRequest => ({ table, filter: index === null ? {} : { conc: deskFilter(table, index) } });
+  const [request, setRequest] = useState<TableRequest>(() => tableFor(selected));
+
+  // A new analysis opens the same account when it is still there, otherwise the first of the list.
   useEffect(() => {
-    setRequest({ table: 'concFindings', filter: {} });
-    setOpened(null);
+    const index = initialAccount(summary);
+    setSelected(index);
+    setRequest(tableFor(index));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysisId]);
 
+  const row = selected === null ? undefined : summary?.accounts[selected];
+  const { detail, error } = useAccountDetail(client, row);
+
+  const select = useCallback((index: number) => {
+    setSelected(index);
+    setRequest({ table: 'concIntegration', filter: { conc: deskFilter('concIntegration', index) } });
+  }, []);
   useEffect(() => {
-    let current = true;
-    void loadReconciliationJustifications().then((stored) => {
-      if (!current) return;
-      setLoaded(stored !== null);
-      if (stored) setJustifications(stored);
-    });
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  const openTable = useCallback(
-    (table: ReconciliationTableId, conc: ReconciliationTableFilter) => {
-      setOpened(null);
-      setRequest((before) => ({ table, filter: { conc, ...(before.filter.search && { search: before.filter.search }) } }));
-      onView('analysis');
-    },
-    [onView],
-  );
-
-  const saveJustification = useCallback(async (item: ReconciliationJustification) => {
-    setJustifications((m) => new Map(m).set(reconciliationJustificationKey(item.period, item.account), item));
-    return saveReconciliationJustification(item);
-  }, []);
+    if (row) lastAccount = row.account;
+  }, [row]);
 
   if (!isReconciliationReconciliation(anyReconciliation)) return null;
   const reconciliation = anyReconciliation;
-  const summary = anySummary && isReconciliationSummary(anySummary) ? anySummary : null;
-  const onFinding = (f: ReconciliationFinding, what: 'lines' | 'integration') => {
-    if (!summary) return;
+  const failures = reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed);
+  const filesBar = <ConcFiles data={reconciliation} files={files.list} onReplace={files.onReplace} onOpenReading={() => onView('reading')} />;
+
+  if (view === 'reading' || !summary) {
+    return (
+      <div className={viewClassName} key={view}>
+        <div className={styles.view}>
+          {filesBar}
+          <ConcReconciliationView data={reconciliation} summary={summary} preview={null} />
+          {!summary && <p className={ui.muted}>Análise sem resumo.</p>}
+        </div>
+      </div>
+    );
+  }
+
+  const conc = request.filter.conc ?? {};
+  const openTable = (table: ReconciliationTableId, filter: ReconciliationTableFilter) => setRequest((before) => ({ table, filter: { conc: filter, ...(before.filter.search && { search: before.filter.search }) } }));
+  const onFinding: OnFinding = (f: ReconciliationFinding, what) => {
     if (what === 'integration' && f.accountIndex !== null) return openTable('concIntegration', { account: f.accountIndex, keyStatus: 'missing' });
     const position = summary.findings.findIndex((x) => x.code === f.code && x.accountIndex === f.accountIndex && x.branch === f.branch && x.verba === f.verba && x.message === f.message);
     if (position >= 0) openTable('concLedger', { finding: position });
   };
-  const openedRow = opened === null ? undefined : summary?.accounts[opened];
-  const dialog =
-    summary && openedRow ? (
-      <ConcAccountDialog client={client} row={openedRow} justification={{ period: summary.period, statuses: summary.workpaperStatuses, saved: justifications.get(reconciliationJustificationKey(summary.period, openedRow.account)) ?? null, loaded, onSave: saveJustification }} onClose={() => setOpened(null)} onLedger={(index) => openTable('concLedger', { account: index })} onFinding={onFinding} />
-    ) : null;
-
-  return (
+  const onRequest = (next: TableRequest) => {
+    // A tab opened with no filter shows the account open.
+    if (next.table !== request.table && selected !== null && !next.filter.conc) return setRequest({ ...next, filter: { ...next.filter, conc: deskFilter(next.table as ReconciliationTableId, selected) } });
+    setRequest(next);
+  };
+  const base = selected === null ? null : deskFilter(request.table as ReconciliationTableId, selected);
+  const chip = base && JSON.stringify(conc) !== JSON.stringify(base) ? concFilterText(conc, summary) : '';
+  const toolbar = (
     <>
-      <div className={viewClassName} key={view}>
-        {content()}
-      </div>
-      {dialog}
+      {request.table === 'concIntegration' && selected !== null && (
+        <span className={ui.segmented} role="group" aria-label="Chaves mostradas">
+          {(
+            [
+              ['divergent', 'Só divergentes'],
+              ['all', 'Todas as chaves'],
+            ] as const
+          ).map(([id, label]) => {
+            const active = id === 'divergent' ? conc.keyStatus === 'divergent' : conc.keyStatus === undefined;
+            return (
+              <button key={id} type="button" className={cx(ui.segment, active && ui.segmentActive)} aria-pressed={active} onClick={() => openTable('concIntegration', id === 'divergent' ? { account: selected, keyStatus: 'divergent' } : { account: selected })}>
+                {label}
+              </button>
+            );
+          })}
+        </span>
+      )}
+      {chip && (
+        <span className={styles.chip}>
+          <Icon name="filter" size={13} />
+          {chip}
+          <button type="button" aria-label="Voltar à conta aberta" onClick={() => base && openTable(request.table as ReconciliationTableId, base)}>
+            <Icon name="x" size={13} strokeWidth={2.4} />
+          </button>
+        </span>
+      )}
     </>
   );
 
-  function content() {
-    if (summary && view === 'overview') return <ConcPanelView summary={summary} justifications={justifications} onOpenTable={openTable} onOpenAccount={setOpened} />;
-    if (summary && view === 'analysis') {
-      const conc = request.filter.conc ?? {};
-      const selectedKey = request.table === 'concFindings' && conc.code ? conc.code : null;
-      // The code is shown by the list and the Teste filter; the chip names the rest of the filter.
-      const { code: _code, ...others } = conc;
-      void _code;
-      const chip = concFilterText(selectedKey ? others : conc, summary);
-      const tests = concAnalysisTests(summary);
-      const select = (key: string | null) =>
-        setRequest((before) => ({ table: 'concFindings', filter: { ...(key !== null && { conc: { code: key } }), ...(before.filter.search && { search: before.filter.search }) } }));
-      return (
-        <AnalysisLayout top={<BlockingNotice blocking={summary.blocking} />}>
-          <TablesView
-            fill
-            client={client}
-            scope={0}
-            request={request}
-            onRequest={setRequest}
-            tabs={RECONCILIATION_TABLES}
-            originFilters={false}
-            emptyHint="Ajuste a busca, o teste ou remova o filtro."
-            onRowClick={(_row, account) => account !== null && summary.accounts[account] !== undefined && summary.accounts[account]!.status !== 'notInLedger' && setOpened(account)}
-            lead={<TestFilter tests={tests} selected={selectedKey} onSelect={select} />}
-            note={<TestNote test={tests.find((t) => t.key === selectedKey) ?? null} onClear={() => select(null)} />}
-            toolbar={
-              chip && (
-                <span className={styles.chip}>
-                  <Icon name="filter" size={13} />
-                  {chip}
-                  <button type="button" aria-label="Remover filtro da conciliação" onClick={() => setRequest({ ...request, filter: { ...(request.filter.search && { search: request.filter.search }), ...(selectedKey && { conc: { code: selectedKey } }) } })}>
-                    <Icon name="x" size={13} strokeWidth={2.4} />
-                  </button>
-                </span>
-              )
-            }
-          />
-        </AnalysisLayout>
-      );
-    }
-    if (view === 'export') {
-      const items = summary ? concExportJustifications(summary, justifications) : [];
-      return (
-        <ExportView
-          client={client}
-          scopes={null}
-          scope={0}
-          onScopeChange={() => {}}
-          failures={reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed)}
-          content={concExportContent(items.length, () => onView('overview'))}
-          unavailable={summary ? null : 'Análise sem resumo: não há o que exportar.'}
-          extraOptions={{ conc: { justifications: items } }}
-        />
-      );
-    }
-    return (
-      <>
-        <ConcReconciliationView data={reconciliation} summary={summary} preview={module.preview} />
-        {view !== 'reading' && !summary && <p className={ui.muted}>Análise sem resumo.</p>}
-      </>
-    );
-  }
+  return (
+    <div className={viewClassName} key={view}>
+      <div className={styles.desk}>
+        <header className={styles.deskBar}>
+          <DeskTitle data={reconciliation} summary={summary} />
+          <ExportDifferences client={client} failures={failures} />
+        </header>
+        {filesBar}
+        <BlockingNotice blocking={summary.blocking} />
+        <div className={styles.deskBody}>
+          <AccountList summary={summary} selected={selected} onSelect={select} />
+          <div className={styles.deskMain}>
+            {!row ? (
+              <p className={ui.muted}>Nenhuma conta do perfil tem razão nesta sessão. Adicione o razão da conta que vai conciliar.</p>
+            ) : row.status !== 'analyzed' ? (
+              <section className={ui.card}>
+                <h2 className={styles.drawerTitle}>
+                  Conta {row.account} · {row.name}
+                </h2>
+                <p className={cx(ui.alert, ui.info)}>
+                  <Icon name="info" />
+                  <span>Conta não analisada nesta sessão: {row.reason}</span>
+                </p>
+              </section>
+            ) : error ? (
+              <p className={cx(ui.alert, ui.error)} role="alert">
+                <Icon name="xCircle" />
+                <span>{error}</span>
+              </p>
+            ) : detail ? (
+              <section className={cx(ui.card, styles.accountCard)} aria-labelledby="conc-account-title">
+                <ConcAccountDetailView
+                  detail={detail}
+                  titleId="conc-account-title"
+                  onFinding={onFinding}
+                  onOpenSide={(side) =>
+                    side === 'ledger' ? openTable('concLedger', { account: row.index, part: 'balance' }) : openTable(row.mode === 'provision' ? 'concProvisions' : 'concPayroll', deskFilter(row.mode === 'provision' ? 'concProvisions' : 'concPayroll', row.index))
+                  }
+                />
+              </section>
+            ) : (
+              <p className={ui.muted}>Carregando a conta…</p>
+            )}
+            {row && row.status === 'analyzed' && (
+              <section className={cx(ui.card, styles.deskTable)} aria-label="Linhas da conta">
+                <TablesView
+                  client={client}
+                  scope={0}
+                  request={request}
+                  onRequest={onRequest}
+                  tabs={deskTabs(row)}
+                  originFilters={false}
+                  emptyHint={request.table === 'concIntegration' && conc.keyStatus === 'divergent' ? 'Nenhuma chave divergente nesta conta. Veja todas as chaves.' : 'Ajuste a busca ou volte à conta aberta.'}
+                  toolbar={toolbar}
+                  panelChip={false}
+                />
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

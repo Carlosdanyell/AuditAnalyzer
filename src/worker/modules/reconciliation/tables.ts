@@ -282,9 +282,11 @@ export class ReconciliationTables {
       col('lines', 'Linhas do razão', 'int', 110),
     ];
     const rows: Row[] = [];
+    // `divergent`: the keys whose two sides differ (Diverge, and Sem integração of a verba with value).
+    const keep = (status: string) => !f.keyStatus || (f.keyStatus === 'divergent' ? status === 'different' || status === 'missing' : status === f.keyStatus);
     for (const { a, index } of this.selected(f)) {
       for (const k of a.integration?.keys ?? []) {
-        if (f.keyStatus && k.status !== f.keyStatus) continue;
+        if (!keep(k.status)) continue;
         rows.push({ account: index, cells: this.keyCells(a, k) });
       }
       // Padrão B (8.3): branch × line of the bridge, the report (effective total of the branch) against the ledger.
@@ -292,7 +294,7 @@ export class ReconciliationTables {
       if (!p || a.status !== 'analyzed') continue;
       for (const k of p.keys) {
         const status = k.equal ? 'equal' : 'different';
-        if (f.keyStatus && status !== f.keyStatus) continue;
+        if (!keep(status)) continue;
         rows.push({
           account: index,
           cells: {

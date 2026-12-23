@@ -44,8 +44,3 @@ export function screenFixture(): { fx: EngineFixture; real: LedgerFixture; preEn
   const { real, preEntry } = splitByType(fx.ledger);
   return { fx, real, preEntry };
 }
-
-/** A profile file with the situations of the user's workpaper (`workpaperStatuses`), for the Justificativas. */
-export function profileWithStatuses(profile: PayrollProfileFile): PayrollProfileFile {
-  return { ...profile, workpaperStatuses: ['Conciliado', 'Pendente de ajuste', 'Em análise'] };
-}

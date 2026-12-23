@@ -8,7 +8,6 @@ import { analyzePayroll, type PayrollAccountResult, type PayrollAnalysis } from 
 import { SUGGESTED_SITUATION_LABELS, suggestedSituation, type AccountFinding } from '../../src/worker/modules/reconciliation/profiles/payroll/findings';
 import { LedgerSheetReader, LedgerTextReader, type LedgerReading } from '../../src/worker/modules/reconciliation/reports/ctbr400';
 import { ledgerSpool, ledgerXml, type LedgerFixture } from '../synthetic/ledgerFixture';
-import { brMoney } from '../synthetic/payrollFixture';
 import {
   ASSET_ACCOUNT,
   NET_ACCOUNT,
@@ -130,21 +129,6 @@ describe('the synthetic payroll and ledger are coherent (base, no difference)', 
     // Movement by class of batch (natural side): payments of the Financeiro and the integration.
     expect(net.movements).toEqual({ integration: net.expected!.amount, financial: -500000, manual: 0, other: 0 });
   });
-
-  it('text of the criterion (7.7), first person, with the settlement of the opening balance', async () => {
-    const f = fixture();
-    const g = groupAmounts(f.payroll, 'Todos');
-    const r = await analyzed(f);
-    const total = g['B20']!.amountCents + g['7AB']!.amountCents;
-    expect(acc(r, VERBAS_ACCOUNT).narrative).toBe(
-      `Fizemos a comparação do saldo da conta com as verbas B20 DESC X (R$ ${brMoney(g['B20']!.amountCents)}) e 7AB BASE Y (R$ ${brMoney(g['7AB']!.amountCents)}) ` +
-        `da folha de pagamento de 10/2026 (GPER040, Grupo de Empresas / Todos), que somam R$ ${brMoney(total)}. O saldo final do razão é de R$ ${brMoney(total)} C. ` +
-        'Os valores são iguais e não há diferença. O saldo anterior (R$ 1.500,00) foi baixado em 20/10/2026 (1 lançamento).',
-    );
-    expect(acc(r, NET_ACCOUNT).narrative).toContain(`com a verba X99 LIQUIDO A RECE (R$ ${brMoney(g['X99']!.amountCents)}) da folha de pagamento de 10/2026 (GPER040, Grupo de Empresas / Todos), que soma R$`);
-    // Asset (natural side D): the book balance as the ledger prints it, debit.
-    expect(acc(r, ASSET_ACCOUNT).narrative).toContain(`O saldo final do razão é de R$ ${brMoney(g['A10']!.amountCents)} D.`);
-  });
 });
 
 describe('cases of the engine (section 6.2 of the phase)', () => {
@@ -261,8 +245,6 @@ describe('cases of the engine (section 6.2 of the phase)', () => {
     expect(parcel(a, 'movement:financial')).toBe(-12345);
     expect(a.difference).toBe(12345);
     expect(a.situation).toBe('differenceExplained');
-    expect(a.narrative).toContain('A diferença de R$ 123,45 é composta por: demais movimentos da competência: Financeiro (R$ -123,45).');
-    expect(a.narrative).toContain('O saldo anterior (R$ 1.000,00) foi baixado em 06/10/2026, 10/10/2026 e 12/10/2026 (3 lançamentos).');
   });
 
   it('opening partly paid: F3 NAO_IDENTIFICADA; 4th parcel = the whole opening; the bridge closes', async () => {
@@ -342,7 +324,6 @@ describe('cases of the engine (section 6.2 of the phase)', () => {
         settlement: [a.settlement!.situation, a.settlement!.settled.map((i) => [a.lines[i]!.date, a.lines[i]!.key])],
         bridge: a.bridge!.parcels.map((p) => [p.id, p.amount, p.lines.map((i) => [a.lines[i]!.date, a.lines[i]!.key])]),
         situation: a.situation,
-        narrative: a.narrative,
       }));
     expect(same(split)).toEqual(same(whole));
     for (const a of split.accounts) {

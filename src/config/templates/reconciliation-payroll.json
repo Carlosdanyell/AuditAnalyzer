@@ -22,7 +22,6 @@
     "verbaFromHistory": "^(?<code>[0-9A-Z]{3}) "
   },
   "settlementSearch": { "maxCandidates": 40 },
-  "workpaperStatuses": ["Conciliado", "Em análise", "Pendente"],
   "accounts": [
     { "account": "9.9.1.0.10.01", "name": "Salários a pagar (exemplo)", "naturalSide": "C", "tickMark": "#01", "mode": "netPay", "netPayCode": "X99" },
     {

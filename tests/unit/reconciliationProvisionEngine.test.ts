@@ -148,7 +148,6 @@ describe('Padrão B, base without difference (6.2)', () => {
     expect(p.listLines.vacationRelease).toEqual([]);
     expect(p.keys.some((k) => k.line === 'vacationRelease')).toBe(false);
     expect(parcel(p, 'vacationRelease')).toBe(0);
-    expect(p.narrative).not.toContain('férias gozadas');
   });
 
   it('the integration in pre-entry (9) with the opening in real (1) gives the same result as all in real', async () => {
@@ -160,22 +159,6 @@ describe('Padrão B, base without difference (6.2)', () => {
       expect([b.difference, b.situation, b.findings, b.keys]).toEqual([a.difference, a.situation, a.findings, a.keys]);
       expect(b.bridge.parcels.map((x) => [x.id, x.amount])).toEqual(a.bridge.parcels.map((x) => [x.id, x.amount]));
     }
-  });
-
-  it('the text of the criterion (8.5)', async () => {
-    const p = prov(await run(fixture()), VACATION_ACCOUNT);
-    expect(p.narrative).toMatch(/^Fizemos a comparação do saldo da conta com o saldo atual da coluna TOTAL FERIAS do relatório de provisão de férias de 10\/2026 \(GPER070, total do grupo de empresas\), que é de R\$ /);
-    expect(p.narrative).toContain('Os valores são iguais e não há diferença.');
-    expect(p.narrative).toContain('a provisão do mês (R$ ');
-    expect(p.narrative).toMatch(/corresponde às verbas P01 e P02 lançadas a crédito no razão \(R\$ [\d.]+,\d\d\), líquidas dos estornos "NEG" lançados a débito \(R\$ 10,00\)/);
-    expect(p.narrative).toContain(', igual ao saldo inicial da competência no razão: ');
-    expect(p.narrative).toContain('a baixa por férias gozadas (R$ ');
-    expect(p.narrative).toMatch(/; e a baixa por rescisão \(R\$ [\d.]+,\d\d\) corresponde à verba P21\./);
-    // Σ increases − Σ reversals = the provision of the month (no B1a).
-    const amounts = /lançadas a crédito no razão \(R\$ ([\d.]+,\d\d)\), líquidas dos estornos "NEG" lançados a débito \(R\$ ([\d.]+,\d\d)\)/.exec(p.narrative)!;
-    const cents = (t: string) => Number(t.replace(/\./g, '').replace(',', ''));
-    expect(cents(amounts[1]!) - cents(amounts[2]!)).toBe(p.group.accrual);
-    expect(p.narrative).toContain('se anulam no total do grupo e não geram lançamento contábil.');
   });
 });
 
@@ -189,7 +172,6 @@ describe('Padrão B, the cases of 6.2', () => {
     expect(parcel(p, 'accrual')).toBe(1000);
     expect(p.difference).toBe(-1000);
     expect(p.situation).toBe('integrationError');
-    expect(p.narrative).toContain('não corresponde às verbas P01 e P02');
   });
 
   it('B1b: a verba of another account in the provision account', async () => {
@@ -219,7 +201,6 @@ describe('Padrão B, the cases of 6.2', () => {
     expect(parcel(p, 'movement:manual')).toBe(-2000);
     expect(p.difference).toBe(-3000);
     expect(p.situation).toBe('differenceExplained');
-    expect(p.narrative).toContain('A diferença de R$ -30,00 é composta por: saldo inicial da competência menos o saldo anterior do relatório (R$ 50,00); demais movimentos da competência');
   });
 
   it('the other provision accounts are not touched by the change of one', async () => {

@@ -130,21 +130,6 @@
 }
 
 /* Painel: a row per account. */
-.accounts td,
-.accounts th {
-  white-space: nowrap;
-}
-
-.reason {
-  color: var(--text-muted);
-  white-space: normal !important;
-}
-
-.counts {
-  display: inline-flex;
-  gap: 8px;
-}
-
 .banner {
   margin: 0;
 }
@@ -182,31 +167,9 @@
   font-weight: 600;
 }
 
-/* The body of the side panel of an account (the sheet itself is DetailPane.module.css). */
-.drawerBody {
-  gap: 18px;
-}
-
 .drawerTitle {
   font-size: var(--fs-title);
   overflow-wrap: anywhere;
-}
-
-.drawerFacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 28px;
-  margin: 0;
-  font-size: var(--fs-small);
-}
-
-.drawerFacts dt {
-  font-size: var(--fs-micro);
-  color: var(--text-muted);
-}
-
-.drawerFacts dd {
-  margin: 0;
 }
 
 /* The totals close the column of the amounts above them. */
@@ -234,46 +197,6 @@
 .historyCell {
   min-width: 180px;
   white-space: normal !important;
-}
-
-.narrative {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-
-/* The justification at the bottom of the detail of an account. */
-.justify {
-  display: grid;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
-}
-
-.justifyText textarea {
-  width: 100%;
-  min-height: 60px;
-  max-height: 40vh;
-  resize: vertical;
-}
-
-.justifyActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 14px;
-}
-
-.justifyNote {
-  flex: 1;
-  align-self: center;
-  min-width: 180px;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
 }
 
 /* The filter that opened a table, in the toolbar of the tables. */
@@ -306,7 +229,344 @@
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
+/* ── The reconciliation desk (23/12/2026) ── */
+
+.desk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.deskBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.deskTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deskHeading {
+  margin: 0;
+  font-size: var(--fs-subtitle);
+}
+
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.exportConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  color: var(--warn);
+}
+
+.exportStatus {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.exportError {
+  color: var(--error);
+}
+
+/* Files of the session: one chip each, with replace and remove. */
+.filesBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fileChip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.fileChipMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.fileChipMain:hover,
+.fileAction:hover {
+  background: var(--surface-muted);
+}
+
+.fileReport {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.fileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileAction {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  border: none;
+  border-left: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* Accounts on the left, the account open in the centre. */
+.deskBody {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.deskMain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.accountList {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(calc(100dvh / var(--ui-zoom, 1)) - 40px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.listFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.listChip {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.listChipActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.accountItems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.accountItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.accountItem:hover {
+  background: var(--surface-muted);
+}
+
+.accountItemActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.accountCode {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.accountName {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountItem .accountCode {
+  grid-row: 1;
+}
+
+.accountPill {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountDiff {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.accountDiffOn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.accountCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.accountHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.accountHead + p {
+  margin: -10px 0 0;
+}
+
+/* Support × book balance × difference. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.figure dt {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.figure dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.figureValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  text-align: left;
+}
+
+.figureAlert {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-soft);
+}
+
+.criterionFold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.criterionFold[open] > summary {
+  margin-bottom: 10px;
+}
+
+.deskTable {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (width < 900px) {
+  .deskBody,
+  .figures {
+    grid-template-columns: 1fr;
+  }
+
+  .accountList {
+    position: static;
+    max-height: none;
+  }
+
   .sides {
     grid-template-columns: 1fr;
   }

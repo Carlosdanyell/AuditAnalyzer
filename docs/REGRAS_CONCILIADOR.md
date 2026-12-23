@@ -604,10 +604,14 @@ saldoContabil = esperado
 | Com diferença — conferir | demais casos com diferença ≠ 0 |
 | Erro de integração | qualquer F1a ou B1a |
 
-As situações do papel de trabalho do usuário (`workpaperStatuses`) são escolhidas por ele no detalhe da conta; o
-módulo nunca as preenche.
+A situação sugerida é o **status da conta** na mesa de conciliação (seção 9). Desde 23/12/2026 (versão 2.14.0) não há
+situação do papel de trabalho do usuário: `workpaperStatuses` de um perfil antigo é aceito na leitura e descartado.
 
-### 7.7 Texto do critério (padrão do usuário)
+### 7.7 Texto do critério (retirado em 2.14.0)
+
+**Retirado em 23/12/2026 (decisão do usuário):** "A ideia da ferramenta é conciliar, não gerar papel de trabalho (por
+enquanto faço isso com a IA). Então texto do critério, justificativas ou qualquer outra função nesse sentido pode
+remover." O texto abaixo (e o de 8.5) fica como registro do que foi validado até a 2.13.0.
 
 Por conta, em primeira pessoa, no estilo da aba 4 do papel de trabalho do usuário:
 
@@ -753,7 +757,7 @@ saldoContabil = ATUAL
 
 Identidade fecha em centavos (CC-3).
 
-### 8.5 Texto do critério (Padrão B)
+### 8.5 Texto do critério (Padrão B; retirado em 2.14.0, ver 7.7)
 
 > Fizemos a comparação do saldo da conta com o saldo atual da coluna {coluna} do relatório de provisão de
 > {férias | 13º salário} de {mês/ano} ({GPER070 | GPER090}, total do grupo de empresas), que é de R$ {ATUAL}. O saldo
@@ -781,7 +785,7 @@ Identidade fecha em centavos (CC-3).
   com valor ≠ 0. Com diferença, sem Erro e sem ela: "Com diferença — composição identificada"; com ela: "Com
   diferença — conferir". B1a: "Erro de integração". Diferença zero com B1b, B1c, B1d ou B2: "Sem diferença — conferir
   alertas".
-- Texto do critério: o de 8.5; cada linha da movimentação diz "corresponde às verbas …" quando todas as filiais da
+- Texto do critério (até 2.13.0): o de 8.5; cada linha da movimentação diz "corresponde às verbas …" quando todas as filiais da
   linha batem e "não corresponde às verbas …, que somam R$ … no razão" quando não; a baixa por férias só aparece em
   conta de férias com `vacationRelease`; sem transferências no mês: "Não houve transferências entre filiais no mês.";
   com entrada ≠ saída: "… não se anulam no total do grupo.".
@@ -791,7 +795,7 @@ Identidade fecha em centavos (CC-3).
 - Desde a etapa 5, a conta de provisão com o relatório na sessão é uma conta **analisada** (`provisionResult` em
   `analyze.ts`): esperado = `ATUAL` do grupo na coluna da conta; diferença = B3; ponte de 8.4; achados B1a a B3 (e os
   T do razão); sem integração verba × filial e sem baixa (F3). O detalhe fica em `PayrollAccountResult.provision`.
-- Texto do critério ajustado ao papel de trabalho do usuário (validação de 23/12/2026): "à verba X" no singular e "às
+- Texto do critério ajustado ao papel de trabalho do usuário (validação de 23/12/2026; retirado na 2.14.0): "à verba X" no singular e "às
   verbas X, Y e Z" no plural; a provisão do mês traz o que foi lançado no razão — "lançadas a crédito no razão (R$ Σ dos
   lançamentos que aumentam o saldo), líquidas dos estornos "{marcador}" lançados a débito (R$ Σ dos estornos)" (crédito
   e débito trocam numa conta devedora); "partindo do saldo anterior de R$ {ANTER}, igual ao saldo inicial da
@@ -799,33 +803,44 @@ Identidade fecha em centavos (CC-3).
 
 ---
 
-## 9. Tela
+## 9. Tela — a mesa de conciliação
 
-**Trilho desde 21/12/2026: Leitura · Contas · Tabelas · Exportação** (`views` do descritor). A unidade de trabalho é a
-conta: **Contas** é a tabela "Contas do perfil" com os achados por gravidade, e é onde a análise abre; a justificativa e
-a situação do papel de trabalho são escritas no pé do detalhe da conta, ao lado da ponte que elas explicam, e a coluna
-Justificativa mostra o que falta; **Tabelas** são as listas linha a linha. O que segue descreve o fluxo anterior; Visão
-geral = Contas, Análise = Tabelas.
+**Desde 23/12/2026 (versão 2.14.0), fluxo próprio, sem igualar ao das outras ferramentas** (decisão do usuário: "não
+necessariamente vai ter o mesmo fluxo das outras ferramentas… essa é uma ferramenta de conciliação que por enquanto só
+concilia folha, mas que pode ser ampliada"). Trilho: **Arquivos · Conciliação** (`views` do descritor); a análise abre
+na Conciliação, ou nos Arquivos quando uma verificação falhou ou deu alerta.
 
-Fluxo da plataforma: Arquivos → Processamento → Leitura → visões. Trilho da revisão de 25/11/2026: **Leitura · Visão
-geral · Análise · Justificativas · Exportação**. Os antigos
-Painel, Achados e Tabelas são a Visão geral (a tabela de contas e, desde 26/11/2026, os achados por gravidade abaixo
-dela) e a Análise (os códigos de achado no filtro **Teste** da barra, as tabelas na tela inteira, o detalhe da conta num
-painel por cima da tabela). Abaixo, os nomes antigos valem
-para o conteúdo, que não mudou.
-
-- **Reconciliação de leitura:** por arquivo: relatório e formato detectados, SHA-256, codificação, linhas, blocos,
-  colaboradores/funcionários, escopos de totalização, competência, intervalo e tipo de saldo do razão, e o quadro de
-  invariantes (L, R, P, V) com OK/falha.
-- **Painel:** uma linha por conta: tick mark, conta, nome, padrão (A/B), esperado, saldo contábil, diferença,
-  situação sugerida, baixa (A). Indicadores-chave (≤ 7): Contas, Sem diferença, Com diferença, Erros de integração,
-  Verbas sem integração (F1c), Linhas de integração conferidas, Competência.
-- **Achados:** Erro (F1a, B1a), Alerta (F1b–F1d, B1b–B1d, B2, T1, T3), Informativo (F1e, F3 não
-  identificada/ambígua, linhas fora da competência, T2). Toda diferença ≠ 0 aparece, sem filtro de valor.
-- **Painel lateral da conta:** critério, ponte (7.5 ou 8.4) com os lançamentos de cada parcela, baixa do saldo
-  anterior (A), quadro por filial (B), texto do critério com botão copiar.
-- **Tabelas:** Folha (escopo × verba), Provisões (filial × linha × coluna), Integração (chave × folha/provisão ×
-  razão × diferença × situação), Razão (linhas com classe de lote e marca de baixa), Contas.
+- **Arquivos:** a barra dos arquivos da sessão (abaixo) e a leitura: relatório e formato detectados, SHA-256,
+  codificação, linhas, blocos, colaboradores/funcionários, escopos, competência, intervalo e tipo de saldo do razão, o
+  quadro de invariantes (L, R, P, V, T, CC) e a visão do razão por conta.
+- **Barra dos arquivos** (nas duas visões): um item por arquivo com o relatório reconhecido, o nome e o estado (OK,
+  Alerta, Falha, Fora da análise); **Substituir** (outro arquivo no lugar), **Remover** e **Adicionar arquivo** refazem
+  a análise com a nova lista, sem voltar à tela inicial: é o ciclo do usuário — corrigir no Protheus, extrair o razão
+  de novo e reprocessar (D-14, uma conta por vez). A conta aberta continua aberta se ainda estiver na sessão (pelo
+  código, só na memória).
+- **Conciliação** (a mesa), de cima para baixo:
+  - competência e escopo da folha, e o botão **Exportar diferenças** (seção 10; com verificação bloqueante falhando,
+    exige marcar a confirmação ao lado);
+  - à esquerda, as **contas da sessão** (D-14): código, nome, status (a situação sugerida de 7.6) e a diferença, com
+    Erro de integração primeiro, depois as com diferença (maior em módulo primeiro) e as sem diferença, na ordem do
+    perfil; filtros Todas, Com diferença e Com erro; conta não analisada com o motivo; as contas do perfil sem razão
+    listadas embaixo;
+  - ao centro, a **conta aberta**: Suporte (folha ou relatório de provisão) × Contábil (saldo final da competência) ×
+    Diferença (suporte − contábil); **Itens de conciliação** (a ponte de 7.5 ou 8.4, cada item com os seus
+    lançamentos, e se a ponte fecha); **Itens a investigar** (os achados da conta, cada um abrindo as suas linhas na
+    tabela abaixo); a baixa do saldo anterior (F3, Padrão A); e, recolhido, o **critério da conta** (verbas e sinais;
+    no Padrão B, o relatório, a coluna, o total do grupo e o quadro por filial);
+  - sob a conta, as **linhas da conta**: Conferência por chave (abre em "Só divergentes": Diverge e Sem integração;
+    "Todas as chaves"), Lançamentos (o razão da conta), Suporte (a folha do critério ou o relatório de provisão) e
+    Achados. Suporte e Contábil abrem a tabela que os compõe. Um filtro vindo de um achado aparece como etiqueta, com
+    "Voltar à conta aberta".
+- Indicadores-chave do topo (≤ 7): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração
+  (F1c), Linhas de integração conferidas, Competência.
+- **Retirados em 2.14.0:** a tela Contas em tabela, a visão Tabelas, a visão Exportação, o painel lateral da conta, o
+  texto do critério com o botão copiar, a justificativa e a situação do papel de trabalho. A chave
+  `reconciliationJustifications` do IndexedDB não é mais lida nem gravada (o que estiver salvo fica onde está).
+- **Ampliação:** a lista de contas, os três números, os itens de conciliação, as linhas da conta e a barra dos arquivos
+  não dependem da folha: um perfil futuro (seção 14) entra com o seu suporte × razão na mesma mesa.
 
 **Como foi implementado (Fase 15, etapa 5, `worker/modules/reconciliation/ingest.ts`, `panel.ts`, `tables.ts` e
 `src/app/modules/reconciliation/`):**
@@ -845,81 +860,39 @@ para o conteúdo, que não mudou.
   arquivos. No mesmo formato, a comparação continua sendo a da R-7 (por conta).
 - Achados: os da conta vêm do motor (F2 como Alerta); entram também "OUT" (Informativo, lançamentos depois da
   competência, por conta) e os T das contas do razão fora do perfil. Ordem: severidade, conta do perfil, ordem do motor.
-- Painel = tabela: Esperado abre a Folha da conta (o critério no escopo; Σ Contribuição = esperado); os saldos abrem o
+- (Até 2.13.0) Painel = tabela: Esperado abre a Folha da conta (o critério no escopo; Σ Contribuição = esperado); os saldos abrem o
   Razão com uma linha "Saldo inicial da competência" por tipo de saldo e as linhas da competência (Σ = saldo, por tipo e
   combinado); a baixa abre os lançamentos da baixa (Σ = − baixa); a diferença abre o painel lateral (Σ das parcelas =
   saldo contábil). A conta fora do razão mantém o texto do motor ("conta fora da análise — não está no razão (CC-1)").
 - Contrato: comando `account` (índice da conta no perfil) para o painel lateral; filtros das tabelas em `filter.conc`
   (`ReconciliationTableFilter`, `src/shared/modules/reconciliation.ts`), para não colidir com os campos dos outros
   módulos. Desde a etapa 6, a sessão oferece `export` (seção 10).
-- Justificativas: por competência **e** conta (a mesma conta em outro mês é outra justificativa), no IndexedDB (chave
-  `reconciliationJustifications`, `docs/ARQUITETURA.md`, seção 6); vão ao worker só na exportação (as da competência da
-  sessão, para o Resumo; etapa 6) e ainda não à cópia de segurança.
+- Justificativas (até 2.13.0, retiradas na 2.14.0): por competência e conta, no IndexedDB (chave
+  `reconciliationJustifications`).
 
-## 10. Planilha exportada (tudo por fórmula)
+## 10. Exportação simples das diferenças
 
-Gerador próprio (`src/worker/export/`), fontes Aptos/Aptos Display, regras da seção "Planilha exportada" do
-`CLAUDE.md`.
+**Desde 23/12/2026 (versão 2.14.0):** "Pode manter uma exportação simples." O Conciliador concilia; o papel de trabalho
+o usuário monta fora da ferramenta. O botão **Exportar diferenças** da mesa gera
+`Conciliador_Diferencas_<AAAA-MM>_<data>.xlsx` (`worker/modules/reconciliation/export.ts`), em português, com os valores
+do motor:
 
-| Aba | Conteúdo | Amarração |
-|---|---|---|
-| Resumo | por conta: padrão, esperado, saldo real, saldo em pré-lançamento, saldo contábil combinado, diferença, situação, baixa | `SUMIFS` sobre as abas abaixo |
-| Criterios | por conta: verbas, sinais, colunas, texto do critério | dados de configuração |
-| Folha_Escopo | verba × valor no escopo; proventos, descontos, líquido | = rodapé lido (L-2/L-3) |
-| Folha_Filial | filial × verba | Σ filiais = Folha_Escopo (L-5) |
-| Provisoes | relatório × filial × linha da ponte × 8 colunas; total do grupo | Σ filiais = grupo (P-5); ponte por linha (P-2) |
-| Integracao | chave × folha ou provisão × razão × diferença × código do achado | `SUMIFS` sobre Razao, Folha_Filial e Provisoes |
-| Razao | linhas da competência das contas do perfil: tipo de saldo, classe de lote, verba, valor na natureza, "Baixa do saldo anterior?" (Sim/Não) | saldo final = saldo inicial + Σ, por tipo e combinado (R-1) |
-| Ponte | por conta, as parcelas de 7.5 ou 8.4 | Σ parcelas = saldo contábil (CC-3) |
-| Rastreabilidade | comum + parâmetros do razão + formato e versão do leitor de PDF | — |
+| Aba | Conteúdo |
+|---|---|
+| Contas | por conta da sessão: conta, nome, padrão, critério, suporte, saldo contábil, diferença (fórmula suporte − contábil), status, "Ponte fecha?" (Sim/Não), erros e alertas |
+| Itens | por conta analisada, cada item de conciliação (parcela da ponte) com o valor e a quantidade de lançamentos; Σ = saldo contábil |
+| Divergencias | só as chaves cujos lados diferem: filial × verba (A: Diverge, Sem integração) ou filial × linha da ponte (B), suporte, razão, diferença (fórmula razão − suporte), lançamentos |
+| Lancamentos | os lançamentos a investigar, com o motivo: os dos itens fora da integração conferida (fora do critério, sem verba reconhecível, demais movimentos, transferências) e os das chaves divergentes |
+| Arquivos | ferramenta, versão, data, competência, hash da configuração, contas do perfil sem razão, cada arquivo (tamanho, relatório, formato, SHA-256) e as verificações da leitura |
 
-Valores em número, datas como serial, indicadores Sim/Não, nenhuma mesclagem sobreposta, `IF(INDEX(...)="","",…)` em
-toda busca.
+Título e subtítulo nas linhas 1 e 2, cabeçalho na linha 4, congelado e com filtro; logo na aba Contas e rodapé em todas
+(`export/brand.ts`). Valores como número, datas como serial com formato, indicadores Sim/Não, fórmulas em inglês sem
+valor em cache e `fullCalcOnLoad`, fontes Aptos/Aptos Display, nenhuma mesclagem sobreposta, mesma sessão = mesmos
+bytes. Verificação bloqueante que falhou: a exportação exige confirmação, registrada na aba Arquivos.
 
-**Como foi implementado (Fase 15, etapa 6, `worker/modules/reconciliation/workpaper.ts` e `workpaperLabels.ts`):**
-- Abas, na ordem: Resumo, Criterios, Folha_Escopo, Folha_Filial, Integracao, Razao, Ponte, Rastreabilidade (Provisoes na
-  Fase 16). Arquivo `Conciliador_Folha_<AAAA-MM>_<data>.xlsx` (em inglês, `Reconciliation_Payroll_…`, com abas e rótulos
-  em inglês; o texto do critério, as mensagens das verificações e as descrições das verbas ficam como o motor as escreve,
-  em português). Folha_Escopo, Folha_Filial, Integracao e Razao são tabelas com o título na linha 1 e filtro.
-- **Valores lidos** entram como número: Folha_Escopo (o bloco de `payrollReport.scope`), Folha_Filial (os blocos de
-  filial do contrato do escopo, uma vez por empresa × filial, como a integração os usa) e Razao. **Tudo o mais é
-  fórmula**: a contribuição de cada verba (Criterios, `sinal × SUMIFS` na Folha_Escopo), o esperado (Σ das
-  contribuições da conta), a folha (`sinal × SUMIFS` na Folha_Filial por filial e verba) e o razão (`SUMIFS` no Razao
-  das linhas conferidas) de cada chave da Integracao, com a situação e o achado (F1a, F1b, F1c, F1e), o valor na natureza
-  de cada linha do Razao (pela natureza, débito e crédito), as parcelas e os saldos da Ponte e o Resumo.
-- **Razao:** por conta analisada e tipo de saldo, uma linha "Saldo inicial da competência" (o saldo no débito ou no
-  crédito, data = 1º dia da competência), depois as linhas da competência; assim "saldo final = saldo inicial + Σ"
-  (R-1) é o `SUMIFS` da conta, por tipo e combinado. Colunas "Parcela" (código), "Parcela da ponte", "Baixa do saldo
-  anterior?" e "Conferida com a folha?" (linha de integração com verba reconhecível, D-12), com Sim/Não.
-- **Ponte:** um bloco por conta; as parcelas têm códigos que o Excel não lê como número nem data: P1 esperado, P2
-  critério − esperado, P3 fora do critério, P4 saldo inicial − baixa (inclui as linhas "Saldo inicial da competência"
-  do Razao) e P5a–P5d demais movimentos por classe de lote (integration, financial, manual, other). Cada parcela é o
-  `SUMIFS` do Razao com o seu código (P2 menos o esperado); colunas de movimento por tipo de saldo (só as linhas). Ao
-  lado de cada parcela, dos saldos por tipo e combinado, do "A ponte fecha (CC-3)?" e da diferença, o **valor do
-  motor** e "Igual ao motor?": a planilha recalculada prova que calcula o que a ferramenta calculou.
-- **Resumo:** por conta, padrão, esperado, saldo real (1), pré-lançamento (9) ("Não carregado" quando o tipo falta),
-  combinado, diferença, situação sugerida e baixa (F3) como o motor as deu (dependem dos achados; não são refeitas por
-  fórmula), valor baixado (`SUMIFS` das linhas da baixa), situação no papel de trabalho e justificativa do usuário
-  (colunas de edição, amarelas) e "Amarração da conta". "Confere" quando: a ponte fecha; nenhuma parcela ou saldo da
-  Ponte difere do motor; a Integracao soma, do lado do razão, as linhas conferidas do Razao (valor e quantidade) e, nas
-  chaves do critério, o esperado (CC-4); nenhuma chave tem situação diferente da do motor; e a folha do escopo amarra
-  (proventos, descontos e líquido = rodapé, verba do líquido = rodapé, Σ das filiais = escopo por verba e no total). As
-  amarrações da Integracao, da Ponte e do Razao como um todo aparecem no quadro "Amarrações da planilha", mas não entram
-  na amarração de cada conta (uma conta errada não marca as outras). Quadro "Indicadores": os do Painel pela planilha ×
-  motor. Conta não analisada: o motivo do motor na situação e "—" na amarração; CC-6 vale para as contas analisadas.
-- Nenhuma busca por linha (INDEX) foi necessária: os valores de outra aba são `SUMIFS`/`COUNTIFS` ou referências a
-  células fixas, sempre preenchidas. Funções usadas: `SUMIFS`, `COUNTIFS`, `COUNTIF`, `COUNTA`, `SUM`, `ROUND`, `ABS`,
-  `IF`, `AND` (todas avaliadas pelo `tests/support/xlsxEval.ts`, sem extensão).
-- **Justificativas:** a tela envia as da competência da sessão em `ExportOptions.conc` (`ReconciliationExportOptions`);
-  o worker ignora conta fora do perfil.
-- **Rastreabilidade:** execução (versão, data, idioma, competência, escopo, SHA-256 da configuração), diferenças da
-  configuração em relação ao padrão (a lista de contas numa linha só, que remete a Criterios), cada arquivo (tamanho,
-  relatório, formato, codificação, linhas, tipo de saldo, intervalo ou competência, papel na análise, SHA-256), todos
-  os parâmetros de cada razão e o quadro de verificações. A versão do leitor de PDF entra com o PDF (Fase 16).
-- Verificação bloqueante que falhou: a exportação exige confirmação, registrada no Resumo e na Rastreabilidade (padrão
-  da plataforma); data anterior a 01/01/1901 na planilha impede a exportação (`export/common/guards.ts`).
-- CC-6 é provada nos testes (`tests/unit/reconciliationWorkpaper.test.ts`, avaliador; e2e da Exportação) e conferida
-  no LibreOffice com a planilha sintética e a real (contas com razão: todas "Confere").
+**Até 2.13.0** a exportação era o papel de trabalho amarrado por fórmulas (Resumo, Criterios, Folha_Escopo, Folha_Filial,
+Provisoes, Integracao, Razao, Ponte, Rastreabilidade, com "Confere" por conta, CC-6); o que segue registra como foi
+validado.
 
 **Como foi implementado (Fase 16, etapa 5, `panel.ts`, `tables.ts`, `workpaper.ts`, `src/app/modules/reconciliation/`):**
 - **Tela:** a conta do Padrão B entra no Painel com padrão "B"; o Esperado é o `ATUAL` do grupo e abre a tabela
@@ -963,7 +936,7 @@ toda busca.
 | CC-3 | A identidade da ponte (7.5 ou 8.4) fecha em centavos, conta a conta. |
 | CC-4 | Σ das chaves F1/B1 do lado do razão = movimento de integração considerado (A: toda linha de integração com verba reconhecível, D-12); do lado da origem = esperado (A, chaves do critério, com sinal) ou linha da ponte do grupo (B). |
 | CC-5 | Mesma entrada + mesma configuração = mesma saída, qualquer que seja o formato de entrada (V-2). |
-| CC-6 | Planilha recalculada: todas as linhas do Resumo "Confere". |
+| CC-6 | (Até 2.13.0) Planilha recalculada: todas as linhas do Resumo "Confere". Retirada com o papel de trabalho na 2.14.0. |
 
 **Como foi implementado (Fase 15, etapa 4, `profiles/payroll/analyze.ts`):** CC-1 é informativo desde a D-14 (passa
 sempre e lista as contas sem razão); CC-2 a CC-4 bloqueiam. CC-4 (ajustada pela D-12): o lado do razão de todas as chaves soma o mesmo que as

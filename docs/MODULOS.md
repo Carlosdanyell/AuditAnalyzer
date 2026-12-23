@@ -11,7 +11,7 @@ contábeis (por exemplo, conciliações) pelo mesmo contrato, sem mudar a casca 
 | `cfgr700` — Log de auditoria | Relatório CFGR700 (tabela CT2) | `docs/REGRAS_CFGR700.md` | em uso desde a 1.0.0 |
 | `ct2Integrity` — Integridade da CT2 | Extração da tabela CT2 (lançamentos) | `docs/REGRAS_CT2_INTEGRIDADE.md` | em uso desde a 2.1.0 (prévia na 2.0.0; conferida com extração real em 30/10/2026) |
 | `chartOfAccounts` — Plano de contas | CSV do plano de contas exportado do Protheus (tabelas CT1 + CVD) | `docs/REGRAS_PLANO_DE_CONTAS.md` | em uso desde a 2.7.0 (30/11/2026; conferido com o arquivo real; sem parâmetros) |
-| `reconciliation` — Conciliador | Relatórios de origem (folha GPER040) e razão analítico (CTBR400), no TXT do spool ou, o razão, em XML; perfil de contas importado na Configuração | `docs/REGRAS_CONCILIADOR.md` | prévia na 2.5.0, disponível desde 12/12/2026 (Fase 15: folha de pagamento, Padrão A); PDF da folha e do razão na 2.6.0; provisões (Padrão B: férias e 13º, GPER070/GPER090) na 2.13.0 (Fase 16) |
+| `reconciliation` — Conciliador | Relatórios de origem (folha GPER040) e razão analítico (CTBR400), no TXT do spool ou, o razão, em XML; perfil de contas importado na Configuração | `docs/REGRAS_CONCILIADOR.md` | prévia na 2.5.0, disponível desde 12/12/2026 (Fase 15: folha de pagamento, Padrão A); PDF da folha e do razão na 2.6.0; provisões (Padrão B: férias e 13º, GPER070/GPER090) na 2.13.0 (Fase 16); mesa de conciliação e exportação simples das diferenças na 2.14.0 |
 
 **Decisão (20/10/2026):** revoga a decisão de 26/09/2026 registrada na Fase 6 do roteiro ("a generalização saiu do
 escopo; outra área = ferramenta própria"). Novas análises entram como módulos desta plataforma, não como ferramentas
@@ -292,11 +292,12 @@ interface ModuleSession {                               // objeto novo a cada in
     |---|---|---|
     | Log de auditoria | Leitura · Visão geral · Análise · Justificativas · Exportação | Visão geral |
     | Integridade da CT2 | Leitura · Visão geral · Análise · Exportação | Visão geral |
-    | Conciliador | Leitura · Contas · Tabelas · Exportação | Contas |
+    | Conciliador | Arquivos · Conciliação (23/12/2026: fluxo próprio, exportação num botão) | Conciliação |
     | Plano de contas | Resultado · Contas | Resultado |
 
   - Diferenças que são de propósito: Justificativas é visão só no Log de auditoria (lista grande, trabalhada em
-    sequência); no Conciliador ela fica no detalhe da conta (poucas contas, cada uma com a sua ponte). "Parâmetros" só na
+    sequência); o Conciliador não tem justificativa desde 23/12/2026 (concilia; o papel de trabalho é montado fora) e
+    troca, adiciona ou remove arquivo da sessão pela barra dos arquivos (`WorkspaceProps.files`). "Parâmetros" só na
     CT2; Geral/Segregado e Escopo só no Log de auditoria; Plano de contas sem Exportação (nada a escolher).
   - Comando `logDocument` (opcional, só o CFGR700; `ModuleSession.logDocument(scope, index)`, `LogDocumentDetail`): o
     documento de uma linha para o painel lateral. `page` devolve o índice do documento de cada linha em `documents`;

@@ -51,6 +51,11 @@ export interface WorkspaceProps {
   analysisId: number;
   /** The analysis reapplied by the module (new parameters): the new checks and summary. */
   onAnalyzed: (reconciliation: ModuleReconciliation, summary: ModuleSummary) => void;
+  /**
+   * The files of the analysis on screen, and a new analysis with another list: a file replaced after a correction in
+   * the source system, one added or one removed, without going back to the start (Conciliador, 23/12/2026).
+   */
+  files: { list: readonly File[]; onReplace: (next: File[]) => void };
   /** Class of the element of each view (its entrance). */
   viewClassName: string | undefined;
   cfgr700: Cfgr700Services;

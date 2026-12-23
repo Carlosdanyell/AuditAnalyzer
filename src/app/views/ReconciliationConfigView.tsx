@@ -110,7 +110,7 @@ export function ReconciliationConfigView({ config, onSave, analysisLoaded, needs
             <p className={styles.muted}>
               Perfil Folha do Conciliador: as contas a conciliar, as verbas de cada uma e as regras do razão e dos relatórios de provisão. Monte o
               perfil abaixo, campo a campo, ou importe um arquivo JSON; o modelo do perfil traz um exemplo de cada tipo de conta. O perfil fica salvo
-              neste computador e entra na Rastreabilidade da planilha.
+              neste computador e o hash dele vai na aba Arquivos da exportação.
             </p>
           </div>
           <button type="button" className={cx(ui.btn, ui.ghost, ui.sm, styles.back)} onClick={onClose}>

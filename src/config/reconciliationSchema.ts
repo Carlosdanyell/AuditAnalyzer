@@ -131,7 +131,6 @@ const payrollProfileShape = {
     })
     .strict(),
   settlementSearch: z.object({ maxCandidates: z.number().int().min(1) }).strict(),
-  workpaperStatuses: z.array(name).optional(),
   accounts: z.array(z.discriminatedUnion('mode', [verbasAccountSchema, netPayAccountSchema, provisionAccountSchema])),
 };
 
@@ -196,7 +195,14 @@ function checkProfile(p: z.infer<z.ZodObject<typeof payrollProfileShape>>, ctx: 
   }
 }
 
-export const payrollProfileSchema = z.object(payrollProfileShape).strict().superRefine(checkProfile);
+/**
+ * Situations of the user's workpaper (`workpaperStatuses`, up to 2.13.0): a profile saved or exported before still loads,
+ * without them. The Conciliador reconciles and does not keep the workpaper (decision of 23/12/2026).
+ */
+const LEGACY_FIELDS = ['workpaperStatuses'] as const;
+const withoutLegacy = (v: unknown) => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !(LEGACY_FIELDS as readonly string[]).includes(k))) : v);
+
+export const payrollProfileSchema = z.preprocess(withoutLegacy, z.object(payrollProfileShape).strict().superRefine(checkProfile));
 export type PayrollProfileConfig = z.infer<typeof payrollProfileSchema>;
 export type PayrollAccount = PayrollProfileConfig['accounts'][number];
 

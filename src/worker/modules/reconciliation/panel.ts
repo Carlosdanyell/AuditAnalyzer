@@ -140,7 +140,6 @@ export function reconciliationSummary(analysis: PayrollAnalysis, profile: Payrol
       divergentKeys: analysis.integration.divergent,
     },
     findings: findings.map(publicFinding),
-    workpaperStatuses: profile.workpaperStatuses ?? [],
     blocking: checks.filter((c) => c.severity === 'error' && !c.passed).length,
   };
 }
@@ -222,7 +221,6 @@ export function accountDetail(analysis: PayrollAnalysis, profile: PayrollProfile
         }
       : null,
     provision: provisionDetail(a, profile),
-    narrative: a.narrative,
     findings: findings.filter((f) => f.accountIndex === index).map(publicFinding),
     linesShown: LINES_SHOWN,
   };

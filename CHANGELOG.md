@@ -4,6 +4,20 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.14.0] — 2026-12-23
+
+### Conciliador
+- **Mesa de conciliação**, com fluxo próprio: **Arquivos · Conciliação**. As contas à esquerda, com o status e a
+  diferença (erros e diferenças primeiro); ao centro, a conta aberta com suporte × contábil × diferença, os itens de
+  conciliação com os seus lançamentos e os itens a investigar; abaixo, a conferência por chave (só as divergentes, ou
+  todas), os lançamentos, o suporte e os achados da conta.
+- **Substituir, adicionar ou remover arquivo** sem recomeçar a sessão: a análise refaz na hora e a conta aberta
+  continua aberta.
+- **Exportar diferenças:** Excel simples com Contas, Itens, Divergencias, Lancamentos e Arquivos, no lugar do papel de
+  trabalho amarrado por fórmulas.
+- **Retirados:** o texto do critério, as justificativas, a situação do papel de trabalho (`workpaperStatuses`, aceito
+  e descartado ao ler um perfil antigo), as visões Contas, Tabelas e Exportação e o painel lateral da conta.
+
 ## [2.13.0] — 2026-12-23
 
 ### Conciliador
