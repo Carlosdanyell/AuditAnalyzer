@@ -1019,21 +1019,16 @@ test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a co
   await expect(figures).toContainText('Erros de integração');
   await expect(figures).toContainText('10/2026');
 
-  // The desk: the accounts on the left, the one with a difference first and open.
+  // The desk: the accounts on the left, the integration error first and open (the F1c of the net pay account, D-15).
   await nav.getByRole('button', { name: 'Conciliação', exact: true }).click();
   const list = page.getByRole('navigation', { name: 'Contas da conciliação' });
   await expect(list.getByRole('button', { name: 'Com diferença 1' })).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Com erro 1' })).toBeVisible();
   const first = list.getByRole('listitem').first().getByRole('button');
   await expect(first).toHaveAttribute('aria-current', 'true');
-  await expect(first).toContainText('Diferença explicada');
-  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.02 · / })).toBeVisible();
-  await expect(page.getByLabel('Suporte, contábil e diferença')).toContainText('suporte − contábil');
-  await expect(page.getByText('A ponte fecha')).toBeVisible();
-  await expect(page.getByText('Texto do critério')).toHaveCount(0);
-
-  // Another account: its divergent keys under it (the F1c of the net pay account), then all of them.
-  await list.getByRole('button', { name: /9\.9\.1\.0\.10\.01/ }).click();
+  await expect(first).toContainText('Erro de integração');
   await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.01 · / })).toBeVisible();
+  // Its divergent keys under it, then all of them.
   const tabs = page.getByRole('navigation', { name: 'Tabelas' });
   await expect(tabs.getByRole('button', { name: 'Conferência por chave' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('1 linha', { exact: true })).toBeVisible();
@@ -1043,6 +1038,14 @@ test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a co
   await page.getByRole('button', { name: 'Ver na tabela de integração' }).click();
   await expect(page.getByText('conta 9.9.1.0.10.01 · sem integração', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar à conta aberta' }).click();
+
+  // The account with the difference: figures and bridge.
+  await list.getByRole('button', { name: /9\.9\.1\.0\.10\.02/ }).click();
+  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.02 · / })).toBeVisible();
+  await expect(list.getByRole('button', { name: /9\.9\.1\.0\.10\.02/ })).toContainText('Diferença explicada');
+  await expect(page.getByLabel('Suporte, contábil e diferença')).toContainText('suporte − contábil');
+  await expect(page.getByText('A ponte fecha')).toBeVisible();
+  await expect(page.getByText('Texto do critério')).toHaveCount(0);
   await tabs.getByRole('button', { name: 'Lançamentos' }).click();
   await expect(tabs.getByRole('button', { name: 'Lançamentos' })).toHaveAttribute('aria-current', 'page');
 
@@ -1062,7 +1065,7 @@ test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a co
 
   // Remove the pre-entry ledger: the analysis runs again with the files left and the same account stays open.
   await page.getByRole('button', { name: `Remover ${basename(files[2]!)}` }).click();
-  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.01 · / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.02 · / })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('group', { name: 'Arquivos da conciliação' }).getByRole('listitem')).toHaveCount(2);
 });
 

@@ -114,7 +114,7 @@ describe.each(cases)('Painel = tables (%s)', (_name, open) => {
   it('every key figure is the count of its table', async () => {
     const { summary, table } = await open();
     const f = summary.figures;
-    expect(table('concFindings', { code: 'F1a' }).total + table('concFindings', { code: 'B1a' }).total).toBe(f.integrationErrors);
+    expect(table('concFindings', { code: 'F1a' }).total + table('concFindings', { code: 'F1c' }).total + table('concFindings', { code: 'B1a' }).total).toBe(f.integrationErrors);
     expect(table('concFindings', { code: 'F1c' }).total).toBe(f.missingIntegration);
     expect(table('concIntegration', { keyStatus: 'missing' }).total).toBe(f.missingIntegration);
     expect(table('concIntegration', { keyStatus: 'different' }).total).toBe(f.divergentKeys);

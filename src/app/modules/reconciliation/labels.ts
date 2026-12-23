@@ -29,7 +29,7 @@ export const findingTitle = (code: string) => FINDING_TITLES[code] ?? code;
 export const FINDING_RULES: Record<string, string> = {
   F1a: 'Chave verba × filial com linha no razão cujo valor absoluto difere do da folha.',
   F1b: 'Linha de integração na conta com verba fora do critério e fora das verbas da baixa; fica em parcela própria da ponte.',
-  F1c: 'Verba do critério com valor diferente de zero numa filial, sem integração na conta. Típico de verba lançada manualmente.',
+  F1c: 'Verba do critério com valor diferente de zero numa filial, sem integração na conta: erro de integração, mesmo quando um lançamento manual compensa o valor.',
   F1d: 'Linha de integração sem verba reconhecível no histórico.',
   F1e: 'Conta do líquido: verba da coluna B com linha de integração na conta.',
   F2: 'Diferença entre o esperado e o saldo contábil (suporte − contábil); qualquer diferença a partir de R$ 0,01, sem limite de materialidade.',

@@ -548,7 +548,7 @@ por centro de custo). **Decisão D-8 (23/11/2026):** a filial do razão é sempr
 |---|---|---|
 | F1a | Erro | Chave com linha no razão cujo valor absoluto difere do da folha (qualquer verba, D-11/D-12; no critério, `verbas`: sign × folha; `netPay`: +P / −D). |
 | F1b | Alerta | Linha de integração na conta com verba fora do critério e fora de `settlementVerbas`; fica na parcela própria da ponte e, se o valor absoluto também diferir da folha, é F1a também. |
-| F1c | Alerta | Verba do critério com valor ≠ 0 numa filial, sem integração na conta (`netPay`: qualquer verba P ou D ≠ 0). Típico de verba lançada manualmente. |
+| F1c | Erro (D-15) | Verba do critério com valor ≠ 0 numa filial, sem integração na conta (`netPay`: qualquer verba P ou D ≠ 0). Típico de verba lançada manualmente; é erro de integração mesmo quando o lançamento manual compensa o valor e a conta fecha. |
 | F1d | Alerta | Linha de integração sem verba reconhecível no histórico. |
 | F1e | Info | `netPay`: verba da coluna B com linha de integração na conta (comparada com a folha como as demais: valor diferente é F1a também). |
 
@@ -602,7 +602,7 @@ saldoContabil = esperado
 | Sem diferença — conferir alertas | diferença = 0, nenhum Erro e ao menos um Alerta (D-13) |
 | Com diferença — composição identificada | diferença ≠ 0, baixa do saldo anterior identificada (A) ou ponte sem parcela "não identificada" (B), e nenhum Erro |
 | Com diferença — conferir | demais casos com diferença ≠ 0 |
-| Erro de integração | qualquer F1a ou B1a |
+| Erro de integração | qualquer F1a, F1c (D-15) ou B1a |
 
 A situação sugerida é o **status da conta** na mesa de conciliação (seção 9). Desde 23/12/2026 (versão 2.14.0) não há
 situação do papel de trabalho do usuário: `workpaperStatuses` de um perfil antigo é aceito na leitura e descartado.
@@ -907,7 +907,7 @@ validado.
   total do grupo (anterior, provisão do mês, baixas, transferências, atual), as listas de verbas e o marcador de estorno
   e o **quadro por filial** (filial × linha da ponte: relatório, razão, diferença, lançamentos, Confere/Diverge). A
   tabela Integração inclui as chaves filial × linha da ponte (coluna "Suporte"; diferença = razão −
-  relatório). Indicadores: "Erros de integração" = F1a + B1a; "Linhas de integração conferidas" inclui as linhas das
+  relatório). Indicadores: "Erros de integração" = F1a + F1c + B1a (D-15); "Linhas de integração conferidas" inclui as linhas das
   listas e as de verba fora das listas (B1b), como a D-12; as chaves do Padrão B contam em chaves e chaves divergentes.
 - **Planilha:** aba **Provisoes** (só com relatório de provisão na análise), em linhas: relatório, nível, filial, nome,
   seção efetiva, linha do relatório (com o código `ANTER`…`ATUAL`), coluna, valor, linha do arquivo; por fórmula, nas
@@ -1001,6 +1001,13 @@ todas as contas do perfil. Conta do perfil sem razão na sessão não é alerta:
 Painel, a tabela de contas, as Justificativas e o Resumo da planilha mostram só as contas com razão; o Painel traz uma
 nota com as que ficaram de fora e a Rastreabilidade da planilha uma linha "Contas do perfil sem razão nesta sessão (não
 conciliadas)". Os índices das contas continuam os do perfil (o comando `account` não muda).
+
+**Decisão D-15 (23/12/2026):** "Se houver na folha e não contabilizou, sendo uma verba esperada, deve ser indicada como
+um erro/diferença na integração." Verba esperada = verba do critério da conta no perfil (no `netPay`, toda verba P ou D
+≠ 0). A F1c passa de Alerta a **Erro**: a conta fica em "Erro de integração" e a verba conta em "Erros de integração",
+mesmo quando um lançamento manual compensa o valor e a diferença da conta é zero (a ponte mostra o lançamento manual).
+Na validação com os arquivos reais de 10/2026, eram três verbas da conta de salários a pagar, lançadas à mão no lote
+manual; a conta tinha diferença zero e saía "Sem diferença — conferir alertas".
 
 ## 14. Perfis futuros (não implementar agora)
 

@@ -162,7 +162,7 @@ export function checkIntegration(account: PatternAAccount, lines: readonly Integ
     } else if (k.status === 'missing') {
       findings.push({
         code: 'F1c',
-        severity: 'warning',
+        severity: 'error',
         branch: k.branch,
         verba: k.verba,
         payroll: k.payroll,

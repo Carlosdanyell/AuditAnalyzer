@@ -380,8 +380,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
 9a. **Conciliador** (`src/app/modules/reconciliation/`, regras na seção 9 de `docs/REGRAS_CONCILIADOR.md`) — fluxo
    próprio desde 23/12/2026 (versão 2.14.0): trilho **Arquivos · Conciliação**; a ferramenta concilia e não monta papel
    de trabalho (sem texto do critério, sem justificativa, sem situação do papel de trabalho).
-   Indicadores-chave (sete): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração (F1c),
-   Linhas de integração conferidas e Competência.
+   Indicadores-chave (quatro): Competência, Contas, Com diferença e Erros de integração (F1a, F1c e B1a).
    **Barra dos arquivos** (grupo "Arquivos da conciliação", nas duas visões): um item por arquivo com relatório, nome e
    estado (OK, Alerta, Falha, Fora da análise); o item abre Arquivos; botões "Substituir <arquivo>", "Remover
    <arquivo>" (com mais de um arquivo) e "Adicionar arquivo", que refazem a análise com a nova lista sem voltar ao início;
