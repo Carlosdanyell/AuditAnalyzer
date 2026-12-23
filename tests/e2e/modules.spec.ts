@@ -1016,7 +1016,7 @@ test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a co
   await expect(page.getByRole('heading', { name: 'Razão analítico (CTBR400)' })).toBeVisible();
   await expect(page.getByText('CTBR400 · XML (SpreadsheetML)')).toBeVisible();
   const figures = page.getByLabel('Indicadores da análise');
-  await expect(figures).toContainText('Verbas sem integração (F1c)');
+  await expect(figures).toContainText('Erros de integração');
   await expect(figures).toContainText('10/2026');
 
   // The desk: the accounts on the left, the one with a difference first and open.
@@ -1025,7 +1025,7 @@ test('Conciliador: lê folha e razão, abre na mesa de conciliação, conta a co
   await expect(list.getByRole('button', { name: 'Com diferença 1' })).toBeVisible();
   const first = list.getByRole('listitem').first().getByRole('button');
   await expect(first).toHaveAttribute('aria-current', 'true');
-  await expect(first).toContainText('Com diferença — composição identificada');
+  await expect(first).toContainText('Diferença explicada');
   await expect(page.getByRole('heading', { name: /^Conta 9\.9\.1\.0\.10\.02 · / })).toBeVisible();
   await expect(page.getByLabel('Suporte, contábil e diferença')).toContainText('suporte − contábil');
   await expect(page.getByText('A ponte fecha')).toBeVisible();

@@ -7,7 +7,8 @@
 }
 
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-small);
   white-space: nowrap;
 }
@@ -172,11 +173,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The totals close the column of the amounts above them. */
-.bridgeTotal dd {
-  text-align: right;
-}
-
 .parcel summary {
   display: flex;
   align-items: center;
@@ -235,26 +231,6 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.deskBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 20px;
-}
-
-.deskTitle {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.deskHeading {
-  margin: 0;
-  font-size: var(--fs-subtitle);
 }
 
 .export {
@@ -326,8 +302,14 @@
   background: var(--surface-muted);
 }
 
+.fileChip:hover .fileAction,
+.fileAction:focus-visible {
+  opacity: 1;
+}
+
 .fileReport {
-  font-family: var(--font-mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--accent);
@@ -341,6 +323,7 @@
 }
 
 .fileAction {
+  opacity: 0.55;
   display: grid;
   place-items: center;
   width: 30px;
@@ -439,7 +422,8 @@
 }
 
 .accountCode {
-  font-family: var(--font-mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-small);
   font-weight: 600;
 }
@@ -457,19 +441,10 @@
   grid-row: 1;
 }
 
-.accountPill {
-  justify-self: start;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  font-size: var(--fs-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .accountDiff {
   justify-self: end;
-  font-family: var(--font-mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
@@ -508,10 +483,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
 }
 
 .figure dt {
@@ -530,10 +504,16 @@
 }
 
 .figureValue {
-  font-family: var(--font-mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-subtitle);
   font-weight: 600;
+  color: var(--text);
   text-align: left;
+}
+
+button.figureValue {
+  color: var(--accent);
 }
 
 .figureAlert {
@@ -554,6 +534,82 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* A parcel of zero: listed (the bridge is whole), but out of the way of the ones that explain the difference. */
+.parcelZero summary {
+  color: var(--text-muted);
+}
+
+.bridgeSum {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.fold > summary {
+  cursor: pointer;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.fold[open] > summary {
+  margin-bottom: 6px;
+}
+
+/* Codes and amounts of the desk in the interface font with tabular figures (Geist Mono stays in the tables and hashes):
+   the wide monospace made each line of the card and the list hard to scan. */
+
+/* Status as a coloured dot and a short word (lists and the files bar): the full label is on the account open. */
+.accountStatus,
+.fileState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountStatus::before,
+.fileState::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-subtle);
+}
+
+.accountStatus[data-tone='ok']::before,
+.fileState[data-tone='ok']::before {
+  background: var(--ok);
+}
+
+.accountStatus[data-tone='warn']::before,
+.fileState[data-tone='warn']::before {
+  background: var(--warn);
+}
+
+.accountStatus[data-tone='error']::before,
+.fileState[data-tone='error']::before {
+  background: var(--error);
+}
+
+.accountStatus[data-tone='error'] {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.filesActions {
+  margin-left: auto;
 }
 
 @media (width < 900px) {

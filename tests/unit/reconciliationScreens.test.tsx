@@ -183,17 +183,14 @@ describe('account open on the desk', () => {
 });
 
 describe('key figures', () => {
-  it('seven key figures', async () => {
+  it('four key figures', async () => {
     const { reconciliation, summary } = await session();
     const figures = reconciliationFigures(reconciliation, summary, 0);
     expect(figures.map((f) => [f.label, f.value])).toEqual([
+      ['Competência', '10/2026'],
       ['Contas', '3'],
-      ['Sem diferença', '2'],
       ['Com diferença', '1'],
       ['Erros de integração', '0'],
-      ['Verbas sem integração (F1c)', '1'],
-      ['Linhas de integração conferidas', String(summary.figures.checkedLines)],
-      ['Competência', '10/2026'],
     ]);
   });
 });

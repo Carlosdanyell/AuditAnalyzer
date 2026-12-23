@@ -4,7 +4,7 @@
  * the source system, export the ledger again and replace the file (or add or remove one) — which run a new analysis of
  * the list, without going back to the start. The chip opens the Arquivos view with every check.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
@@ -25,11 +25,14 @@ export function ConcFiles({
   files,
   onReplace,
   onOpenReading,
+  actions,
 }: {
   data: ReconciliationReconciliation;
   files: readonly File[];
   onReplace: (next: File[]) => void;
   onOpenReading: () => void;
+  /** At the end of the bar (the export, on the desk). */
+  actions?: ReactNode;
 }) {
   const add = useRef<HTMLInputElement>(null);
   const replace = useRef<HTMLInputElement>(null);
@@ -47,7 +50,9 @@ export function ConcFiles({
               <button type="button" className={styles.fileChipMain} title={`${file.name}: ver a leitura`} onClick={onOpenReading}>
                 <span className={styles.fileReport}>{reportOf(card)}</span>
                 <span className={styles.fileName}>{file.name}</span>
-                <span className={cx(ui.pill, ui[state.tone])}>{state.label}</span>
+                <span className={styles.fileState} data-tone={state.tone}>
+                  {state.label}
+                </span>
               </button>
               <button
                 type="button"
@@ -98,6 +103,7 @@ export function ConcFiles({
           setTarget(null);
         }}
       />
+      {actions && <div className={styles.filesActions}>{actions}</div>}
     </div>
   );
 }

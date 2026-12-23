@@ -275,9 +275,9 @@ export class ReconciliationTables {
       col('description', 'Descrição', 'text', 200),
       col('column', 'Coluna', 'text', 70),
       col('role', 'Papel na conta', 'text', 170),
-      col('payroll', 'Folha ou provisão', 'money', 140),
-      col('ledger', 'Razão (na natureza)', 'money', 140),
-      col('difference', 'Diferença (|razão| − |folha|; provisão: razão − relatório)', 'money', 220),
+      col('payroll', 'Suporte', 'money', 130),
+      col('ledger', 'Razão', 'money', 130),
+      col('difference', 'Diferença', 'money', 120),
       col('status', 'Situação', 'text', 190),
       col('lines', 'Linhas do razão', 'int', 110),
     ];

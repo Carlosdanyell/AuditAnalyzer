@@ -23,7 +23,7 @@ import {
 import { TablesView, type TableRequest } from '../../views/TablesView';
 import type { WorkspaceProps } from '../workspace';
 import { ConcAccountDetailView, useAccountDetail, type OnFinding } from './ConcAccountPanel';
-import { AccountList, BlockingNotice, DeskTitle, ExportDifferences, deskAccounts, inSession } from './ConcDeskView';
+import { AccountList, BlockingNotice, ExportDifferences, deskAccounts, inSession } from './ConcDeskView';
 import { ConcFiles } from './ConcFiles';
 import { ConcReconciliationView } from './ConcReconciliationView';
 import { findingTitle } from './labels';
@@ -62,9 +62,18 @@ export function deskTabs(row: Pick<ReconciliationAccountRow, 'mode'> | undefined
   ];
 }
 
-/** What a table of the desk shows first for an account: the divergent keys, the entries of the competence, the criterion. */
-export function deskFilter(table: ReconciliationTableId, account: number): ReconciliationTableFilter {
-  if (table === 'concIntegration') return { account, keyStatus: 'divergent' };
+/** Findings of a key whose two sides differ (Diverge or Sem integração). */
+const DIVERGENT_CODES = new Set(['F1a', 'F1c', 'B1a']);
+
+/** Whether an account has a key whose sides differ (then its keys open on the divergent ones only). */
+export const hasDivergentKeys = (summary: ReconciliationSummary | null, account: number) => !!summary?.findings.some((f) => f.accountIndex === account && DIVERGENT_CODES.has(f.code));
+
+/**
+ * What a table of the desk shows first for an account: the keys (only the divergent ones when there are any), the
+ * entries of the competence, the criterion.
+ */
+export function deskFilter(table: ReconciliationTableId, account: number, divergent = true): ReconciliationTableFilter {
+  if (table === 'concIntegration') return divergent ? { account, keyStatus: 'divergent' } : { account };
   if (table === 'concPayroll') return { account, criterion: true };
   return { account };
 }
@@ -81,7 +90,7 @@ function initialAccount(summary: ReconciliationSummary | null): number | null {
 export function ReconciliationWorkspace({ viewClassName, client, view, onView, reconciliation: anyReconciliation, summary: anySummary, analysisId, files }: WorkspaceProps) {
   const summary = anySummary && isReconciliationSummary(anySummary) ? anySummary : null;
   const [selected, setSelected] = useState<number | null>(() => initialAccount(summary));
-  const tableFor = (index: number | null, table: ReconciliationTableId = 'concIntegration'): TableRequest => ({ table, filter: index === null ? {} : { conc: deskFilter(table, index) } });
+  const tableFor = (index: number | null, table: ReconciliationTableId = 'concIntegration'): TableRequest => ({ table, filter: index === null ? {} : { conc: deskFilter(table, index, hasDivergentKeys(summary, index)) } });
   const [request, setRequest] = useState<TableRequest>(() => tableFor(selected));
 
   // A new analysis opens the same account when it is still there, otherwise the first of the list.
@@ -95,10 +104,13 @@ export function ReconciliationWorkspace({ viewClassName, client, view, onView, r
   const row = selected === null ? undefined : summary?.accounts[selected];
   const { detail, error } = useAccountDetail(client, row);
 
-  const select = useCallback((index: number) => {
-    setSelected(index);
-    setRequest({ table: 'concIntegration', filter: { conc: deskFilter('concIntegration', index) } });
-  }, []);
+  const select = useCallback(
+    (index: number) => {
+      setSelected(index);
+      setRequest({ table: 'concIntegration', filter: { conc: deskFilter('concIntegration', index, hasDivergentKeys(summary, index)) } });
+    },
+    [summary],
+  );
   useEffect(() => {
     if (row) lastAccount = row.account;
   }, [row]);
@@ -129,10 +141,10 @@ export function ReconciliationWorkspace({ viewClassName, client, view, onView, r
   };
   const onRequest = (next: TableRequest) => {
     // A tab opened with no filter shows the account open.
-    if (next.table !== request.table && selected !== null && !next.filter.conc) return setRequest({ ...next, filter: { ...next.filter, conc: deskFilter(next.table as ReconciliationTableId, selected) } });
+    if (next.table !== request.table && selected !== null && !next.filter.conc) return setRequest({ ...next, filter: { ...next.filter, conc: deskFilter(next.table as ReconciliationTableId, selected, hasDivergentKeys(summary, selected)) } });
     setRequest(next);
   };
-  const base = selected === null ? null : deskFilter(request.table as ReconciliationTableId, selected);
+  const base = selected === null ? null : deskFilter(request.table as ReconciliationTableId, selected, hasDivergentKeys(summary, selected));
   const chip = base && JSON.stringify(conc) !== JSON.stringify(base) ? concFilterText(conc, summary) : '';
   const toolbar = (
     <>
@@ -168,11 +180,7 @@ export function ReconciliationWorkspace({ viewClassName, client, view, onView, r
   return (
     <div className={viewClassName} key={view}>
       <div className={styles.desk}>
-        <header className={styles.deskBar}>
-          <DeskTitle data={reconciliation} summary={summary} />
-          <ExportDifferences client={client} failures={failures} />
-        </header>
-        {filesBar}
+        <ConcFiles data={reconciliation} files={files.list} onReplace={files.onReplace} onOpenReading={() => onView('reading')} actions={<ExportDifferences client={client} failures={failures} />} />
         <BlockingNotice blocking={summary.blocking} />
         <div className={styles.deskBody}>
           <AccountList summary={summary} selected={selected} onSelect={select} />
@@ -220,6 +228,7 @@ export function ReconciliationWorkspace({ viewClassName, client, view, onView, r
                   emptyHint={request.table === 'concIntegration' && conc.keyStatus === 'divergent' ? 'Nenhuma chave divergente nesta conta. Veja todas as chaves.' : 'Ajuste a busca ou volte à conta aberta.'}
                   toolbar={toolbar}
                   panelChip={false}
+                  fit
                 />
               </section>
             )}

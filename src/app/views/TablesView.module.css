@@ -195,6 +195,13 @@
   font-size: var(--fs-small);
 }
 
+/* Fit: as tall as the rows, up to the usual height; room for the empty notice when nothing matches. */
+.gridFit {
+  height: auto;
+  min-height: 200px;
+  max-height: max(440px, calc(calc(100vh / var(--ui-zoom, 1)) - 290px));
+}
+
 .grid[data-density='compact'] {
   font-size: var(--fs-small);
 }

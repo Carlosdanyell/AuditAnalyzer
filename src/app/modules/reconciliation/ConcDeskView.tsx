@@ -7,15 +7,14 @@
  * and the findings. One account at a time, as the user reconciles (decision of 11/12/2026). The parts that do not depend
  * on the payroll (the list, the figures, the items, the table) take any profile of support × ledger.
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { cx } from '../../../components/cx';
 import ui from '../../../components/ui.module.css';
-import { count, formatDay } from '../../../shared/format';
+import { count } from '../../../shared/format';
 import {
   SUGGESTED_SITUATION_LABELS,
   type ReconciliationAccountRow,
-  type ReconciliationReconciliation,
   type ReconciliationSummary,
 } from '../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../shared/protocol';
@@ -23,7 +22,7 @@ import { downloadBlob } from '../../download';
 import { nowText } from '../../views/ExportView';
 import type { WorkerClient } from '../../workerClient';
 import { SITUATION_TONE } from './ConcAccountPanel';
-import { competenceText, money } from './labels';
+import { money } from './labels';
 import styles from './ConcScreens.module.css';
 
 export function BlockingNotice({ blocking }: { blocking: number }) {
@@ -37,6 +36,15 @@ export function BlockingNotice({ blocking }: { blocking: number }) {
     </p>
   );
 }
+
+/** Status of an account on the list, short (the full label of 7.6 is on the account open and in its tooltip). */
+export const SHORT_STATUS = {
+  noDifference: 'Conciliada',
+  noDifferenceCheckAlerts: 'Conciliada, com alertas',
+  differenceExplained: 'Diferença explicada',
+  differenceToCheck: 'Diferença a conferir',
+  integrationError: 'Erro de integração',
+} as const;
 
 /** Decision of 11/12/2026: an account of the profile without a ledger in the session is not listed. */
 export const inSession = (a: ReconciliationAccountRow) => a.status !== 'notInLedger';
@@ -92,11 +100,17 @@ export function AccountList({ summary, selected, onSelect }: { summary: Reconcil
                 <span className={styles.accountName}>{a.name}</span>
                 {a.status === 'analyzed' ? (
                   <>
-                    {a.situation && <span className={cx(ui.pill, ui[SITUATION_TONE[a.situation]], styles.accountPill)}>{SUGGESTED_SITUATION_LABELS[a.situation]}</span>}
+                    {a.situation && (
+                      <span className={styles.accountStatus} data-tone={SITUATION_TONE[a.situation]} title={SUGGESTED_SITUATION_LABELS[a.situation]}>
+                        {SHORT_STATUS[a.situation]}
+                      </span>
+                    )}
                     <span className={cx(styles.accountDiff, (a.difference ?? 0) !== 0 && styles.accountDiffOn)}>{money(a.difference)}</span>
                   </>
                 ) : (
-                  <span className={cx(ui.pill, ui.neutral, styles.accountPill)}>Não analisada</span>
+                  <span className={styles.accountStatus} data-tone="neutral">
+                    Não analisada
+                  </span>
                 )}
               </button>
             </li>
@@ -148,19 +162,6 @@ export function ExportDifferences({ client, failures }: { client: WorkerClient; 
       <span className={styles.exportStatus} aria-live="polite">
         {status.kind === 'done' && `Salvo: ${status.fileName}`}
         {status.kind === 'error' && <span className={styles.exportError}>{status.message}</span>}
-      </span>
-    </div>
-  );
-}
-
-/** The header of the desk: the competence of the payroll and its days, and the scope of the support. */
-export function DeskTitle({ data, summary }: { data: ReconciliationReconciliation; summary: ReconciliationSummary }) {
-  const days = useMemo(() => `${formatDay(summary.competence.first)} a ${formatDay(summary.competence.last)}`, [summary]);
-  return (
-    <div className={styles.deskTitle}>
-      <h2 className={styles.deskHeading}>Conciliação da folha · competência {competenceText(summary.period)}</h2>
-      <span className={ui.muted}>
-        {days} · folha {summary.scopeLabel} · {count(data.files.length, 'arquivo', 'arquivos')}
       </span>
     </div>
   );

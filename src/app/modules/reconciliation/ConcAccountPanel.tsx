@@ -158,6 +158,8 @@ export type OnOpenSide = (side: 'support' | 'ledger') => void;
 /** The account on the desk, without effects (rendered by the tests as static markup). */
 export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }: { detail: ReconciliationAccountDetail; titleId: string; onFinding?: OnFinding; onOpenSide?: OnOpenSide }) {
   const { row, criterion, bridge, settlement } = detail;
+  const main = detail.findings.filter((f) => f.severity !== 'info');
+  const info = detail.findings.filter((f) => f.severity === 'info');
   const support = detail.provision ? `${detail.provision.report}, coluna ${detail.provision.column} (grupo)` : row.mode === 'netPay' ? 'GPER040, verba do líquido' : `GPER040, ${criterion.verbas.length === 1 ? '1 verba' : `${criterion.verbas.length} verbas`}`;
   const figure = (label: string, value: number | null, hint: string, side?: 'support' | 'ledger') => (
     <div className={styles.figure}>
@@ -205,7 +207,7 @@ export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }
           </h3>
           <div className={styles.blocks}>
             {bridge.parcels.map((p) => (
-              <details key={p.id} className={styles.parcel}>
+              <details key={p.id} className={cx(styles.parcel, p.amount === 0 && styles.parcelZero)}>
                 <summary>
                   <span className={styles.parcelLabel}>{p.label}</span>
                   <span className={ui.muted}>{p.lineCount > 0 ? count(p.lineCount, 'lançamento', 'lançamentos') : ''}</span>
@@ -229,12 +231,10 @@ export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }
               </details>
             ))}
           </div>
-          <dl className={cx(styles.facts, styles.bridgeTotal)}>
-            <dt>(=) Soma das parcelas</dt>
-            <dd className={styles.mono}>{formatCents(bridge.total)}</dd>
-            <dt>Saldo contábil</dt>
-            <dd className={styles.mono}>{formatCents(bridge.ledgerBalance)}</dd>
-          </dl>
+          <p className={styles.bridgeSum}>
+            <span>(=) Saldo contábil{bridge.closes ? '' : `: ${formatCents(bridge.ledgerBalance)}; soma dos itens`}</span>
+            <span className={styles.mono}>{formatCents(bridge.total)}</span>
+          </p>
         </section>
       )}
 
@@ -243,26 +243,55 @@ export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }
           <h3 className={styles.subTitle} id="conc-account-findings">
             Itens a investigar
           </h3>
-          <ul className={styles.samples}>
-            {detail.findings.map((f, i) => (
-              <li key={i}>
-                <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
-                  {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
-                </span>
-                <span className={styles.sampleWhy}>{agree(f.message)}</span>
-                {onFinding && f.lines > 0 && (
-                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
-                    Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
-                  </button>
-                )}
-                {onFinding && f.code === 'F1c' && f.accountIndex !== null && (
-                  <button type="button" className={ui.link} onClick={() => onFinding(f, 'integration')}>
-                    Ver na tabela de integração
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {main.length > 0 ? (
+            <ul className={styles.samples}>
+              {main.map((f, i) => (
+                <li key={i}>
+                  <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
+                    {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
+                  </span>
+                  <span className={styles.sampleWhy}>{agree(f.message)}</span>
+                  {onFinding && f.lines > 0 && (
+                    <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
+                      Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
+                    </button>
+                  )}
+                  {onFinding && f.code === 'F1c' && f.accountIndex !== null && (
+                    <button type="button" className={ui.link} onClick={() => onFinding(f, 'integration')}>
+                      Ver na tabela de integração
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={ui.muted}>Nenhum erro ou alerta na conta.</p>
+          )}
+          {info.length > 0 && (
+            <details className={styles.fold}>
+              <summary>{info.length === 1 ? '1 informativo' : `${info.length} informativos`}</summary>
+              <ul className={styles.samples}>
+                {info.map((f, i) => (
+                  <li key={i}>
+                    <span className={cx(ui.pill, ui[SEVERITY_TONE[f.severity]])}>
+                      {f.code} · {RECONCILIATION_SEVERITY_LABELS[f.severity]}
+                    </span>
+                    <span className={styles.sampleWhy}>{agree(f.message)}</span>
+                    {onFinding && f.lines > 0 && (
+                      <button type="button" className={ui.link} onClick={() => onFinding(f, 'lines')}>
+                        Ver {f.lines === 1 ? 'a linha' : `as ${formatInteger(f.lines)} linhas`} no razão
+                      </button>
+                    )}
+                    {onFinding && f.code === 'F1c' && f.accountIndex !== null && (
+                      <button type="button" className={ui.link} onClick={() => onFinding(f, 'integration')}>
+                        Ver na tabela de integração
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
 
@@ -272,12 +301,22 @@ export function ConcAccountDetailView({ detail, titleId, onFinding, onOpenSide }
             Baixa do saldo anterior (F3): {SETTLEMENT_SITUATION_LABELS[settlement.situation]}
           </h3>
           <p className={ui.muted}>
-            Saldo inicial da competência {formatCents(settlement.target)}; {count(settlement.candidates, 'lançamento candidato', 'lançamentos candidatos')} (reduzem o saldo, fora da integração das verbas do
-            critério); combinação exata, sem tolerância.
-            {settlement.settled.length > 0 && ` Baixado em ${count(settlement.settled.length, 'lançamento', 'lançamentos')}, ${formatCents(settlement.settledAmount)}.`}
+            Saldo inicial da competência {formatCents(settlement.target)}
+            {settlement.settled.length > 0 ? `, baixado em ${count(settlement.settled.length, 'lançamento', 'lançamentos')} (${formatCents(settlement.settledAmount)})` : ''}; combinação exata entre{' '}
+            {count(settlement.candidates, 'lançamento candidato', 'lançamentos candidatos')}.
           </p>
-          {settlement.settled.length > 0 && <LinesTable lines={settlement.settled} caption="Lançamentos da baixa" />}
-          {settlement.runnerUp && <LinesTable lines={settlement.runnerUp} caption="Outra combinação empatada (não escolhida)" />}
+          {settlement.settled.length > 0 && (
+            <details className={styles.fold}>
+              <summary>Lançamentos da baixa ({n(settlement.settled.length)})</summary>
+              <LinesTable lines={settlement.settled} />
+            </details>
+          )}
+          {settlement.runnerUp && (
+            <details className={styles.fold}>
+              <summary>Outra combinação empatada, não escolhida ({n(settlement.runnerUp.length)})</summary>
+              <LinesTable lines={settlement.runnerUp} />
+            </details>
+          )}
         </section>
       )}
 

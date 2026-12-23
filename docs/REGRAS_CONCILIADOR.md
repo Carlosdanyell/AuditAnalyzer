@@ -834,8 +834,14 @@ na Conciliação, ou nos Arquivos quando uma verificação falhou ou deu alerta.
     "Todas as chaves"), Lançamentos (o razão da conta), Suporte (a folha do critério ou o relatório de provisão) e
     Achados. Suporte e Contábil abrem a tabela que os compõe. Um filtro vindo de um achado aparece como etiqueta, com
     "Voltar à conta aberta".
-- Indicadores-chave do topo (≤ 7): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração
-  (F1c), Linhas de integração conferidas, Competência.
+- Indicadores-chave do topo (quatro, revisão visual de 23/12/2026): Competência, Contas, Com diferença e Erros de
+  integração. Sem diferença, Verbas sem integração (F1c) e Linhas de integração conferidas saíram da faixa: a lista de
+  contas já conta com e sem diferença, F1c aparece na conta aberta e as linhas conferidas, no quadro de invariantes.
+- Revisão visual (23/12/2026): situação na lista e nos arquivos como ponto colorido e texto curto (sem etiqueta); a
+  barra de arquivos leva a exportação e substitui o título da mesa (a competência está nos indicadores); itens de
+  conciliação com valor zero ficam esmaecidos e a ponte termina numa linha só (= saldo contábil); achados informativos
+  e as tabelas da baixa (F3) ficam recolhidos; a tabela da conta tem a altura das suas linhas; conta sem chave
+  divergente abre em todas as chaves; colunas da conferência por chave: Suporte, Razão e Diferença.
 - **Retirados em 2.14.0:** a tela Contas em tabela, a visão Tabelas, a visão Exportação, o painel lateral da conta, o
   texto do critério com o botão copiar, a justificativa e a situação do papel de trabalho. A chave
   `reconciliationJustifications` do IndexedDB não é mais lida nem gravada (o que estiver salvo fica onde está).
@@ -900,7 +906,7 @@ validado.
   colunas lado a lado; Σ filiais = grupo). O painel lateral troca o critério pelo do Padrão B: relatório e coluna, o
   total do grupo (anterior, provisão do mês, baixas, transferências, atual), as listas de verbas e o marcador de estorno
   e o **quadro por filial** (filial × linha da ponte: relatório, razão, diferença, lançamentos, Confere/Diverge). A
-  tabela Integração inclui as chaves filial × linha da ponte (coluna "Folha ou provisão"; diferença = razão −
+  tabela Integração inclui as chaves filial × linha da ponte (coluna "Suporte"; diferença = razão −
   relatório). Indicadores: "Erros de integração" = F1a + B1a; "Linhas de integração conferidas" inclui as linhas das
   listas e as de verba fora das listas (B1b), como a D-12; as chaves do Padrão B contam em chaves e chaves divergentes.
 - **Planilha:** aba **Provisoes** (só com relatório de provisão na análise), em linhas: relatório, nível, filial, nome,
