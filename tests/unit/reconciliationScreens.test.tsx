@@ -78,15 +78,17 @@ describe('reconciliation desk (23/12/2026)', () => {
       expect(html).toContain(a.account);
       expect(html).toContain(a.name);
     }
-    expect(html).toContain('Sem diferença — conferir alertas');
+    expect(html).toContain('Erro de integração');
     expect(html).toContain('Com diferença — composição identificada');
     expect(html).toContain('aria-current="true"');
-    expect(buttons(html).slice(0, 3)).toEqual(['Todas 3', 'Com diferença 1', 'Com erro 0']);
+    expect(buttons(html).slice(0, 3)).toEqual(['Todas 3', 'Com diferença 1', 'Com erro 1']);
     const order = deskAccounts(summary, 'all');
-    expect(order[0]!.difference).not.toBe(0);
+    // The integration error first (the F1c of the net pay account, D-15), then the difference.
+    expect(order[0]!.situation).toBe('integrationError');
+    expect(order[1]!.difference).not.toBe(0);
     expect(order.map((a) => a.index).sort()).toEqual(summary.accounts.map((a) => a.index).sort());
-    expect(deskAccounts(summary, 'difference').map((a) => a.account)).toEqual([order[0]!.account]);
-    expect(deskAccounts(summary, 'error')).toEqual([]);
+    expect(deskAccounts(summary, 'difference').map((a) => a.account)).toEqual([order[1]!.account]);
+    expect(deskAccounts(summary, 'error').map((a) => a.account)).toEqual([order[0]!.account]);
     for (const b of buttons(html)) expect(b).not.toMatch(E2E_WORDS);
   });
 
@@ -190,7 +192,7 @@ describe('key figures', () => {
       ['Competência', '10/2026'],
       ['Contas', '3'],
       ['Com diferença', '1'],
-      ['Erros de integração', '0'],
+      ['Erros de integração', '1'],
     ]);
   });
 });

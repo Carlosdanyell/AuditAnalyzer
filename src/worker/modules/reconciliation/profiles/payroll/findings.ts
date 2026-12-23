@@ -1,6 +1,6 @@
 /**
  * Findings of a Padrão A account and its suggested situation (docs/REGRAS_CONCILIADOR.md, 7.6 and section 9). Severities
- * of section 9: Erro (F1a), Alerta (F1b–F1d, T1, T3), Informativo (F1e, F3 not identified or ambiguous, T2). Any
+ * of section 9: Erro (F1a, F1c: D-15), Alerta (F1b, F1d, T1, T3), Informativo (F1e, F3 not identified or ambiguous, T2). Any
  * difference ≠ 0, from R$ 0,01, is a finding too (F2, D-7): nothing is filtered by value. The module only suggests the
  * situation; the situations of the user's workpaper are chosen by the user.
  */
@@ -43,11 +43,12 @@ export function accountFindings(account: string, integration: readonly Integrati
 }
 
 /**
- * The suggested situation (7.6). A difference of zero with an Alert (for instance the F1c of a verba posted by hand and
- * compensated by the manual entry) is "Sem diferença — conferir alertas" (D-13); an Informativo does not count.
+ * The suggested situation (7.6). Any F1a or F1c is an integration error (D-15: a verba of the payroll the integration
+ * did not post is an error even when a manual entry compensates it). A difference of zero with an Alert is "Sem
+ * diferença — conferir alertas" (D-13); an Informativo does not count.
  */
 export function suggestedSituation(difference: number, findings: readonly AccountFinding[], settlement: SettlementResult['situation']): SuggestedSituation {
-  if (findings.some((f) => f.code === 'F1a')) return 'integrationError';
+  if (findings.some((f) => f.code === 'F1a' || f.code === 'F1c')) return 'integrationError';
   const alerts = findings.some((f) => f.code !== 'F2' && (f.severity === 'error' || f.severity === 'warning'));
   if (difference === 0) return alerts ? 'noDifferenceCheckAlerts' : 'noDifference';
   const errors = findings.some((f) => f.severity === 'error');

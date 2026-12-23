@@ -154,11 +154,12 @@ describe('cases of the engine (section 6.2 of the phase)', () => {
     const f = fixture(engineCases.missingIntegration);
     const value = branchAmounts(f.payroll, 'Todos').get('01')!['7AB']!.amountCents;
     const a = acc(await analyzed(f), VERBAS_ACCOUNT);
-    expect(a.integration!.findings.map((x) => [x.code, x.severity, x.branch, x.verba, x.payroll])).toEqual([['F1c', 'warning', '01', '7AB', value]]);
+    expect(a.integration!.findings.map((x) => [x.code, x.severity, x.branch, x.verba, x.payroll])).toEqual([['F1c', 'error', '01', '7AB', value]]);
     expect(parcel(a, 'criterion')).toBe(-value);
     expect(a.difference).toBe(value);
     expect(codes(a)).toEqual(['F1c', 'F2']);
-    expect(a.situation).toBe('differenceExplained');
+    // D-15: a verba of the payroll the integration did not post is an integration error.
+    expect(a.situation).toBe('integrationError');
   });
 
   it('net pay with a provento posted by hand: 1 F1c, difference 0 (the manual entry compensates), the manual parcel in the bridge', async () => {
@@ -170,8 +171,8 @@ describe('cases of the engine (section 6.2 of the phase)', () => {
     expect(parcel(a, 'criterion')).toBe(-value);
     expect(parcel(a, 'movement:manual')).toBe(value);
     expect(a.movements.manual).toBe(value);
-    // D-13: difference 0 with an Alert.
-    expect(a.situation).toBe('noDifferenceCheckAlerts');
+    // D-15: an integration error even when the manual entry compensates it (difference 0).
+    expect(a.situation).toBe('integrationError');
     // The FILIAL DE ORIGEM of the manual entry (01) is not the branch of any rule: FILIAL CTB 02 (D-8).
     expect(a.lines.find((l) => l.batchClass === 'manual')!.ledgerBranch).toBe('02');
   });
@@ -452,7 +453,9 @@ describe('suggested situation (7.6, D-13)', () => {
   it('difference 0: "Sem diferença" without Erro or Alerta (an Informativo does not count); "Sem diferença — conferir alertas" with an Alerta', () => {
     expect(suggestedSituation(0, [], settlement)).toBe('noDifference');
     expect(suggestedSituation(0, [finding('F3', 'info'), finding('F1e', 'info'), finding('T2', 'info')], 'NAO_IDENTIFICADA')).toBe('noDifference');
-    expect(suggestedSituation(0, [finding('F1c', 'warning')], settlement)).toBe('noDifferenceCheckAlerts');
+    expect(suggestedSituation(0, [finding('F1b', 'warning')], settlement)).toBe('noDifferenceCheckAlerts');
+    // D-15: F1c is an integration error, also with difference 0.
+    expect(suggestedSituation(0, [finding('F1c', 'error')], settlement)).toBe('integrationError');
     expect(suggestedSituation(0, [finding('T1', 'warning'), finding('F3', 'info')], settlement)).toBe('noDifferenceCheckAlerts');
     expect(SUGGESTED_SITUATION_LABELS.noDifferenceCheckAlerts).toBe('Sem diferença — conferir alertas');
   });

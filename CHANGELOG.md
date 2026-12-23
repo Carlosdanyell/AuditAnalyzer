@@ -4,6 +4,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.14.1] — 2026-12-23
+
+### Conciliador
+- **Verba da folha sem integração (F1c) é erro de integração** (D-15, decisão do usuário): a verba esperada que está
+  na folha e não foi contabilizada pela integração deixa a conta em "Erro de integração" e conta em "Erros de
+  integração", mesmo quando um lançamento manual compensa o valor e a diferença é zero.
+- **Mesa mais leve:** quatro indicadores (Competência, Contas, Com diferença, Erros de integração); situação como ponto
+  colorido e texto curto na lista e nos arquivos; códigos e valores em Geist com algarismos alinhados; exportação na
+  barra de arquivos; itens zerados esmaecidos; achados informativos e tabelas da baixa recolhidos; tabela da conta com a
+  altura das linhas.
+
 ## [2.14.0] — 2026-12-23
 
 ### Conciliador

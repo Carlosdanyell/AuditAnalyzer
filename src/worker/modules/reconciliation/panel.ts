@@ -133,7 +133,7 @@ export function reconciliationSummary(analysis: PayrollAnalysis, profile: Payrol
       analyzed: analyzed.length,
       noDifference: analyzed.filter((a) => a.difference === 0).length,
       withDifference: analyzed.filter((a) => a.difference !== 0).length,
-      integrationErrors: count('F1a') + count('B1a'),
+      integrationErrors: count('F1a') + count('F1c') + count('B1a'),
       missingIntegration: count('F1c'),
       checkedLines: analysis.integration.checkedLines,
       keys: analysis.integration.keys,

@@ -96,7 +96,7 @@ describe('ingestion of the Conciliador (worker)', () => {
     const s = r.summary!;
     expect(s).toMatchObject({ module: 'reconciliation', period: '202610', scopeLabel: 'Grupo de Empresas / Todos', blocking: 0 });
     expect(s.accounts.map((a) => [a.tickMark, a.status, a.situation])).toEqual([
-      ['#01', 'analyzed', 'noDifferenceCheckAlerts'],
+      ['#01', 'analyzed', 'integrationError'],
       ['#02', 'analyzed', 'differenceExplained'],
       ['#03', 'analyzed', 'noDifference'],
     ]);
@@ -104,7 +104,7 @@ describe('ingestion of the Conciliador (worker)', () => {
     expect(net.difference).toBe(0);
     expect(net.balance).toBe((net.balanceReal ?? 0) + (net.balancePreEntry ?? 0));
     expect(s.accounts[1]!.settlement).toMatchObject({ situation: 'IDENTIFICADA', lines: 3, amount: 100000 });
-    expect(s.figures).toMatchObject({ accounts: 3, analyzed: 3, noDifference: 2, withDifference: 1, integrationErrors: 0, missingIntegration: 1 });
+    expect(s.figures).toMatchObject({ accounts: 3, analyzed: 3, noDifference: 2, withDifference: 1, integrationErrors: 1, missingIntegration: 1 });
     expect(s.findings.filter((f) => f.code === 'F1c').map((f) => [f.account, f.branch, f.verba])).toEqual([[NET_ACCOUNT, '02', 'A20']]);
 
     // The session answers the side panel of an account and the tables.
