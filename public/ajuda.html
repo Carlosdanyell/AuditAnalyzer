@@ -488,7 +488,7 @@
         <section id="rec-limites">
           <h2>8. Limites</h2>
           <ul>
-            <li>Por enquanto só existe a análise da folha de pagamento (Padrão A). As contas de <strong>provisão</strong> (férias e 13º, GPER070/GPER090) já podem estar no perfil e os relatórios são reconhecidos, mas a análise delas chega na próxima versão: até lá aparecem como não analisadas, com o motivo.</li>
+            <li>As contas de <strong>provisão</strong> (férias e 13º) precisam do GPER070 ou do GPER090 da competência (TXT do spool ou PDF) e do texto de fim desses relatórios no perfil; sem eles, aparecem como não analisadas, com o motivo. O saldo é comparado só no total do grupo de empresas: as transferências entre filiais mudam o saldo de cada filial sem lançamento.</li>
             <li>Só as contas com o <strong>razão original</strong> carregado são analisadas; as demais contas do perfil precisam do razão delas.</li>
             <li>O razão em <code>.xlsx</code> não é lido: use o TXT do spool ou o XML. A cópia do razão colada num papel de trabalho não é um formato de tela.</li>
             <li>A ferramenta aponta diferenças e indícios; a causa e a conclusão são do contador.</li>

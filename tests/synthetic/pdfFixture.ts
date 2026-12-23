@@ -57,6 +57,10 @@ export function spoolPages(lines: readonly string[]): PdfPageText[] {
         flush();
         page.header.push(...block.map((l) => l.replace(/^\*/, '').replace(/\*\s*$/, '').trim()).filter((l) => l !== ''));
         i = j;
+      } else if (j < lines.length && block.length === 1 && block[0]!.startsWith('*')) {
+        // A single framed line without a routine (the end line of the provisions): proportional text of the same page.
+        page.header.push(block[0]!.replace(/^\*/, '').replace(/\*\s*$/, '').trim());
+        i = j;
       }
       continue;
     }

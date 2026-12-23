@@ -55,6 +55,11 @@ export interface ProvisionFixtureOptions {
   pageLines?: number;
   defect?: ProvisionDefect;
   endMarker?: string;
+  /**
+   * The end line framed as the real spool prints it: between two rules, "*<texto de fim>  - Hora Término: …"; in the PDF
+   * the frame is a drawing and the text is proportional, at the foot of the last page (validation of 23/12/2026).
+   */
+  framedEnd?: boolean;
 }
 
 /** Totals the reader must find: effective totals by branch and of the group (rows × 8 columns), by section too. */
@@ -426,10 +431,16 @@ export function provisionSpool(description: ProvisionFixtureDescription = provis
   const groupLabel = p.line(`Grupo de Empresas : ${d.group}`);
   if (defect === 'P-5' || defect === 'P-7') defectLine = groupLabel;
   printSections(totals.group, true);
-  p.line(options.endMarker ?? SYNTHETIC_PROVISION_END);
-  // After the end: the parameters of the report (ignored by the reader).
-  p.line('Pergunta 01 : Filial De ? 01');
-  p.line('Pergunta 02 : Filial Ate ? 99');
+  if (options.framedEnd) {
+    p.line('*'.repeat(132));
+    p.line(`*${options.endMarker ?? SYNTHETIC_PROVISION_END}`.padEnd(100) + '- Hora Termino: 12:00:00');
+    p.line('*'.repeat(132));
+  } else {
+    p.line(options.endMarker ?? SYNTHETIC_PROVISION_END);
+    // After the end: the parameters of the report (ignored by the reader).
+    p.line('Pergunta 01 : Filial De ? 01');
+    p.line('Pergunta 02 : Filial Ate ? 99');
+  }
 
   return { bytes: p.bytes(), lines: p.normalized(), totals, defectLine, description: d };
 }

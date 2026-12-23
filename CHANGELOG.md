@@ -4,6 +4,22 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as 
 
 ## [Não publicado]
 
+## [2.13.0] — 2026-12-23
+
+### Conciliador
+- **Provisões de férias e 13º (Padrão B):** as contas de provisão com o GPER070 ou o GPER090 na sessão são analisadas.
+  O esperado é o saldo atual do grupo na coluna da conta; a integração é conferida por filial e linha da ponte
+  (provisão do mês, baixa por férias, baixa por rescisão), com os achados B1a a B3 e a ponte do relatório ao razão.
+- **Tela:** tabela **Provisões** (totais por filial e do grupo, as 8 colunas); no detalhe da conta, o total do grupo,
+  as listas de verbas e o **quadro por filial**; as chaves das provisões também na tabela Integração.
+- **Planilha:** aba **Provisoes** com as amarrações P-5 e P-2 por fórmula e as contas de provisão no Resumo, Criterios,
+  Integracao e Ponte, amarradas por fórmula ("Confere").
+- **Linha de fim** dos relatórios de provisão reconhecida como o Protheus a imprime (emoldurada no TXT, texto do pé da
+  página no PDF).
+- **Texto do critério** das provisões no padrão do papel de trabalho: créditos e estornos da provisão do mês, saldo
+  anterior igual ao do razão, "à verba"/"às verbas".
+- Validado com os relatórios reais de 10/2026: as seis contas de provisão sem diferença e iguais ao papel de trabalho.
+
 ## [2.12.0] — 2026-12-22
 
 ### Integridade da CT2

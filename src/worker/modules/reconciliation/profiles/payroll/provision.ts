@@ -284,7 +284,21 @@ export function analyzeProvisionAccount(input: ProvisionEngineInput): ProvisionA
     bridge,
     findings,
     situation,
-    narrative: provisionCriterionText({ account: a, period: input.period, group, ledgerBalance: view.competenceClosing, difference, parcels: bridge.parcels.slice(1), keys, marker }),
+    narrative: provisionCriterionText({
+      account: a,
+      period: input.period,
+      group,
+      ledgerBalance: view.competenceClosing,
+      openingMatches: competenceOpening === group.opening,
+      accrualPosted: {
+        increase: listLines.accrual.reduce((s, i) => s + Math.max(amounts[i]!, 0), 0),
+        reversal: listLines.accrual.reduce((s, i) => s + Math.max(-amounts[i]!, 0), 0),
+      },
+      difference,
+      parcels: bridge.parcels.slice(1),
+      keys,
+      marker,
+    }),
     invariants: { 'CC-2': b.unassigned.length === 0 && b.repeated.length === 0 && b.unknown.length === 0, 'CC-3': b.total === ledgerBalance, 'CC-4': cc4 },
   };
 }
@@ -309,6 +323,10 @@ interface ProvisionNarrativeInput {
   group: ProvisionGroupValues;
   /** Closing balance as the ledger prints it (credit positive). */
   ledgerBalance: number;
+  /** Opening balance of the competence = ANTER of the group (no B2). */
+  openingMatches: boolean;
+  /** Lines of the accrual verbas: Σ of those that increase the balance and of the reversals (natural side, positive). */
+  accrualPosted: { increase: number; reversal: number };
   difference: number;
   parcels: readonly { label: string; amount: number }[];
   keys: readonly ProvisionKey[];
@@ -328,19 +346,29 @@ export function provisionCriterionText(n: ProvisionNarrativeInput): string {
     const composition = n.parcels.filter((p) => p.amount !== 0).map((p) => `${lowerFirst(p.label)} (R$ ${formatCents(p.amount)})`);
     parts.push(`A diferença de R$ ${formatCents(n.difference)} é composta por: ${composition.join('; ')}.`);
   }
-  const verbas = (line: ProvisionBridgeLine) => joined(a.verbas[line] ?? []);
+  const codes = (line: ProvisionBridgeLine) => a.verbas[line] ?? [];
+  // "à verba P03", "às verbas P01 e P02": singular and plural, as the user writes the text (23/12/2026).
+  const verbas = (line: ProvisionBridgeLine) => `${codes(line).length === 1 ? 'à verba' : 'às verbas'} ${joined(codes(line))}`;
+  const posted = (line: ProvisionBridgeLine) => (codes(line).length === 1 ? 'lançada' : 'lançadas');
+  const [up, down] = a.naturalSide === 'C' ? ['crédito', 'débito'] : ['débito', 'crédito'];
   const ledgerOf = (line: ProvisionBridgeLine) => n.keys.filter((k) => k.line === line).reduce((s, k) => s + k.ledger, 0);
   const matches = (line: ProvisionBridgeLine) => n.keys.filter((k) => k.line === line).every((k) => k.equal);
   const sentence = (line: ProvisionBridgeLine, text: string, amount: number, tail = '') =>
     matches(line)
-      ? `${text} (R$ ${formatCents(amount)}) corresponde às verbas ${verbas(line)}${tail}`
-      : `${text} (R$ ${formatCents(amount)}) não corresponde às verbas ${verbas(line)}${tail}, que somam R$ ${formatCents(ledgerOf(line))} no razão`;
+      ? `${text} (R$ ${formatCents(amount)}) corresponde ${verbas(line)}${tail}`
+      : `${text} (R$ ${formatCents(amount)}) não corresponde ${verbas(line)}${tail}, que somam R$ ${formatCents(ledgerOf(line))} no razão`;
   const movement = [
-    sentence('accrual', 'a provisão do mês', n.group.accrual, ` lançadas a crédito, líquidas dos estornos "${n.marker.trim()}" lançados a débito`),
+    sentence(
+      'accrual',
+      'a provisão do mês',
+      n.group.accrual,
+      ` ${posted('accrual')} a ${up} no razão (R$ ${formatCents(n.accrualPosted.increase)}), líquidas dos estornos "${n.marker.trim()}" lançados a ${down} (R$ ${formatCents(n.accrualPosted.reversal)})`,
+    ),
     ...(a.report === 'vacation' && (a.verbas.vacationRelease?.length ?? 0) > 0 ? [sentence('vacationRelease', 'a baixa por férias gozadas', n.group.vacationRelease)] : []),
     sentence('terminationRelease', 'a baixa por rescisão', n.group.terminationRelease),
   ];
-  parts.push(`Conferimos a movimentação do mês, partindo do saldo anterior de R$ ${formatCents(n.group.opening)}: ${movement.join('; ')}.`);
+  const listed = movement.length > 1 ? `${movement.slice(0, -1).join('; ')}; e ${movement[movement.length - 1]!}` : movement.join('');
+  parts.push(`Conferimos a movimentação do mês, partindo do saldo anterior de R$ ${formatCents(n.group.opening)}${n.openingMatches ? ', igual ao saldo inicial da competência no razão' : ''}: ${listed}.`);
   const { transferIn, transferOut } = n.group;
   if (transferIn === 0 && transferOut === 0) parts.push('Não houve transferências entre filiais no mês.');
   else if (transferIn === transferOut) {

@@ -149,8 +149,20 @@ export function provisionRowOf(label: string): ProvisionRow | 'info' | null {
   return null;
 }
 
+const unframed = (s: string) => s.replace(/^[\s*]+/, '');
+
+/** The end line (8.1): starts with the end text of the profile, without the frame (`*`) and the leading spaces. */
+export function isEndLine(line: string, endMarker: string): boolean {
+  const marker = unframed(endMarker);
+  return marker !== '' && unframed(line).startsWith(marker);
+}
+
 /** The type of a line (8.1): the first rule that matches. */
 export function provisionLineType(line: string, endMarker: string): ProvisionLineType {
+  // The end line of the real reports is framed: "*<texto> - Hora Término: …" in the spool, the text alone (the frame is a
+  // drawing) in the PDF. So the frame and the leading spaces are left out of both sides, and the end text is checked
+  // before the header rule, or it would never match (validation with the real files, 23/12/2026).
+  if (isEndLine(line, endMarker)) return 'end';
   if (isSeparator(line)) return 'header';
   if (DATA_BASE.test(line) && line.trimStart().startsWith('Data Base:')) return 'dataBase';
   if (EMPLOYEE.test(line)) return 'employee';
@@ -160,7 +172,6 @@ export function provisionLineType(line: string, endMarker: string): ProvisionLin
   if (SECTION.test(line)) return 'section';
   if (TITLES_13.test(line)) return 'titles';
   if ('label' in parseValuesLine(line)) return 'values';
-  if (endMarker !== '' && line.startsWith(endMarker)) return 'end';
   if (line.trim() === '') return 'blank';
   return 'unknown';
 }
@@ -179,6 +190,8 @@ export class ProvisionReader {
   private section: ProvisionSection | null = null;
   private lines = 0;
   private endLine: number | null = null;
+  /** The proportional text of the current PDF page has the end line. */
+  private endInPage = false;
   private afterEnd = 0;
   private informative = 0;
   private unknownOutsideBlocks = 0;
@@ -193,7 +206,14 @@ export class ProvisionReader {
 
   /** The proportional text of a PDF page: only the "Data Base" (identification). */
   pageHeader(lines: readonly string[], firstLine: number): void {
+    // In the PDF the end line is proportional text at the foot of the last page (the frame of the spool is a drawing):
+    // the page that has it ends the report after its last line; a page after it is after the end.
+    if (this.endInPage && this.endLine === null) {
+      this.close();
+      this.endLine = this.lines;
+    }
     for (const l of lines) this.dataBase(l, firstLine);
+    if (lines.some((l) => isEndLine(l, this.config.endMarker))) this.endInPage = true;
   }
 
   private dataBase(line: string, n: number): void {
@@ -367,6 +387,7 @@ export class ProvisionReader {
   }
 
   end(): ProvisionReport {
+    if (this.endInPage && this.endLine === null) this.endLine = this.lines;
     this.close();
     return {
       kind: this.config.kind,

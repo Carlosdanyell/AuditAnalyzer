@@ -646,7 +646,7 @@ Tipos de linha (primeira que casar):
 | seção (férias) | `^(VENCIDAS\|A VENCER\|TOTAL)\s+VALOR` — os títulos das colunas na mesma linha conferem com `columns` |
 | títulos (13º) | `^\s*VALOR\s+ADICIONAIS\s+1o PARCELA` — seção única implícita `TOTAL` |
 | linha de valores | termina com **exatamente 8** números `-?\d+,\d\d`; rótulo = texto antes do 1º número |
-| fim | começa com o texto de fim do relatório configurado no perfil (`provisionReports.endMarker`; o texto real fica no perfil local, fora do git) |
+| fim | começa com o texto de fim do relatório configurado no perfil (`provisionReports.endMarker`; o texto real fica no perfil local, fora do git), sem contar a moldura (`*`) e os espaços do começo, nos dois lados; conferida **antes** da regra de cabeçalho (ver abaixo) |
 
 Tipo da linha de valores pelo rótulo, nesta ordem: contém `No Mes-Baixa` → informativo (ignorar; só nos totais);
 `Anter` → `ANTER`; `No Mes` → `NO_MES`; `Atual` → `ATUAL`; `Ferias` → `BX_FERIAS`; `Rescis` → `BX_RESCIS` (pode vir
@@ -688,6 +688,11 @@ Informativo entre relatórios: quantidade de colaboradores do GPER070, do GPER09
   `provisionReports.endMarker`). Tipos de linha na ordem da tabela de 8.1; `Data Base` também é lida das linhas de
   cabeçalho (`*`) e, no PDF, do texto proporcional da página (identificação). Depois da linha de fim, nada é lido (as
   linhas são só contadas).
+- **Linha de fim (validação com os arquivos reais, 23/12/2026):** no spool real, a linha de fim é emoldurada
+  (`*<texto de fim>  - Hora Término: …` entre duas linhas de `*`), por isso é conferida antes da regra de cabeçalho e
+  sem a moldura e os espaços do começo (`isEndLine`); no PDF, a moldura é desenho e o texto vem como texto proporcional
+  no pé da última página: a página que o traz encerra o relatório depois da sua última linha (`pageHeader`). O mesmo
+  `endMarker` serve aos dois formatos, com ou sem o `*`.
 - Linha de valores: os tokens do fim da linha que casam `-?\d+,\d\d`; exatamente 8 = linha de valores (rótulo = texto
   antes do primeiro dos 8); 1 a 7 ou mais de 8 = linha desconhecida. A linha `No Mes-Baixa` é contada e ignorada.
 - Seções: a mesma seção impressa de novo em seguida (quebra de página) continua a seção; uma seção que reaparece depois
@@ -783,8 +788,14 @@ Identidade fecha em centavos (CC-3).
 - CC-2 a CC-4 do quadro passam a somar as contas do Padrão B (a mensagem acrescenta "Padrão B: …"). CC-4 do Padrão B:
   por linha da ponte, Σ do lado do razão das chaves = Σ das linhas de integração da lista e Σ do lado do relatório =
   linha do total do grupo.
-- Até a etapa 5 (tela e planilha), a conta de provisão analisada continua "não analisada" no Painel, com a situação
-  sugerida no motivo; o resultado completo fica em `PayrollAccountResult.provision`.
+- Desde a etapa 5, a conta de provisão com o relatório na sessão é uma conta **analisada** (`provisionResult` em
+  `analyze.ts`): esperado = `ATUAL` do grupo na coluna da conta; diferença = B3; ponte de 8.4; achados B1a a B3 (e os
+  T do razão); sem integração verba × filial e sem baixa (F3). O detalhe fica em `PayrollAccountResult.provision`.
+- Texto do critério ajustado ao papel de trabalho do usuário (validação de 23/12/2026): "à verba X" no singular e "às
+  verbas X, Y e Z" no plural; a provisão do mês traz o que foi lançado no razão — "lançadas a crédito no razão (R$ Σ dos
+  lançamentos que aumentam o saldo), líquidas dos estornos "{marcador}" lançados a débito (R$ Σ dos estornos)" (crédito
+  e débito trocam numa conta devedora); "partindo do saldo anterior de R$ {ANTER}, igual ao saldo inicial da
+  competência no razão" quando não há B2; o último item da movimentação vem com "e".
 
 ---
 
@@ -909,6 +920,39 @@ toda busca.
   da plataforma); data anterior a 01/01/1901 na planilha impede a exportação (`export/common/guards.ts`).
 - CC-6 é provada nos testes (`tests/unit/reconciliationWorkpaper.test.ts`, avaliador; e2e da Exportação) e conferida
   no LibreOffice com a planilha sintética e a real (contas com razão: todas "Confere").
+
+**Como foi implementado (Fase 16, etapa 5, `panel.ts`, `tables.ts`, `workpaper.ts`, `src/app/modules/reconciliation/`):**
+- **Tela:** a conta do Padrão B entra no Painel com padrão "B"; o Esperado é o `ATUAL` do grupo e abre a tabela
+  **Provisões** do relatório da conta (o total efetivo de cada filial e do grupo, uma linha por linha do relatório, as 8
+  colunas lado a lado; Σ filiais = grupo). O painel lateral troca o critério pelo do Padrão B: relatório e coluna, o
+  total do grupo (anterior, provisão do mês, baixas, transferências, atual), as listas de verbas e o marcador de estorno
+  e o **quadro por filial** (filial × linha da ponte: relatório, razão, diferença, lançamentos, Confere/Diverge). A
+  tabela Integração inclui as chaves filial × linha da ponte (coluna "Folha ou provisão"; diferença = razão −
+  relatório). Indicadores: "Erros de integração" = F1a + B1a; "Linhas de integração conferidas" inclui as linhas das
+  listas e as de verba fora das listas (B1b), como a D-12; as chaves do Padrão B contam em chaves e chaves divergentes.
+- **Planilha:** aba **Provisoes** (só com relatório de provisão na análise), em linhas: relatório, nível, filial, nome,
+  seção efetiva, linha do relatório (com o código `ANTER`…`ATUAL`), coluna, valor, linha do arquivo; por fórmula, nas
+  linhas do grupo, "Σ das filiais" e "Σ das filiais = grupo? (P-5)"; nas linhas `ATUAL`, "Saldo atual pela
+  movimentação" e "Saldo atual = movimentação? (P-2)". No Resumo, duas amarrações novas (P-5 e P-2 na Provisoes); a
+  coluna do esperado passa a "Esperado (folha ou saldo atual da provisão)" quando há conta B. Conta B no Resumo:
+  esperado = `SUMIFS` do `ATUAL` do grupo na Provisoes; "Confere" quando a ponte fecha e é igual ao motor, a Integracao
+  soma, do lado do razão, as linhas das listas no Razao (PB3a − PB3b − PB3c, valor e quantidade), do lado do relatório,
+  a linha do grupo de cada linha da ponte (CC-4), nenhuma chave difere do motor e as amarrações da Provisoes conferem.
+  Criterios lista as verbas das três listas de cada conta B. Integracao: uma linha por chave filial × linha da ponte,
+  relatório por `SUMIFS` na Provisoes, razão por `SUMIFS` no Razao da parcela da linha (sinal −1 nas baixas), situação e
+  achado B1a por fórmula. Ponte: códigos PB1 (saldo atual do relatório), PB2 (saldo inicial − ANTER), PB3a/PB3b/PB3c
+  (provisão do mês, baixa por férias, baixa por rescisão), PB4 (verbas fora das listas), PB5 (sem verba reconhecível),
+  PB6a–PB6d (demais movimentos por classe de lote) e PB7 (transferências, saída − entrada), cada uma pelo Razao e pela
+  Provisoes. A amarração "Integracao: Σ do razão nas chaves = Σ das linhas conferidas" passa a valer só para o Padrão A
+  (o B entra na amarração de cada conta). A Rastreabilidade já trazia o formato de cada arquivo e, no PDF, a versão do
+  pdf.js na coluna de codificação.
+- **Validação com os arquivos reais (23/12/2026, sem guardar nada):** GPER070 e GPER090 analíticos em TXT e PDF
+  (P-1 a P-8 sem falha; PDF = TXT, linha a linha e na leitura), GPER040 em PDF, razão das seis contas de provisão em
+  TXT, XML e PDF (V-3: leituras iguais) e razão do líquido em PDF: as seis contas sem diferença, com os mesmos números do
+  papel de trabalho do usuário (saldo anterior, provisão do mês, baixas, transferências, saldo atual e os créditos e
+  estornos da provisão do mês), CC-2 a CC-4 passando e a planilha recalculada no LibreOffice com todas as linhas do
+  Resumo "Confere". Achado da validação: a linha de fim emoldurada (8.2, acima), corrigida e reproduzida no gerador
+  sintético (`framedEnd`).
 
 ## 11. Invariantes do motor
 

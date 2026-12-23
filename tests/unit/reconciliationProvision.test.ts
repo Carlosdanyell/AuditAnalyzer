@@ -14,6 +14,7 @@ import {
   type ProvisionReport,
 } from '../../src/worker/modules/reconciliation/reports/provision';
 import { columnIdentities, provisionChecks } from '../../src/worker/modules/reconciliation/reports/provisionChecks';
+import { provisionDivergence } from '../../src/worker/modules/reconciliation/ingest';
 import { spoolPdf } from '../synthetic/pdfFixture';
 import {
   SYNTHETIC_PROVISION_END,
@@ -213,6 +214,25 @@ describe('defects of 8.2: the check fails and cites the line', () => {
 
     const noEnd = readProvision(fixture.lines, { ...configOf('vacation'), endMarker: 'OUTRO FIM' });
     expect(provisionChecks(noEnd).find((c) => c.id === 'P-8')!.message).toContain('fim do relatório');
+  });
+});
+
+describe('the end line framed as in the real reports (validation of 23/12/2026)', () => {
+  it.each(['vacation', 'thirteenth'] as const)('%s: found in the spool (before the header rule) and in the PDF (proportional text of the last page)', async (kind) => {
+    const fixture = provisionSpool(provisionFixtureDescription(kind), { framedEnd: true });
+    const last = fixture.lines.length;
+    expect(provisionLineType(fixture.lines[last - 2]!, SYNTHETIC_PROVISION_END)).toBe('end');
+    // The frame and the leading spaces are left out of both sides: "*TEXTO" in the profile finds the same line.
+    expect(provisionLineType(fixture.lines[last - 2]!, `*${SYNTHETIC_PROVISION_END}`)).toBe('end');
+    expect(provisionLineType(`   ${SYNTHETIC_PROVISION_END}`, `*${SYNTHETIC_PROVISION_END}`)).toBe('end');
+    const txt = await readProvisionSpool(blob(fixture.bytes), configOf(kind), { competenceLast: LAST_DAY });
+    expect(failing(txt.checks)).toEqual([]);
+    expect(txt.report.endLine).toBe(last - 1);
+    const pdf = await readProvisionPdf(blob(spoolPdf(fixture.bytes, { spread: 1 })), configOf(kind), { competenceLast: LAST_DAY });
+    expect(failing(pdf.checks)).toEqual([]);
+    expect(pdf.report.endLine).not.toBeNull();
+    expect(pdf.report.afterEnd).toBe(0);
+    expect(provisionDivergence(txt.report, pdf.report)).toBeNull();
   });
 });
 

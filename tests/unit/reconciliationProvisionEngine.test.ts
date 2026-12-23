@@ -167,8 +167,14 @@ describe('Padrão B, base without difference (6.2)', () => {
     expect(p.narrative).toMatch(/^Fizemos a comparação do saldo da conta com o saldo atual da coluna TOTAL FERIAS do relatório de provisão de férias de 10\/2026 \(GPER070, total do grupo de empresas\), que é de R\$ /);
     expect(p.narrative).toContain('Os valores são iguais e não há diferença.');
     expect(p.narrative).toContain('a provisão do mês (R$ ');
-    expect(p.narrative).toContain('corresponde às verbas P01 e P02 lançadas a crédito, líquidas dos estornos "NEG" lançados a débito');
+    expect(p.narrative).toMatch(/corresponde às verbas P01 e P02 lançadas a crédito no razão \(R\$ [\d.]+,\d\d\), líquidas dos estornos "NEG" lançados a débito \(R\$ 10,00\)/);
+    expect(p.narrative).toContain(', igual ao saldo inicial da competência no razão: ');
     expect(p.narrative).toContain('a baixa por férias gozadas (R$ ');
+    expect(p.narrative).toMatch(/; e a baixa por rescisão \(R\$ [\d.]+,\d\d\) corresponde à verba P21\./);
+    // Σ increases − Σ reversals = the provision of the month (no B1a).
+    const amounts = /lançadas a crédito no razão \(R\$ ([\d.]+,\d\d)\), líquidas dos estornos "NEG" lançados a débito \(R\$ ([\d.]+,\d\d)\)/.exec(p.narrative)!;
+    const cents = (t: string) => Number(t.replace(/\./g, '').replace(',', ''));
+    expect(cents(amounts[1]!) - cents(amounts[2]!)).toBe(p.group.accrual);
     expect(p.narrative).toContain('se anulam no total do grupo e não geram lançamento contábil.');
   });
 });
