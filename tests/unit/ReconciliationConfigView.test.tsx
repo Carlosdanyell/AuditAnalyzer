@@ -45,7 +45,6 @@ describe('Conciliador configuration screen', () => {
       'Relatórios de provisão (GPER070 e GPER090)',
       'Incluir os relatórios de provisão',
       'Máximo de lançamentos pesquisados',
-      'Situações do papel de trabalho',
     ]) {
       expect(html).toContain(text);
     }

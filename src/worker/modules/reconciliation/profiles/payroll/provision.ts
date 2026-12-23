@@ -17,7 +17,6 @@ import { PROVISION_REPORT_ROUTINES, type LedgerBalanceType, type SuggestedSituat
 import { buildBridge } from '../../bridge';
 import type { BatchClassId, CombinedLedger, CombinedLedgerLine } from '../../ledger';
 import type { MatchItem } from '../../match/item';
-import { balanceText } from '../../reports/ctbr400';
 import { effectiveSection, rowValues, type ProvisionReport, type ProvisionRow, type ProvisionSection } from '../../reports/provision';
 
 export type ProvisionAccount = Extract<PayrollProfileConfig['accounts'][number], { mode: 'provision' }>;
@@ -111,7 +110,6 @@ export interface ProvisionAccountResult {
   bridge: { parcels: ProvisionBridgeParcel[]; total: number; closes: boolean; unassigned: number[]; repeated: number[]; unknown: number[] };
   findings: ProvisionFinding[];
   situation: SuggestedSituation;
-  narrative: string;
   invariants: { 'CC-2': boolean; 'CC-3': boolean; 'CC-4': boolean };
 }
 
@@ -129,11 +127,6 @@ export interface ProvisionEngineInput {
 const natural = (side: 'D' | 'C', creditPositive: number) => (side === 'C' ? creditPositive : -creditPositive);
 const at = (section: ProvisionSection | null, row: ProvisionRow, column: number) => rowValues(section, row)[column] ?? 0;
 
-/** "a", "a e b", "a, b e c". */
-function joined(items: readonly string[]): string {
-  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]!}`;
-}
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 export function analyzeProvisionAccount(input: ProvisionEngineInput): ProvisionAccountResult {
   const { account: a, view, report } = input;
@@ -284,7 +277,6 @@ export function analyzeProvisionAccount(input: ProvisionEngineInput): ProvisionA
     bridge,
     findings,
     situation,
-    narrative: provisionCriterionText({ account: a, period: input.period, group, ledgerBalance: view.competenceClosing, difference, parcels: bridge.parcels.slice(1), keys, marker }),
     invariants: { 'CC-2': b.unassigned.length === 0 && b.repeated.length === 0 && b.unknown.length === 0, 'CC-3': b.total === ledgerBalance, 'CC-4': cc4 },
   };
 }
@@ -301,52 +293,3 @@ export function provisionSituation(difference: number, findings: readonly Provis
   return unidentified ? 'differenceToCheck' : 'differenceExplained';
 }
 
-const REPORT_NAMES = { vacation: 'férias', thirteenth: '13º salário' } as const;
-
-interface ProvisionNarrativeInput {
-  account: ProvisionAccount;
-  period: string;
-  group: ProvisionGroupValues;
-  /** Closing balance as the ledger prints it (credit positive). */
-  ledgerBalance: number;
-  difference: number;
-  parcels: readonly { label: string; amount: number }[];
-  keys: readonly ProvisionKey[];
-  marker: string;
-}
-
-/** Text of the criterion of a Padrão B account (8.5), in the first person, without adjectives or materiality. */
-export function provisionCriterionText(n: ProvisionNarrativeInput): string {
-  const a = n.account;
-  const month = `${n.period.slice(4)}/${n.period.slice(0, 4)}`;
-  const parts = [
-    `Fizemos a comparação do saldo da conta com o saldo atual da coluna ${a.column} do relatório de provisão de ${REPORT_NAMES[a.report]} de ${month} (${PROVISION_REPORT_ROUTINES[a.report]}, total do grupo de empresas), que é de R$ ${formatCents(n.group.current)}.`,
-    `O saldo final do razão é de R$ ${balanceText(n.ledgerBalance)}.`,
-  ];
-  if (n.difference === 0) parts.push('Os valores são iguais e não há diferença.');
-  else {
-    const composition = n.parcels.filter((p) => p.amount !== 0).map((p) => `${lowerFirst(p.label)} (R$ ${formatCents(p.amount)})`);
-    parts.push(`A diferença de R$ ${formatCents(n.difference)} é composta por: ${composition.join('; ')}.`);
-  }
-  const verbas = (line: ProvisionBridgeLine) => joined(a.verbas[line] ?? []);
-  const ledgerOf = (line: ProvisionBridgeLine) => n.keys.filter((k) => k.line === line).reduce((s, k) => s + k.ledger, 0);
-  const matches = (line: ProvisionBridgeLine) => n.keys.filter((k) => k.line === line).every((k) => k.equal);
-  const sentence = (line: ProvisionBridgeLine, text: string, amount: number, tail = '') =>
-    matches(line)
-      ? `${text} (R$ ${formatCents(amount)}) corresponde às verbas ${verbas(line)}${tail}`
-      : `${text} (R$ ${formatCents(amount)}) não corresponde às verbas ${verbas(line)}${tail}, que somam R$ ${formatCents(ledgerOf(line))} no razão`;
-  const movement = [
-    sentence('accrual', 'a provisão do mês', n.group.accrual, ` lançadas a crédito, líquidas dos estornos "${n.marker.trim()}" lançados a débito`),
-    ...(a.report === 'vacation' && (a.verbas.vacationRelease?.length ?? 0) > 0 ? [sentence('vacationRelease', 'a baixa por férias gozadas', n.group.vacationRelease)] : []),
-    sentence('terminationRelease', 'a baixa por rescisão', n.group.terminationRelease),
-  ];
-  parts.push(`Conferimos a movimentação do mês, partindo do saldo anterior de R$ ${formatCents(n.group.opening)}: ${movement.join('; ')}.`);
-  const { transferIn, transferOut } = n.group;
-  if (transferIn === 0 && transferOut === 0) parts.push('Não houve transferências entre filiais no mês.');
-  else if (transferIn === transferOut) {
-    parts.push(`As transferências entre filiais (R$ ${formatCents(transferIn)} de entrada e R$ ${formatCents(transferOut)} de saída) se anulam no total do grupo e não geram lançamento contábil.`);
-  } else {
-    parts.push(`As transferências entre filiais (R$ ${formatCents(transferIn)} de entrada e R$ ${formatCents(transferOut)} de saída) não se anulam no total do grupo.`);
-  }
-  return parts.join(' ');
-}

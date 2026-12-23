@@ -1,6 +1,6 @@
 /**
- * Conciliador (docs/REGRAS_CONCILIADOR.md): confronts the reports of origin (payroll today) with the ledger and exports
- * the workpaper tied out by formulas. Out of preview since 12/12/2026 (the owner's decision): the payroll
+ * Conciliador (docs/REGRAS_CONCILIADOR.md): confronts the reports of origin (payroll today) with the ledger, account by
+ * account, and exports the differences (decision of 23/12/2026: it reconciles; the workpaper is written elsewhere). Out of preview since 12/12/2026 (the owner's decision): the payroll
  * (Phase 15) is complete; the provision accounts (Phase 16) still show as not analysed, with the reason, and the manual
  * says so in its limits.
  */
@@ -39,18 +39,17 @@ export const reconciliationModule: AvailableModule<ReconciliationConfig> = {
     guide: [
       { title: 'Monte', text: 'o perfil de contas na Configuração (ou importe o JSON): contas, verbas e regras do razão.' },
       { title: 'Carregue', text: 'a folha do mês e o razão das contas, como o Protheus os exporta.' },
-      { title: 'Confira', text: 'a leitura de cada relatório e, por conta, o esperado, o saldo contábil e a composição da diferença.' },
+      { title: 'Concilie', text: 'conta a conta: suporte × contábil, os itens da diferença e as chaves que não batem; corrija, substitua o razão e reprocesse.' },
     ],
   },
   progress: { stages: RECONCILIATION_STAGES.map((id: Stage & keyof typeof LABELS) => ({ id, label: LABELS[id] })), perFile: 2 },
   // The spool has no fixed extension: any file is listed and recognized by its content (section 3.2).
   accepts: { extensions: 'any', hint: 'TXT do spool, PDF, XML ou XLSX exportados do Protheus', maxFiles: 255 },
   helpAnchor: 'reconciliation',
+  // Its own flow (23/12/2026): the files and their reading, then the reconciliation desk; the export is a button there.
   views: [
-    { id: 'reading', label: 'Leitura', icon: 'reconciliation', description: 'Integridade dos relatórios, reconciliação de leitura e verificações' },
-    { id: 'overview', label: 'Contas', icon: 'reconcile', description: 'Esperado, saldo contábil e diferença de cada conta; abra a conta para ver a ponte e justificar', wide: true },
-    { id: 'analysis', label: 'Tabelas', icon: 'table', description: 'Achados, folha, integração e razão, linha a linha', wide: true },
-    { id: 'export', label: 'Exportação', icon: 'download', description: 'Papel de trabalho em Excel, gerado neste computador' },
+    { id: 'reading', label: 'Arquivos', icon: 'reconciliation', description: 'Arquivos da conciliação, leitura e verificações; substitua, adicione ou remova um arquivo' },
+    { id: 'overview', label: 'Conciliação', icon: 'reconcile', description: 'Contas à esquerda e a conta aberta: suporte × contábil, itens de conciliação, chaves e lançamentos', wide: true },
   ],
   landing: 'overview',
   config: { defaults: reconciliationDefaultConfig, read: readReconciliationConfig, saved: true },

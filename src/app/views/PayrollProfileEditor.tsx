@@ -634,16 +634,6 @@ export function PayrollProfileEditor({ profile, issues, warnings, onChange }: { 
         </div>
       </Section>
 
-      <Section title={titled('Situações do papel de trabalho (opcional)', 'workpaperStatuses')} icon="justify">
-        <div className={styles.grid}>
-          {field(
-            'Situações do papel de trabalho',
-            'workpaperStatuses',
-            list('workpaperStatuses', profile.workpaperStatuses ?? [], (v) => onChange(setOptional(profile, 'workpaperStatuses', v.length > 0 ? v : undefined))),
-            'As situações que você usa no papel de trabalho, uma por linha; você as escolhe em Justificativas (o módulo nunca as preenche).',
-          )}
-        </div>
-      </Section>
     </>
   );
 }

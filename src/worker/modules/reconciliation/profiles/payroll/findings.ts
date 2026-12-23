@@ -13,7 +13,7 @@ import type { SettlementResult } from './settlement';
 export type FindingSeverity = 'error' | 'warning' | 'info';
 
 export interface AccountFinding {
-  code: 'F1a' | 'F1b' | 'F1c' | 'F1d' | 'F1e' | 'F2' | 'F3' | 'T1' | 'T2' | 'T3';
+  code: 'F1a' | 'F1b' | 'F1c' | 'F1d' | 'F1e' | 'F2' | 'F3' | 'T1' | 'T2' | 'T3' | 'B1a' | 'B1b' | 'B1c' | 'B1d' | 'B2' | 'B3';
   severity: FindingSeverity;
   account: string;
   message: string;

@@ -258,7 +258,7 @@ Fase 8 (plataforma de módulos): o banco continua na versão 2; no store `config
 | `platformConfig` | `{ schemaVersion: 1, holidays }`: feriados da plataforma, usados por todos os módulos |
 | `analyzerConfig:ct2Integrity` | configuração do módulo Integridade da CT2 (Fase 10; esquema próprio, versão 2) |
 | `analyzerConfig:reconciliation` | configuração do Conciliador (Fase 15; esquema próprio, versão 1, com o perfil Folha importado) |
-| `reconciliationJustifications` | justificativas do Conciliador (Fase 15, etapa 5; `src/app/reconciliationJustificationStore.ts`): `{ schemaVersion: 1, items }`, uma por competência e conta (chave `AAAAMM\|conta`), com o texto livre, a situação do papel de trabalho escolhida pelo usuário entre as `workpaperStatuses` do perfil (ou `null`) e a data da alteração. Fica no store `config`, separada das justificativas do CFGR700 (store `justifications`, chaves de documento do log); valor ilegível é ignorado na leitura e não entra na cópia de segurança (ainda) |
+| `reconciliationJustifications` | (até 2.13.0) justificativas do Conciliador, `{ schemaVersion: 1, items }` por competência e conta. Retiradas na 2.14.0 (23/12/2026): a chave não é mais lida nem gravada; o que estiver salvo fica onde está |
 | `lastModule` | última análise usada (`src/app/moduleStore.ts`) |
 | `uiTheme`, `panelSettings` (antiga, migrada e apagada), metadados das justificativas | como antes |
 | `uiTableDensity` | densidade das tabelas na tela, `comfortable` (padrão) ou `compact` (`src/app/densityStore.ts`, 25/11/2026); valor desconhecido = padrão; nunca dados da tabela |

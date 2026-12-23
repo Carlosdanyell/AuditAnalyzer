@@ -320,8 +320,6 @@ export interface ReconciliationSummary {
     divergentKeys: number;
   };
   findings: ReconciliationFinding[];
-  /** Situations of the user's workpaper (`workpaperStatuses` of the profile); empty when the profile has none. */
-  workpaperStatuses: string[];
   /** Blocking invariants that failed: the numbers on screen come from a reading that did not close. */
   blocking: number;
 }
@@ -343,7 +341,7 @@ export interface ReconciliationLineView {
   settled: boolean;
 }
 
-/** The side panel of an account (section 9): criterion, bridge with its lines, settlement and the text of the criterion. */
+/** The account open on the reconciliation desk (section 9): criterion, bridge with its lines, settlement and findings. */
 export interface ReconciliationAccountDetail {
   row: ReconciliationAccountRow;
   criterion: {
@@ -367,29 +365,36 @@ export interface ReconciliationAccountDetail {
     settled: ReconciliationLineView[];
     runnerUp: ReconciliationLineView[] | null;
   } | null;
-  narrative: string;
+  /** Padrão B (8.3): the report, the column, the lists of verbas, the group total and the board by branch. */
+  provision: ReconciliationProvisionDetail | null;
   findings: ReconciliationFinding[];
   /** Lines shown per parcel; the Razão table has all of them. */
   linesShown: number;
 }
 
-/**
- * The user's justification of an account in the competence of the session, as the Justificativas screen keeps it (free
- * text and, when the profile has `workpaperStatuses`, the situation chosen by the user): written to the workpaper.
- */
-export interface ReconciliationExportJustification {
-  account: string;
-  text: string;
-  status: string | null;
-}
+/** Lines of the bridge of Padrão B compared per branch (8.3). */
+export type ProvisionBridgeLineId = 'accrual' | 'vacationRelease' | 'terminationRelease';
 
-/** What the export of the Conciliador takes besides the common options (inside `conc` of ExportOptions). */
-export interface ReconciliationExportOptions {
-  justifications: ReconciliationExportJustification[];
+export const PROVISION_BRIDGE_LINE_LABELS: Record<ProvisionBridgeLineId, string> = {
+  accrual: 'Provisão do mês',
+  vacationRelease: 'Baixa por férias',
+  terminationRelease: 'Baixa por rescisão',
+};
+
+/** The provision side of a Padrão B account in its side panel (8.3): the group total and the board by branch. */
+export interface ReconciliationProvisionDetail {
+  report: 'GPER070' | 'GPER090';
+  column: string;
+  reversalMarker: string;
+  verbas: { line: ProvisionBridgeLineId; codes: string[] }[];
+  /** Group total of the report in the column (natural side, as the report prints it). */
+  group: { opening: number; accrual: number; vacationRelease: number; terminationRelease: number; transferIn: number; transferOut: number; current: number };
+  /** Branch × line of the bridge: report (effective total of the branch) × ledger (integration lines of the lists). */
+  keys: { branch: string; line: ProvisionBridgeLineId; report: number; ledger: number; difference: number; equal: boolean; lines: number }[];
 }
 
 /** Tables of the Conciliador (section 9). */
-export type ReconciliationTableId = 'concAccounts' | 'concPayroll' | 'concIntegration' | 'concLedger' | 'concFindings';
+export type ReconciliationTableId = 'concAccounts' | 'concPayroll' | 'concProvisions' | 'concIntegration' | 'concLedger' | 'concFindings';
 
 /**
  * Filter of a table of the Conciliador (inside `conc` of the table filter, so it never collides with the fields of the
@@ -415,8 +420,10 @@ export interface ReconciliationTableFilter {
   checked?: boolean;
   /** Razão: the lines of a finding (its position in `ReconciliationSummary.findings`). */
   finding?: number;
-  /** Integração: keys of a situation. */
-  keyStatus?: 'equal' | 'different' | 'missing' | 'zero';
+  /** Provisões: one report (GPER070 = vacation, GPER090 = thirteenth); Integração of Padrão B: one line of the bridge. */
+  report?: 'vacation' | 'thirteenth';
+  /** Integração: keys of a situation; `divergent` = different or missing (the two sides differ). */
+  keyStatus?: 'equal' | 'different' | 'missing' | 'zero' | 'divergent';
   /** Achados: by severity and code. */
   severity?: ReconciliationSeverity;
   code?: string;
@@ -425,6 +432,7 @@ export interface ReconciliationTableFilter {
 export const RECONCILIATION_TABLES: { id: ReconciliationTableId; label: string }[] = [
   { id: 'concAccounts', label: 'Contas' },
   { id: 'concPayroll', label: 'Folha' },
+  { id: 'concProvisions', label: 'Provisões' },
   { id: 'concIntegration', label: 'Integração' },
   { id: 'concLedger', label: 'Razão' },
   { id: 'concFindings', label: 'Achados' },

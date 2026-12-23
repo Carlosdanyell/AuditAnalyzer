@@ -8,6 +8,8 @@
  */
 import {
   LEDGER_BALANCE_TYPE_LABELS,
+  PROVISION_BRIDGE_LINE_LABELS,
+  PROVISION_REPORT_ROUTINES,
   RECONCILIATION_SEVERITY_LABELS,
   SETTLEMENT_SITUATION_LABELS,
   SUGGESTED_SITUATION_LABELS,
@@ -21,6 +23,7 @@ import { ledgerViewOf, sessionFindings, type SessionFinding } from './panel';
 import type { PayrollAccountResult, PayrollAnalysis } from './profiles/payroll/analyze';
 import type { IntegrationKey } from './profiles/payroll/integration';
 import type { PayrollReport } from './reports/gper040';
+import { PROVISION_ROWS, PROVISION_ROW_LABELS, effectiveSection, rowValues, type ProvisionKind, type ProvisionReport } from './reports/provision';
 
 interface Row {
   cells: Record<string, Cell>;
@@ -60,6 +63,7 @@ export class ReconciliationTables {
     private readonly summary: ReconciliationSummary,
     private readonly fileNames: readonly string[],
     batchLabels: ReadonlyMap<string, string>,
+    private readonly provisions: Partial<Record<ProvisionKind, ProvisionReport>> = {},
   ) {
     this.findings = sessionFindings(analysis);
     this.batchLabel = (id) => batchLabels.get(id) ?? (id === 'other' ? 'Outros' : id);
@@ -105,6 +109,8 @@ export class ReconciliationTables {
         return this.accounts(f);
       case 'concPayroll':
         return this.payrollTable(f);
+      case 'concProvisions':
+        return this.provisionTable(f);
       case 'concIntegration':
         return this.integration(f);
       case 'concLedger':
@@ -216,6 +222,51 @@ export class ReconciliationTables {
     return { columns, rows, searched: ['level', 'company', 'branch', 'contract', 'verba', 'description'] };
   }
 
+  /**
+   * Provisões (section 9): per report read, the effective total (8.1) of each branch and of the group, one row per line of
+   * the report, the 8 columns side by side. Opened from an account: its report. Σ branches = group (P-5).
+   */
+  private provisionTable(f: ReconciliationTableFilter): Built {
+    const account = f.account !== undefined ? this.analysis.accounts[f.account] : undefined;
+    const only = f.report ?? (account?.provision ? (account.provision.report === 'GPER070' ? 'vacation' : 'thirteenth') : undefined);
+    const kinds = (['vacation', 'thirteenth'] as const).filter((k) => this.provisions[k] && (only === undefined || only === k));
+    // Headers: the titles of the report; with both reports, the two titles where they differ.
+    const titles = Array.from({ length: 8 }, (_, i) => [...new Set(kinds.map((k) => this.provisions[k]!.columns[i] ?? `Coluna ${i + 1}`))].join(' / ') || `Coluna ${i + 1}`);
+    const columns = [
+      col('report', 'Relatório', 'text', 90),
+      col('level', 'Nível', 'text', 130),
+      col('branch', 'Filial', 'text', 70),
+      col('name', 'Nome', 'text', 200),
+      col('section', 'Seção', 'text', 90),
+      col('row', 'Linha do relatório', 'text', 170),
+      ...titles.map((t, i) => col(`c${i}`, t, 'money', 130)),
+      col('line', 'Linha do arquivo', 'int', 110),
+    ];
+    const rows: Row[] = [];
+    for (const kind of kinds) {
+      const r = this.provisions[kind]!;
+      const routine = PROVISION_REPORT_ROUTINES[kind];
+      for (const block of [...r.branchTotals, ...(r.group ? [r.group] : [])]) {
+        const section = effectiveSection(block).section;
+        for (const row of PROVISION_ROWS) {
+          const v = section?.rows[row];
+          const cells: Record<string, Cell> = {
+            report: routine,
+            level: block.kind === 'group' ? 'Grupo de Empresas' : 'Filial',
+            branch: block.branch ?? '',
+            name: block.name,
+            section: section?.name ?? '—',
+            row: PROVISION_ROW_LABELS[row],
+            line: v?.line ?? null,
+          };
+          rowValues(section, row).forEach((x, i) => (cells[`c${i}`] = x));
+          rows.push({ account: null, cells });
+        }
+      }
+    }
+    return { columns, rows, searched: ['report', 'level', 'branch', 'name', 'row'] };
+  }
+
   private integration(f: ReconciliationTableFilter): Built {
     const columns = [
       col('account', 'Conta', 'text', 130),
@@ -224,17 +275,42 @@ export class ReconciliationTables {
       col('description', 'Descrição', 'text', 200),
       col('column', 'Coluna', 'text', 70),
       col('role', 'Papel na conta', 'text', 170),
-      col('payroll', 'Folha', 'money', 130),
-      col('ledger', 'Razão (na natureza)', 'money', 140),
-      col('difference', 'Diferença (|razão| − |folha|)', 'money', 170),
+      col('payroll', 'Suporte', 'money', 130),
+      col('ledger', 'Razão', 'money', 130),
+      col('difference', 'Diferença', 'money', 120),
       col('status', 'Situação', 'text', 190),
       col('lines', 'Linhas do razão', 'int', 110),
     ];
     const rows: Row[] = [];
+    // `divergent`: the keys whose two sides differ (Diverge, and Sem integração of a verba with value).
+    const keep = (status: string) => !f.keyStatus || (f.keyStatus === 'divergent' ? status === 'different' || status === 'missing' : status === f.keyStatus);
     for (const { a, index } of this.selected(f)) {
       for (const k of a.integration?.keys ?? []) {
-        if (f.keyStatus && k.status !== f.keyStatus) continue;
+        if (!keep(k.status)) continue;
         rows.push({ account: index, cells: this.keyCells(a, k) });
+      }
+      // Padrão B (8.3): branch × line of the bridge, the report (effective total of the branch) against the ledger.
+      const p = a.provision;
+      if (!p || a.status !== 'analyzed') continue;
+      for (const k of p.keys) {
+        const status = k.equal ? 'equal' : 'different';
+        if (!keep(status)) continue;
+        rows.push({
+          account: index,
+          cells: {
+            account: a.account,
+            branch: k.branch,
+            verba: '',
+            description: `${p.report} · ${p.column}`,
+            column: '—',
+            role: PROVISION_BRIDGE_LINE_LABELS[k.line],
+            payroll: k.report,
+            ledger: k.ledger,
+            difference: k.ledger - k.report,
+            status: KEY_STATUS_LABELS[status],
+            lines: k.lines.length,
+          },
+        });
       }
     }
     return { columns, rows, searched: ['account', 'branch', 'verba', 'description', 'role', 'status'] };

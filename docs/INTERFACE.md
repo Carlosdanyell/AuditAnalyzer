@@ -61,7 +61,7 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    que já faz, no espaço de trabalho e na reconciliação. Voltar às Ferramentas mantém a análise; abrir outra
    ferramenta encerra a análise aberta (o worker guarda uma por vez). Desde a Fase 15 são três ferramentas: Log de
    auditoria (CFGR700), Integridade da CT2 e **Conciliador** (`CONC`, ícone de dois lados que se encontram), este fora
-   da prévia desde 12/12/2026 (as provisões da Fase 16 aparecem como não analisadas, com o motivo). Arquivo que parece ser de outra ferramenta:
+   da prévia desde 12/12/2026 (as provisões de férias e 13º são analisadas desde a 2.13.0: Padrão B, com a tabela Provisões e o quadro por filial no detalhe da conta). Arquivo que parece ser de outra ferramenta:
    aviso "Este arquivo parece ser … Trocar de análise?" com o botão "Mudar para …", que troca e mantém a lista; o aviso
    nunca impede de analisar. **"Nova análise"** (topo) mantém a ferramenta e os arquivos.
    **Marca:** a logo é o "tique de auditoria" (linhas do razão e o tique vermelho de item conferido): no trilho, sem o
@@ -81,9 +81,9 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    as visões não repetem os números dela (a Visão geral mostra a composição; os totais da seleção só sob filtro). Barra de status no pé: aviso de privacidade, versão,
    autoria e o botão de tema.
    **Visões por ferramenta (21/12/2026; tabela em `docs/MODULOS.md`, seção 3.1):** cada ferramenta declara a sua
-   sequência e os seus nomes; a análise pronta abre no resultado, ou na leitura quando uma verificação não passou. Onde
-   os itens abaixo dizem Visão geral, Análise e Justificativas do Conciliador, leia **Contas**, **Tabelas** e o detalhe
-   da conta; no Plano de contas, **Resultado** e **Contas**.
+   sequência e os seus nomes; a análise pronta abre no resultado, ou na leitura quando uma verificação não passou. O
+   Conciliador tem fluxo próprio desde 23/12/2026 (**Arquivos** e **Conciliação**, item 9a); no Plano de contas,
+   **Resultado** e **Contas**.
    **Voltar do navegador** anda pelas visões, Ferramentas e Configuração. **Confirmação** (`ConfirmDialog`, foco no botão
    seguro, Esc cancela) antes de descartar análise, rascunho ou configuração alterada; ao fechar a aba, o aviso do
    próprio navegador. **Rascunhos** de justificativa ficam só na memória (marca "Não salva") até salvar ou encerrar a
@@ -377,43 +377,33 @@ Este documento serve para quem for redesenhar a interface (pessoa ou agente). A 
    ano dígito a dígito (0002, 0020, 0202, 2026); o campo guarda o que é digitado e só aplica ao filtro a data completa
    dentro do intervalo lido pelo app (ou o campo vazio); ao sair com uma data fora do intervalo, volta à do filtro.
    Nunca ligar um `type="date"` direto ao filtro.
-9a. **Conciliador** (Fase 15, etapa 5; `src/app/modules/reconciliation/`, regras na seção 9 de
-   `docs/REGRAS_CONCILIADOR.md`) — trilho com Leitura, Contas, Tabelas e Exportação (21/12/2026; abaixo,
-   Visão geral = Contas e Análise = Tabelas).
+9a. **Conciliador** (`src/app/modules/reconciliation/`, regras na seção 9 de `docs/REGRAS_CONCILIADOR.md`) — fluxo
+   próprio desde 23/12/2026 (versão 2.14.0): trilho **Arquivos · Conciliação**; a ferramenta concilia e não monta papel
+   de trabalho (sem texto do critério, sem justificativa, sem situação do papel de trabalho).
    Indicadores-chave (sete): Contas, Sem diferença, Com diferença, Erros de integração, Verbas sem integração (F1c),
-   Linhas de integração conferidas e Competência. **Leitura** (com tudo OK, a linha verde e "Ver detalhes"): veredito, "Quadro de invariantes" (L, R e
-   V, T, F2 e CC, cada código com OK/Falha/Alerta), as verificações, e os arquivos lado a lado — "Folha de pagamento
-   (GPER040)" e "Razão analítico (CTBR400)" — com relatório e formato ("GPER040 · TXT do spool", "CTBR400 · XML
-   (SpreadsheetML)"), SHA-256, codificação, linhas, blocos, funcionários, escopos, competência, intervalo, tipo de saldo,
-   contas e parâmetros do razão e as invariantes de cada arquivo; depois o razão por conta (real + pré-lançamento) e os
-   arquivos fora da análise (aviso, nunca bloqueio). **Visão geral**: tabela "Contas do perfil", uma linha por conta (tick
-   mark, conta, nome, padrão, esperado, saldo real, saldo pré-lançamento quando houver, saldo contábil, diferença,
-   situação sugerida, baixa do saldo anterior, achados); conta não analisada mostra o motivo. Cada número é um botão com o
-   nome "<Esperado|Saldo real|Saldo em pré-lançamento|Saldo contábil|Diferença> da conta <conta>: <valor>", "Baixa do
-   saldo anterior da conta …" e "Achados da conta …: N"; o número abre a tabela da Análise cuja soma é ele (a diferença
-   abre o detalhe com a ponte); "Abrir a conta <conta>" abre o detalhe. Abaixo da tabela (26/11/2026), o quadro
-   **"Achados por gravidade"** (região com esse nome): os códigos com ocorrência em colunas Erro e Alerta e o
-   Informativo recolhido, cada um o botão "<código> <título>: N ocorrência(s)", que abre a Análise com o código no
-   filtro Teste. Com verificação bloqueante falhando, a Visão geral
-   e a Análise avisam no topo. **Análise** (item 4a): o filtro Teste com os códigos de achado em grupos Erro, Alerta e
-   Informativo, cada um "<código> <título>: N ocorrência(s)" (ex.: "F1c Verba da folha sem integração na conta: 1
-   ocorrência"), que abre a tabela Achados com o código; nenhum filtro
-   por valor. Tabelas Contas, Folha, Integração, Razão e Achados (coluna "Baixa do saldo anterior?" com Sim/Não e "Tipo
-   de saldo" no Razão); o filtro que abriu a tabela (além do código) vira um chip com o botão "Remover filtro da
-   conciliação"; clicar numa linha de uma conta analisada abre o detalhe da conta, por cima da tabela. As
-   ações de cada ocorrência que ficavam nos blocos de Achados estão no detalhe da conta, em cada achado: "Ver as N
-   linhas no razão" e, no F1c, "Ver na tabela de integração". **Detalhe da conta**: diálogo "Conta <conta> · <nome>" (Esc fecha; item 4c), com o
-   critério (verbas, colunas, sinais, esperado), a ponte ("A ponte fecha"/"A ponte não fecha", cada parcela recolhida
-   com os seus lançamentos), "Baixa do saldo anterior (F3): <situação>" com os lançamentos, os achados da conta, o "Texto
-   do critério" com o botão "Copiar o texto do critério", "Ver no Razão" e "Fechar os detalhes da conta".
-   **Justificativa**: no pé do detalhe da conta (21/12/2026; antes, uma visão), com o campo "Justificativa da conta
-   <conta>", a lista "Situação no papel de trabalho" (só com `workpaperStatuses` no perfil; começa em "— não escolhida
-   —"), o botão "Salvar justificativa" e a coluna Justificativa em "Contas do perfil" (botões "Justificar a conta …" e
-   "Editar a conta …"; "Não salva" quando há rascunho); a mensagem
-   "Justificativa salva neste computador." (IndexedDB, chave `reconciliationJustifications`). **Exportação**: a visão
-   comum (idioma, confirmação das verificações bloqueantes, "Gerar planilha") com as abas do Conciliador e o número de
-   contas com justificativa na competência (link "Escrever justificativas" quando não há nenhuma); as justificativas da
-   competência vão para o Resumo da planilha (Fase 15, etapa 6).
+   Linhas de integração conferidas e Competência.
+   **Barra dos arquivos** (grupo "Arquivos da conciliação", nas duas visões): um item por arquivo com relatório, nome e
+   estado (OK, Alerta, Falha, Fora da análise); o item abre Arquivos; botões "Substituir <arquivo>", "Remover
+   <arquivo>" (com mais de um arquivo) e "Adicionar arquivo", que refazem a análise com a nova lista sem voltar ao início;
+   a conta aberta continua aberta quando ainda está na sessão.
+   **Arquivos** (com tudo OK, a linha verde e "Ver detalhes"): veredito, "Quadro de invariantes" (L, R e V, T, F2 e CC),
+   as verificações e os arquivos lado a lado — "Folha de pagamento (GPER040)" e "Razão analítico (CTBR400)" — com
+   relatório e formato ("GPER040 · TXT do spool", "CTBR400 · XML (SpreadsheetML)"), SHA-256, codificação, linhas, blocos,
+   funcionários, escopos, competência, intervalo, tipo de saldo, contas e parâmetros do razão; depois o razão por conta e
+   os arquivos fora da análise (aviso, nunca bloqueio).
+   **Conciliação** (a mesa): título "Conciliação da folha · competência MM/AAAA" e o botão "Exportar diferenças" (com
+   verificação bloqueante falhando, só depois de marcar "Exportar mesmo com N verificação(ões) bloqueante(s) falhando";
+   ao lado, "Salvo: <arquivo>" ou o erro). À esquerda, a navegação "Contas da conciliação": filtros "Todas N", "Com
+   diferença N", "Com erro N" e um botão por conta (código, nome, status e diferença; a aberta com `aria-current`),
+   Erro de integração primeiro, depois as com diferença. Ao centro, a conta aberta: título "Conta <conta> · <nome>",
+   o status, os números "Suporte", "Contábil" e "Diferença" (grupo "Suporte, contábil e diferença"; Suporte e Contábil
+   são botões que abrem a tabela que os compõe), "Itens de conciliação: do suporte ao saldo contábil" ("A ponte
+   fecha"/"A ponte não fecha", cada item recolhido com os seus lançamentos), "Itens a investigar" (cada achado com
+   "Ver as N linhas no razão" e, no F1c, "Ver na tabela de integração", que abrem as linhas na tabela abaixo),
+   "Baixa do saldo anterior (F3): <situação>" e, recolhido, "Critério da conta: …". Abaixo, as linhas da conta (região
+   "Linhas da conta"): abas Conferência por chave (abre em "Só divergentes"; "Todas as chaves"), Lançamentos, Suporte e
+   Achados; o filtro vindo de um achado vira uma etiqueta com o botão "Voltar à conta aberta". Com verificação
+   bloqueante falhando, a mesa avisa no topo.
 10. **Geral** — "Nova análise", "Encerrar sessão" (termina o worker e limpa a tela), botão "Exportar planilha",
    aviso de configuração salva inválida, aviso de reprocessamento na tela principal, link **Ajuda** para
    `ajuda.html` (manual estático em `public/`, abre em nova aba, funciona offline), **versão** na barra de status

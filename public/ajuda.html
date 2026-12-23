@@ -412,9 +412,9 @@
           <p>
             Confronta o relatório de origem da <strong>folha de pagamento</strong> (GPER040) com o <strong>razão analítico</strong> (CTBR400), conta a
             conta, e responde se a integração contábil da folha bate com o que a folha apurou, quanto do saldo anterior foi baixado e o que explica a
-            diferença entre o saldo contábil e o esperado. O resultado aparece em <strong>Contas</strong>, em
-            <strong>Tabelas</strong> e na <strong>planilha amarrada por fórmulas</strong> (Exportação). Nesta versão só existe
-            o perfil de folha de pagamento (Padrão A: o relatório de origem dá o valor que cada conta deveria ter recebido).
+            diferença entre o saldo contábil e o esperado. O trabalho é feito na <strong>mesa de conciliação</strong>, conta a
+            conta, e as diferenças podem ser exportadas para o Excel. A ferramenta concilia; o papel de trabalho é montado fora
+            dela. Hoje há o perfil de folha de pagamento: verbas e líquido (Padrão A) e provisões de férias e 13º (Padrão B).
           </p>
         </section>
 
@@ -463,32 +463,24 @@
         <section id="rec-telas">
           <h2>6. Telas</h2>
           <ul>
-            <li><strong>Leitura:</strong> com tudo conferindo, uma linha verde com <strong>Ver detalhes</strong>; nos detalhes, um cartão por arquivo (leitura, SHA-256) e o quadro das conferências (L, R, T, V-3, ponte e demais). Com falha, tudo aberto.</li>
-            <li><strong>Contas</strong> (onde a análise abre): uma linha por conta analisada, com esperado, saldos real, pré-lançamento e combinado, diferença, situação e justificativa; cada número abre a visão Tabelas com as linhas dele. Abaixo, os <strong>achados por gravidade</strong> (Erro e Alerta; Informativo recolhido): cada código abre a visão Tabelas com ele.</li>
-            <li><strong>Tabelas:</strong> a tabela ocupa a tela inteira. O botão <strong>Teste</strong> da barra abre os códigos de achado em grupos por gravidade (Erro, Alerta, Informativo), cada um com o número de ocorrências; os sem ocorrência em <strong>Mostrar sem ocorrência</strong>. Escolher um código abre a tabela Achados com essas ocorrências e mostra a regra numa linha abaixo da barra. As tabelas Contas, Folha (escopo × verba), Integração (chave × folha × razão × diferença × situação), Razão (linhas, com a classe de lote e a marca de baixa) e Achados, com busca, ordenação e filtros.</li>
-            <li><strong>Detalhe da conta:</strong> ao clicar numa conta (em Contas ou numa linha de Tabelas), mostra o critério, a ponte com as linhas de cada parcela, a baixa do saldo anterior, o texto do critério (com botão copiar) e os achados, cada um com as suas linhas no razão (e, no F1c, a tabela de integração). Ele abre num painel por cima da tabela; Esc, o botão de fechar ou um clique fora dele fecham.</li>
-            <li><strong>Justificativa:</strong> no pé do detalhe da conta, o contador registra o motivo da diferença ou do achado e a situação no papel de trabalho; ficam salvas neste computador, por competência, e vão para a planilha.</li>
-            <li><strong>Exportação:</strong> mostra o conteúdo da planilha e as conferências bloqueantes.</li>
+            <li><strong>Arquivos:</strong> com tudo conferindo, uma linha verde com <strong>Ver detalhes</strong>; nos detalhes, um cartão por arquivo (leitura, SHA-256) e o quadro das conferências (L, R, T, V-3, ponte e demais). Com falha, tudo aberto.</li>
+            <li><strong>Barra dos arquivos</strong> (no topo das duas telas): cada arquivo com o relatório e o estado (OK, Alerta, Falha). <strong>Substituir</strong>, <strong>Remover</strong> e <strong>Adicionar arquivo</strong> refazem a análise na hora, sem voltar ao início: corrija o lançamento no Protheus, extraia o razão de novo e substitua o arquivo. A conta que estava aberta continua aberta.</li>
+            <li><strong>Conciliação</strong> (onde a análise abre): à esquerda, as contas da sessão com o status (Sem diferença, Com diferença, Erro de integração) e a diferença, os erros e as diferenças primeiro, com os filtros Todas, Com diferença e Com erro. Ao centro, a conta aberta: <strong>Suporte</strong> (folha ou relatório de provisão), <strong>Contábil</strong> (saldo final) e <strong>Diferença</strong>; os <strong>itens de conciliação</strong> do suporte ao saldo contábil, cada um com os seus lançamentos; os <strong>itens a investigar</strong> (os achados da conta, cada um abrindo as suas linhas); a baixa do saldo anterior; e, recolhido, o critério da conta. Abaixo, as linhas da conta: <strong>Conferência por chave</strong> (abre só com as chaves divergentes), <strong>Lançamentos</strong>, <strong>Suporte</strong> e <strong>Achados</strong>.</li>
           </ul>
         </section>
 
         <section id="rec-planilha">
-          <h2>7. A planilha exportada</h2>
+          <h2>7. Exportar diferenças</h2>
           <ul>
-            <li><strong>Resumo:</strong> uma linha por conta, com esperado, saldos, diferença, situação e baixa, e a coluna <strong>Confere</strong> quando a ponte fecha e a integração bate com a folha e o razão, recalculada pelo Excel.</li>
-            <li><strong>Criterios:</strong> as verbas de cada conta com sinal e a contribuição de cada uma, por fórmula sobre Folha_Escopo.</li>
-            <li><strong>Folha_Escopo, Folha_Filial e Razao:</strong> os valores lidos, com o título na linha 1 e filtro. O Razao traz, por conta e tipo de saldo, uma linha "Saldo inicial da competência" e as linhas do mês, com a parcela da ponte, a baixa do saldo anterior e a conferência com a folha.</li>
-            <li><strong>Integracao:</strong> uma linha por chave (filial e verba), com a folha e o razão por fórmula, a diferença, a situação e o achado.</li>
-            <li><strong>Ponte:</strong> um bloco por conta, com as parcelas e os saldos por fórmula, ao lado do valor calculado pela ferramenta e de "Igual ao motor?".</li>
-            <li><strong>Rastreabilidade:</strong> SHA-256 e leitura de cada arquivo, configuração, justificativas e verificações.</li>
-            <li>Português ou inglês; datas como datas do Excel. Todo o resto é fórmula: mudar um valor lido recalcula a análise.</li>
+            <li>O botão <strong>Exportar diferenças</strong>, no topo da Conciliação, gera um Excel simples com os valores da ferramenta: <strong>Contas</strong> (suporte, saldo contábil, diferença, status), <strong>Itens</strong> (os itens de conciliação de cada conta), <strong>Divergencias</strong> (as chaves filial × verba ou filial × linha da ponte que não batem), <strong>Lancamentos</strong> (os lançamentos a investigar, com o motivo) e <strong>Arquivos</strong> (SHA-256 de cada arquivo e as conferências da leitura).</li>
+            <li>Com uma conferência bloqueante falhando, é preciso marcar a confirmação ao lado do botão; ela fica registrada na aba Arquivos.</li>
           </ul>
         </section>
 
         <section id="rec-limites">
           <h2>8. Limites</h2>
           <ul>
-            <li>Por enquanto só existe a análise da folha de pagamento (Padrão A). As contas de <strong>provisão</strong> (férias e 13º, GPER070/GPER090) já podem estar no perfil e os relatórios são reconhecidos, mas a análise delas chega na próxima versão: até lá aparecem como não analisadas, com o motivo.</li>
+            <li>As contas de <strong>provisão</strong> (férias e 13º) precisam do GPER070 ou do GPER090 da competência (TXT do spool ou PDF) e do texto de fim desses relatórios no perfil; sem eles, aparecem como não analisadas, com o motivo. O saldo é comparado só no total do grupo de empresas: as transferências entre filiais mudam o saldo de cada filial sem lançamento.</li>
             <li>Só as contas com o <strong>razão original</strong> carregado são analisadas; as demais contas do perfil precisam do razão delas.</li>
             <li>O razão em <code>.xlsx</code> não é lido: use o TXT do spool ou o XML. A cópia do razão colada num papel de trabalho não é um formato de tela.</li>
             <li>A ferramenta aponta diferenças e indícios; a causa e a conclusão são do contador.</li>

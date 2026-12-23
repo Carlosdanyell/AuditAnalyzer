@@ -123,8 +123,13 @@ describe('Padrão B, base without difference (6.2)', () => {
       ['02', 'accrual'],
       ['02', 'terminationRelease'],
     ]);
-    // The account is computed but not yet shown (step 5): not analyzed, with the situation in the reason.
-    expect(r.accounts.find((a) => a.account === VACATION_ACCOUNT)).toMatchObject({ status: 'notAnalyzed', reason: expect.stringContaining('Sem diferença') });
+    // Step 5: the account is analyzed like a Padrão A account, the support side being ATUAL of the group (B3).
+    const account = r.accounts.find((a) => a.account === VACATION_ACCOUNT)!;
+    expect(account).toMatchObject({ status: 'analyzed', reason: null, situation: 'noDifference', difference: 0, integration: null, settlement: null });
+    expect(account.expected).toEqual({ amount: p.group.current, verbas: [] });
+    expect(account.ledgerBalance).toBe(p.ledgerBalance);
+    expect(account.bridge!.parcels.map((x) => x.id)).toEqual(p.bridge.parcels.map((x) => x.id));
+    expect(account.bridge!.closes).toBe(true);
   });
 
   it('transfers between branches: no finding, no entry, the balance of a branch is not compared', async () => {
@@ -143,7 +148,6 @@ describe('Padrão B, base without difference (6.2)', () => {
     expect(p.listLines.vacationRelease).toEqual([]);
     expect(p.keys.some((k) => k.line === 'vacationRelease')).toBe(false);
     expect(parcel(p, 'vacationRelease')).toBe(0);
-    expect(p.narrative).not.toContain('férias gozadas');
   });
 
   it('the integration in pre-entry (9) with the opening in real (1) gives the same result as all in real', async () => {
@@ -155,16 +159,6 @@ describe('Padrão B, base without difference (6.2)', () => {
       expect([b.difference, b.situation, b.findings, b.keys]).toEqual([a.difference, a.situation, a.findings, a.keys]);
       expect(b.bridge.parcels.map((x) => [x.id, x.amount])).toEqual(a.bridge.parcels.map((x) => [x.id, x.amount]));
     }
-  });
-
-  it('the text of the criterion (8.5)', async () => {
-    const p = prov(await run(fixture()), VACATION_ACCOUNT);
-    expect(p.narrative).toMatch(/^Fizemos a comparação do saldo da conta com o saldo atual da coluna TOTAL FERIAS do relatório de provisão de férias de 10\/2026 \(GPER070, total do grupo de empresas\), que é de R\$ /);
-    expect(p.narrative).toContain('Os valores são iguais e não há diferença.');
-    expect(p.narrative).toContain('a provisão do mês (R$ ');
-    expect(p.narrative).toContain('corresponde às verbas P01 e P02 lançadas a crédito, líquidas dos estornos "NEG" lançados a débito');
-    expect(p.narrative).toContain('a baixa por férias gozadas (R$ ');
-    expect(p.narrative).toContain('se anulam no total do grupo e não geram lançamento contábil.');
   });
 });
 
@@ -178,7 +172,6 @@ describe('Padrão B, the cases of 6.2', () => {
     expect(parcel(p, 'accrual')).toBe(1000);
     expect(p.difference).toBe(-1000);
     expect(p.situation).toBe('integrationError');
-    expect(p.narrative).toContain('não corresponde às verbas P01 e P02');
   });
 
   it('B1b: a verba of another account in the provision account', async () => {
@@ -208,7 +201,6 @@ describe('Padrão B, the cases of 6.2', () => {
     expect(parcel(p, 'movement:manual')).toBe(-2000);
     expect(p.difference).toBe(-3000);
     expect(p.situation).toBe('differenceExplained');
-    expect(p.narrative).toContain('A diferença de R$ -30,00 é composta por: saldo inicial da competência menos o saldo anterior do relatório (R$ 50,00); demais movimentos da competência');
   });
 
   it('the other provision accounts are not touched by the change of one', async () => {

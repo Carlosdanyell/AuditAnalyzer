@@ -78,9 +78,9 @@ describe('profile file (import and export)', () => {
     expect(config.profiles.payroll.accounts).toHaveLength(3);
     expect(readReconciliationConfig(config).ok).toBe(true);
     // Fields absent from the file are absent from the profile (nothing of the previous one is kept).
-    const withStatuses = withPayrollProfile(config, { ...read.profile, workpaperStatuses: ['Conciliado'] });
-    const back = readPayrollProfileFile(profileFileOf(withPayrollProfile(withStatuses, read.profile)));
-    expect(back.ok && back.profile.workpaperStatuses).toBeUndefined();
+    const withSearch = withPayrollProfile(config, { ...read.profile, settlementSearch: { maxCandidates: 7 } });
+    const back = readPayrollProfileFile(profileFileOf(withPayrollProfile(withSearch, read.profile)));
+    expect(back.ok && back.profile.settlementSearch).toEqual(read.profile.settlementSearch);
   });
 
   it('exports { schemaVersion: 1, profile: "payroll", ...profile }, read back as it was', () => {
@@ -100,6 +100,8 @@ describe('profile file (import and export)', () => {
       }),
     );
     expect(read.ok).toBe(true);
+    // A profile of 2.13.0 or before with the situations of the workpaper still loads; they are dropped (23/12/2026).
+    expect(read.ok && 'workpaperStatuses' in read.profile).toBe(false);
     // Every ledger field has its title when the titles are given.
     const partial: Partial<typeof titles> = { ...titles };
     delete partial.ledgerBranch;
@@ -160,7 +162,8 @@ describe('template of the profile (Baixar modelo do perfil)', () => {
     expect(p.accounts.map((a) => a.mode)).toEqual(['netPay', 'verbas', 'provision']);
     expect(p.provisionReports?.endMarker).toBe('FIM DO RELATORIO DE EXEMPLO');
     expect(p.ledger.batchClasses.map((c) => c.id)).toEqual(['integration', 'financial', 'manual']);
-    expect(p.workpaperStatuses?.length).toBeGreaterThan(0);
+    // The situations of the workpaper left with 2.14.0 (23/12/2026): not in the template.
+    expect('workpaperStatuses' in p).toBe(false);
     // Invented codes only: account codes under 9.9, the batch prefixes of the synthetic tests.
     expect(p.accounts.every((a) => a.account.startsWith('9.9.'))).toBe(true);
     expect(p.ledger.batchClasses.flatMap((c) => (c.match.prefix ? [c.match.prefix] : []))).toEqual(['000777', '000888']);

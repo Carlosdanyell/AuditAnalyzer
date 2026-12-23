@@ -12,12 +12,14 @@ import type {
   ReconciliationAccountRow,
   ReconciliationFinding,
   ReconciliationLineView,
+  ReconciliationProvisionDetail,
   ReconciliationSeverity,
   ReconciliationSummary,
 } from '../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../shared/protocol';
 import type { CombinedLedgerAccount } from './ledger';
 import type { PayrollAccountResult, PayrollAnalysis } from './profiles/payroll/analyze';
+import { PROVISION_BRIDGE_LINES } from './profiles/payroll/provision';
 
 /** Lines of each parcel the side panel shows; the Razão table has all of them. */
 export const LINES_SHOWN = 100;
@@ -131,14 +133,13 @@ export function reconciliationSummary(analysis: PayrollAnalysis, profile: Payrol
       analyzed: analyzed.length,
       noDifference: analyzed.filter((a) => a.difference === 0).length,
       withDifference: analyzed.filter((a) => a.difference !== 0).length,
-      integrationErrors: count('F1a'),
+      integrationErrors: count('F1a') + count('B1a'),
       missingIntegration: count('F1c'),
       checkedLines: analysis.integration.checkedLines,
       keys: analysis.integration.keys,
       divergentKeys: analysis.integration.divergent,
     },
     findings: findings.map(publicFinding),
-    workpaperStatuses: profile.workpaperStatuses ?? [],
     blocking: checks.filter((c) => c.severity === 'error' && !c.passed).length,
   };
 }
@@ -219,8 +220,23 @@ export function accountDetail(analysis: PayrollAnalysis, profile: PayrollProfile
           runnerUp: a.settlement.runnerUp ? a.settlement.runnerUp.map(view) : null,
         }
       : null,
-    narrative: a.narrative,
+    provision: provisionDetail(a, profile),
     findings: findings.filter((f) => f.accountIndex === index).map(publicFinding),
     linesShown: LINES_SHOWN,
+  };
+}
+
+/** The provision side of a Padrão B account (8.3), for its side panel; null for Padrão A and when not analyzed. */
+function provisionDetail(a: PayrollAccountResult, profile: PayrollProfileConfig): ReconciliationProvisionDetail | null {
+  const p = a.provision;
+  const config = profile.accounts.find((x) => x.account === a.account);
+  if (!p || a.status !== 'analyzed' || config?.mode !== 'provision') return null;
+  return {
+    report: p.report,
+    column: p.column,
+    reversalMarker: profile.provisionReports?.reversalMarker ?? '',
+    verbas: PROVISION_BRIDGE_LINES.flatMap((line) => (line === 'vacationRelease' && config.report !== 'vacation' ? [] : [{ line, codes: [...(config.verbas[line] ?? [])] }])),
+    group: { ...p.group },
+    keys: p.keys.map((k) => ({ branch: k.branch, line: k.line, report: k.report, ledger: k.ledger, difference: k.ledger - k.report, equal: k.equal, lines: k.lines.length })),
   };
 }

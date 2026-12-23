@@ -458,14 +458,15 @@ export function App() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [phase]);
 
-  function analyze() {
+  /** Runs the analysis of `list` (the files listed, or the new list of the workspace: a file replaced, added or removed). */
+  function analyze(list: File[] = files) {
     const started = performance.now();
     setError(null);
     setNotice(null);
     reconciliationRef.current = null;
     setReconciliation(null);
     setSummary(null);
-    setRun({ fileNames: files.map((f) => f.name), startedAt: started, stageStartedAt: started, progress: null });
+    setRun({ fileNames: list.map((f) => f.name), startedAt: started, stageStartedAt: started, progress: null });
     setPhase('running');
     // Only a saved configuration can change after the analysis (and call for reprocessing).
     const own = current.config.saved && current.id !== DEFAULT_MODULE_ID;
@@ -473,8 +474,8 @@ export function App() {
     setAnalyzedConfig(current.config.saved && !own ? configRef.current : null);
     setAnalyzedModuleConfig(own ? { config: configOf(current), holidays } : null);
     analyzedModule.current = moduleId;
-    const sheets = files.map((f) => sheetChoice.get(fileKey(f)) ?? null);
-    client().send({ type: 'ingest', module: moduleId, files, sheets, config: configOf(current), platform: platformConfigOf(holidays) });
+    const sheets = list.map((f) => sheetChoice.get(fileKey(f)) ?? null);
+    client().send({ type: 'ingest', module: moduleId, files: list, sheets, config: configOf(current), platform: platformConfigOf(holidays) });
     void saveLastModule(moduleId);
     setLastUsed(moduleId);
   }
@@ -981,7 +982,7 @@ export function App() {
                       className={cx(ui.btn, ui.primary, ui.lg)}
                       disabled={notReady !== null || files.length === 0 || files.some((f) => ambiguousSheets(f).length > 0)}
                       aria-describedby={notReady ? 'analyze-hint' : undefined}
-                      onClick={analyze}
+                      onClick={() => analyze()}
                     >
                       Analisar
                       <Icon name="arrowRight" size={18} />
@@ -1050,6 +1051,13 @@ export function App() {
               summary={summary}
               analysisId={analysisId}
               onAnalyzed={onAnalyzed}
+              files={{
+                list: files,
+                onReplace: (next) => {
+                  setFiles(next);
+                  analyze(next);
+                },
+              }}
               cfgr700={{
                 config: analyzedConfig ?? config,
                 scope,

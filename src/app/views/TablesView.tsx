@@ -155,6 +155,8 @@ interface TablesViewProps {
    * `tableTools`, the row count and the view tools.
    */
   fill?: boolean;
+  /** The grid as tall as its rows, up to the usual height (a short list leaves no empty area below it). */
+  fit?: boolean;
   /** First controls of the bar (the Teste filter, the period). */
   lead?: ReactNode;
   /** Between the bar and the tabs (the rule of the chosen test). */
@@ -183,6 +185,7 @@ export function TablesView({
   search: showSearch = true,
   summary,
   fill = false,
+  fit = false,
   lead,
   note,
   tableTools,
@@ -486,7 +489,7 @@ export function TablesView({
         </p>
       )}
 
-      <div className={styles.grid} data-density={density} ref={scrollRef} role="table" aria-rowcount={(total ?? 0) + 1}>
+      <div className={cx(styles.grid, fit && styles.gridFit)} data-density={density} ref={scrollRef} role="table" aria-rowcount={(total ?? 0) + 1}>
         <div className={styles.header} style={{ width }} role="row">
           {shown.map((c) => {
             const active = request.sort?.column === c.id;
