@@ -12,7 +12,7 @@
  */
 import type { PayrollProfileConfig } from '../../../../../config/reconciliationSchema';
 import { formatCents } from '../../../../../shared/format';
-import { PROVISION_REPORT_ROUTINES, SUGGESTED_SITUATION_LABELS, type LedgerBalanceType, type ProvisionReportKind } from '../../../../../shared/modules/reconciliation';
+import { PROVISION_REPORT_ROUTINES, type LedgerBalanceType, type ProvisionReportKind } from '../../../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../../../shared/protocol';
 import { buildBridge } from '../../bridge';
 import { combineLedgers, type BatchClassId, type CombinedLedger, type CombinedLedgerLine, type LedgerFileReading } from '../../ledger';
@@ -20,7 +20,7 @@ import type { MatchItem } from '../../match/item';
 import { competenceDays, type CompetenceDays } from '../../reports/ctbr400';
 import type { PayrollReport } from '../../reports/gper040';
 import type { ProvisionReport } from '../../reports/provision';
-import { analyzeProvisionAccount, type ProvisionAccountResult } from './provision';
+import { PROVISION_BRIDGE_LINES, analyzeProvisionAccount, type ProvisionAccount, type ProvisionAccountResult } from './provision';
 import { expectedOf, payrollScopes, type ExpectedResult, type PatternAAccount } from './expected';
 import { accountFindings, suggestedSituation, type AccountFinding, type SuggestedSituation } from './findings';
 import { checkIntegration, type IntegrationResult } from './integration';
@@ -112,8 +112,9 @@ export interface PayrollAnalysis {
   /** The combined view of the ledgers (R-7, R-8, T1–T3). */
   ledger: CombinedLedger;
   /**
-   * Keys branch × verba of every analyzed account: all, with lines in the ledger (compared), and different (F1a); the
-   * integration lines compared with the payroll (every one with a recognized verba, D-12) and those of the criterion.
+   * Keys branch × verba of every analyzed account (and branch × line of the bridge of the Padrão B accounts): all, with
+   * lines in the ledger (compared), and different (F1a, B1a); the integration lines compared with the payroll or the
+   * provision report (every one with a recognized verba, D-12) and those of the criterion (Padrão A).
    */
   integration: { keys: number; checked: number; divergent: number; checkedLines: number; criterionLines: number };
   /** CC-1 to CC-4 and the scope of the payroll. */
@@ -193,9 +194,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
         continue;
       }
       const provision = analyzeProvisionAccount({ account: a, view, report, reversalMarker: profile.provisionReports!.reversalMarker, period, classLabel });
-      // The engine runs (and its invariants join CC-2 to CC-4); the screen and the workpaper of Padrão B come in step 5.
-      const reason = `analisada no Padrão B (situação sugerida: ${SUGGESTED_SITUATION_LABELS[provision.situation]}); o detalhe ainda não aparece na tela nem na planilha nesta versão`;
-      accounts.push({ ...emptyResult(a, 'notAnalyzed', reason), provision });
+      accounts.push(provisionResult(a, view, provision, ledger));
       continue;
     }
     if (!scopes.scope) {
@@ -205,7 +204,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
     accounts.push(analyzeAccount(a, view, payroll, scopes, period, profile, ledger, classLabel));
   }
 
-  const analyzed = accounts.filter((x) => x.status === 'analyzed');
+  const analyzed = accounts.filter((x) => x.status === 'analyzed' && x.provision === null);
   const provisions = accounts.flatMap((x) => (x.provision ? [x.provision] : []));
   const failing = (id: 'CC-2' | 'CC-3' | 'CC-4') => analyzed.filter((x) => !x.invariants![id]);
   const failingB = (id: 'CC-2' | 'CC-3' | 'CC-4') => provisions.filter((x) => !x.invariants[id]);
@@ -229,7 +228,7 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
       passed: true,
       message:
         notInLedger.length === 0
-          ? `${analyzed.length} conta(s) do perfil no razão.`
+          ? `${analyzed.length + provisions.length} conta(s) do perfil no razão.`
           : `Conciliadas as contas com razão na sessão; sem razão, fora desta conciliação: ${listed(notInLedger.map((x) => x.account))}.`,
     },
     {
@@ -290,13 +289,69 @@ export function analyzePayroll(input: PayrollAnalysisInput): PayrollAnalysis {
     accounts,
     ledger,
     integration: {
-      keys: keys.length,
-      checked: keys.filter((k) => k.status === 'equal' || k.status === 'different').length,
-      divergent: keys.filter((k) => k.status === 'different').length,
-      checkedLines: analyzed.reduce((n, x) => n + x.integration!.criterionLines.length + x.integration!.outsideLines.length, 0),
+      // Padrão B: every key branch × line of the bridge is compared (8.3); a different one is B1a.
+      keys: keys.length + provisions.reduce((n, x) => n + x.keys.length, 0),
+      checked: keys.filter((k) => k.status === 'equal' || k.status === 'different').length + provisions.reduce((n, x) => n + x.keys.length, 0),
+      divergent: keys.filter((k) => k.status === 'different').length + provisions.reduce((n, x) => n + x.keys.filter((k) => !k.equal).length, 0),
+      // Padrão B: the integration lines with a verba of the account's lists or outside them (B1a, B1b), as D-12 in Padrão A.
+      checkedLines:
+        analyzed.reduce((n, x) => n + x.integration!.criterionLines.length + x.integration!.outsideLines.length, 0) +
+        provisions.reduce((n, x) => n + PROVISION_BRIDGE_LINES.reduce((m, l) => m + x.listLines[l].length, 0) + x.outsideLines.length, 0),
       criterionLines: analyzed.reduce((n, x) => n + x.integration!.criterionLines.length, 0),
     },
     checks,
+  };
+}
+
+/** The balances of an account at the competence by balance type (natural side). */
+function balancesByType(side: 'D' | 'C', view: CombinedLedger['accounts'][number]): Partial<Record<LedgerBalanceType, number>> {
+  const out: Partial<Record<LedgerBalanceType, number>> = {};
+  for (const t of ['1', '9'] as const) {
+    const part = view.types[t];
+    if (part) out[t] = natural(side, part.competenceClosing);
+  }
+  return out;
+}
+
+/**
+ * A Padrão B account as an account of the Painel (step 5 of Phase 16): the support side ("esperado") is ATUAL of the group
+ * in the account's column (B3), the bridge is that of 8.4, the findings are B1a to B3; no integration of verbas × branch
+ * (Padrão A) and no settlement (F3). The detail of the provision stays in `provision`.
+ */
+function provisionResult(a: ProvisionAccount, view: CombinedLedger['accounts'][number], provision: ProvisionAccountResult, ledger: CombinedLedger): PayrollAccountResult {
+  const side = a.naturalSide;
+  const lines = view.lines;
+  const amounts = lines.map((l) => natural(side, l.credit - l.debit));
+  const movements: Record<BatchClassId, number> = { integration: 0, financial: 0, manual: 0, other: 0 };
+  lines.forEach((l, i) => (movements[l.batchClass] += amounts[i]!));
+  const b = provision.bridge;
+  // The T findings of the ledger for the account come after the engine's, as in Padrão A.
+  const ledgerFindings: AccountFinding[] = ledger.findings.filter((f) => f.account === a.account).map((f) => ({ code: f.code, severity: f.severity, account: f.account, message: f.message }));
+  return {
+    account: a.account,
+    name: a.name,
+    naturalSide: side,
+    tickMark: a.tickMark,
+    mode: a.mode,
+    status: 'analyzed',
+    reason: null,
+    expected: { amount: provision.group.current, verbas: [] },
+    ledgerOpening: natural(side, view.openingBalance),
+    competenceOpening: provision.competenceOpening,
+    ledgerBalance: provision.ledgerBalance,
+    balanceByType: balancesByType(side, view),
+    movements,
+    difference: provision.difference,
+    lines,
+    amounts,
+    integration: null,
+    settlement: null,
+    bridge: { parcels: b.parcels, total: b.total, ledgerBalance: provision.ledgerBalance, closes: b.closes, unassigned: b.unassigned, repeated: b.repeated },
+    findings: [...provision.findings.map((f): AccountFinding => ({ code: f.code, severity: f.severity, account: f.account, message: f.message, ...(f.branch !== undefined ? { branch: f.branch } : {}), ...(f.verba !== undefined ? { verba: f.verba } : {}), ...(f.lines ? { lines: f.lines } : {}) })), ...ledgerFindings],
+    situation: provision.situation,
+    narrative: provision.narrative,
+    invariants: { ...provision.invariants },
+    provision,
   };
 }
 

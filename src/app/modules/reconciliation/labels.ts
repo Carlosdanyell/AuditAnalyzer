@@ -15,6 +15,12 @@ export const FINDING_TITLES: Record<string, string> = {
   T2: 'Pré-lançamentos na competência',
   T3: 'Conta só com o razão em pré-lançamento',
   OUT: 'Lançamentos depois da competência',
+  B1a: 'Provisão: integração diferente do relatório (filial × linha da ponte)',
+  B1b: 'Provisão: integração de verba fora das listas da conta',
+  B1c: 'Provisão: estorno sem o marcador, ou crédito com ele',
+  B1d: 'Provisão: integração sem verba reconhecível',
+  B2: 'Provisão: saldo inicial diferente do saldo anterior do relatório',
+  B3: 'Provisão: diferença entre o saldo atual do relatório e o saldo contábil',
 };
 
 export const findingTitle = (code: string) => FINDING_TITLES[code] ?? code;
@@ -37,6 +43,7 @@ export const FINDING_RULES: Record<string, string> = {
   B1c: 'Débito de verba de provisão sem o marcador de estorno no histórico, ou crédito com ele.',
   B1d: 'Linha de integração sem verba reconhecível.',
   B2: 'Saldo inicial da competência diferente do saldo anterior do relatório de provisão.',
+  B3: 'Saldo atual do grupo no relatório de provisão diferente do saldo contábil (suporte − contábil); qualquer diferença a partir de R$ 0,01.',
 };
 
 export const SEVERITY_TONE: Record<ReconciliationSeverity, 'error' | 'warn' | 'neutral'> = { error: 'error', warning: 'warn', info: 'neutral' };

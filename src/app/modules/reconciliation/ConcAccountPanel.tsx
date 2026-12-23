@@ -1,7 +1,7 @@
 /**
  * Side panel of an account of the Conciliador (docs/REGRAS_CONCILIADOR.md, section 9): a dialog over the screen with
- * the answer of the `account` query — the criterion (verbas and signs), the bridge from the expected value to the book
- * balance (7.5) with the lines of each parcel, the settlement of the opening balance (F3) and the text of the criterion
+ * the answer of the `account` query — the criterion (verbas and signs; Padrão B: the report, its group total and the
+ * board by branch, 8.3), the bridge from the expected value to the book balance (7.5 or 8.4) with the lines of each parcel, the settlement of the opening balance (F3) and the text of the criterion
  * (7.7) with a copy button — and, fixed at the bottom, the justification of the account (ConcJustification). Focus is trapped inside and given back to the element that opened it; Esc closes.
  */
 import { useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import ui from '../../../components/ui.module.css';
 import { agree, count, formatCents, formatDay, formatInteger } from '../../../shared/format';
 import {
   LEDGER_BALANCE_TYPE_LABELS,
+  PROVISION_BRIDGE_LINE_LABELS,
   RECONCILIATION_SEVERITY_LABELS,
   SETTLEMENT_SITUATION_LABELS,
   SUGGESTED_SITUATION_LABELS,
@@ -20,6 +21,7 @@ import {
   type ReconciliationAccountRow,
   type ReconciliationFinding,
   type ReconciliationLineView,
+  type ReconciliationProvisionDetail,
 } from '../../../shared/modules/reconciliation';
 import type { WorkerClient } from '../../workerClient';
 import { ConcJustification, type ConcJustificationProps } from './ConcJustification';
@@ -67,6 +69,85 @@ function LinesTable({ lines, caption }: { lines: readonly ReconciliationLineView
   );
 }
 
+/** Padrão B (8.3): the report and its column, the lists of verbas, the group total and the board by branch × line. */
+function ProvisionCriterion({ provision: p }: { provision: ReconciliationProvisionDetail }) {
+  const g = p.group;
+  const groupRows: [string, number][] = [
+    ['Saldo anterior', g.opening],
+    ['(+) Provisão do mês', g.accrual],
+    ['(−) Baixa por férias', g.vacationRelease],
+    ['(−) Baixa por rescisão', g.terminationRelease],
+    ['(+) Transferência de entrada', g.transferIn],
+    ['(−) Transferência de saída', g.transferOut],
+  ];
+  return (
+    <section aria-labelledby="conc-criterion">
+      <h3 className={styles.subTitle} id="conc-criterion">
+        Critério: {p.report}, coluna {p.column} (total do grupo de empresas)
+      </h3>
+      <ScrollBox>
+        <table className={ui.table}>
+          <tbody>
+            {groupRows.map(([label, value]) => (
+              <tr key={label}>
+                <th scope="row" className={styles.left}>
+                  {label}
+                </th>
+                <td className={styles.mono}>{formatCents(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className={styles.left}>
+                (=) Saldo atual (esperado)
+              </th>
+              <td className={styles.mono}>{formatCents(g.current)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </ScrollBox>
+      <p className={ui.muted}>
+        {p.verbas.map((v) => `${PROVISION_BRIDGE_LINE_LABELS[v.line]}: ${v.codes.length ? v.codes.join(', ') : 'nenhuma verba'}`).join(' · ')}. Estorno da provisão marcado no histórico por "{p.reversalMarker.trim()}".
+      </p>
+      <h3 className={styles.subTitle} id="conc-provision-branches">
+        Quadro por filial: relatório × razão (B1a)
+      </h3>
+      <ScrollBox>
+        <table className={ui.table} aria-labelledby="conc-provision-branches">
+          <thead>
+            <tr>
+              <th>Filial</th>
+              <th>Linha da ponte</th>
+              <th>Relatório</th>
+              <th>Razão (integração)</th>
+              <th>Diferença (razão − relatório)</th>
+              <th>Lançamentos</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.keys.map((k) => (
+              <tr key={`${k.branch}|${k.line}`}>
+                <th scope="row">{k.branch}</th>
+                <td className={styles.left}>{PROVISION_BRIDGE_LINE_LABELS[k.line]}</td>
+                <td className={styles.mono}>{formatCents(k.report)}</td>
+                <td className={styles.mono}>{formatCents(k.ledger)}</td>
+                <td className={styles.mono}>{formatCents(k.difference)}</td>
+                <td>{n(k.lines)}</td>
+                <td>
+                  <span className={cx(ui.pill, k.equal ? ui.ok : ui.error)}>{k.equal ? 'Confere' : 'Diverge'}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollBox>
+      <p className={ui.muted}>O saldo é comparado só no total do grupo: as transferências entre filiais mudam o saldo de cada filial sem lançamento contábil.</p>
+    </section>
+  );
+}
+
 /** The content of the panel, without effects (rendered by the tests as static markup). */
 /** What a finding of the account opens: its lines in the Razão, or (F1c) the keys without integration. */
 export type OnFinding = (finding: ReconciliationFinding, what: 'lines' | 'integration') => void;
@@ -101,53 +182,57 @@ export function ConcAccountDetailView({ detail, titleId, onCopy, copied, onFindi
         </div>
       </dl>
 
-      <section aria-labelledby="conc-criterion">
-        <h3 className={styles.subTitle} id="conc-criterion">
-          Critério: verbas da folha ({criterion.scopeLabel})
-        </h3>
-        <ScrollBox>
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th>Verba</th>
-                <th>Descrição</th>
-                <th>Coluna na folha</th>
-                <th>Coluna do perfil</th>
-                <th>Sinal</th>
-                <th>Valor no escopo</th>
-                <th>Contribuição</th>
-              </tr>
-            </thead>
-            <tbody>
-              {criterion.verbas.map((v) => (
-                <tr key={v.code}>
-                  <th scope="row" className={styles.mono}>
-                    {v.code}
-                  </th>
-                  <td className={styles.left}>{v.description}</td>
-                  <td>{v.column ?? '—'}</td>
-                  <td>
-                    {v.configuredColumn ?? '—'} {!v.columnMatches && <span className={cx(ui.pill, ui.warn)}>difere</span>}
-                  </td>
-                  <td>{v.sign === 1 ? '+' : '−'}</td>
-                  <td className={styles.mono}>{formatCents(v.amount)}</td>
-                  <td className={styles.mono}>{formatCents(v.contribution)}</td>
+      {detail.provision ? (
+        <ProvisionCriterion provision={detail.provision} />
+      ) : (
+        <section aria-labelledby="conc-criterion">
+          <h3 className={styles.subTitle} id="conc-criterion">
+            Critério: verbas da folha ({criterion.scopeLabel})
+          </h3>
+          <ScrollBox>
+            <table className={ui.table}>
+              <thead>
+                <tr>
+                  <th>Verba</th>
+                  <th>Descrição</th>
+                  <th>Coluna na folha</th>
+                  <th>Coluna do perfil</th>
+                  <th>Sinal</th>
+                  <th>Valor no escopo</th>
+                  <th>Contribuição</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={6} className={styles.left}>
-                  (=) Esperado
-                </th>
-                <td className={styles.mono}>{money(row.expected)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </ScrollBox>
-        {criterion.mode === 'netPay' && <p className={ui.muted}>Conta de contrapartida geral: uma linha de integração para cada verba de provento (P) e de desconto (D); esperado = verba do líquido.</p>}
-        {criterion.settlementVerbas.length > 0 && <p className={ui.muted}>Verbas da baixa do saldo anterior: {criterion.settlementVerbas.join(', ')}.</p>}
-      </section>
+              </thead>
+              <tbody>
+                {criterion.verbas.map((v) => (
+                  <tr key={v.code}>
+                    <th scope="row" className={styles.mono}>
+                      {v.code}
+                    </th>
+                    <td className={styles.left}>{v.description}</td>
+                    <td>{v.column ?? '—'}</td>
+                    <td>
+                      {v.configuredColumn ?? '—'} {!v.columnMatches && <span className={cx(ui.pill, ui.warn)}>difere</span>}
+                    </td>
+                    <td>{v.sign === 1 ? '+' : '−'}</td>
+                    <td className={styles.mono}>{formatCents(v.amount)}</td>
+                    <td className={styles.mono}>{formatCents(v.contribution)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={6} className={styles.left}>
+                    (=) Esperado
+                  </th>
+                  <td className={styles.mono}>{money(row.expected)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </ScrollBox>
+          {criterion.mode === 'netPay' && <p className={ui.muted}>Conta de contrapartida geral: uma linha de integração para cada verba de provento (P) e de desconto (D); esperado = verba do líquido.</p>}
+          {criterion.settlementVerbas.length > 0 && <p className={ui.muted}>Verbas da baixa do saldo anterior: {criterion.settlementVerbas.join(', ')}.</p>}
+        </section>
+      )}
 
       {bridge && (
         <section aria-labelledby="conc-bridge">

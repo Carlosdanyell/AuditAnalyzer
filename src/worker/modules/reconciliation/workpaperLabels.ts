@@ -5,7 +5,7 @@
  * the criterion, the messages of the checks and of the findings, the descriptions of the verbas) stays as the engine
  * gives it, in Portuguese.
  */
-import type { PayrollLevel, SettlementSituation, SuggestedSituation } from '../../../shared/modules/reconciliation';
+import type { PayrollLevel, ProvisionBridgeLineId, SettlementSituation, SuggestedSituation } from '../../../shared/modules/reconciliation';
 import { LEDGER_BALANCE_TYPE_LABELS, SETTLEMENT_SITUATION_LABELS, SUGGESTED_SITUATION_LABELS, type LedgerBalanceType } from '../../../shared/modules/reconciliation';
 import type { Language } from '../../export/labels';
 import type { IntegrationKey, IntegrationKeyRole } from './profiles/payroll/integration';
@@ -18,6 +18,7 @@ const pt = {
     criteria: 'Criterios',
     payrollScope: 'Folha_Escopo',
     payrollBranch: 'Folha_Filial',
+    provisions: 'Provisoes',
     integration: 'Integracao',
     ledger: 'Razao',
     bridge: 'Ponte',
@@ -95,7 +96,7 @@ const pt = {
       matching: 'Contas com amarração "Confere"',
       noDifference: 'Sem diferença',
       withDifference: 'Com diferença',
-      integrationErrors: 'Erros de integração (F1a): chaves que divergem',
+      integrationErrors: 'Erros de integração (F1a, B1a): chaves que divergem',
       missingIntegration: 'Verbas sem integração (F1c)',
       checkedLines: 'Linhas de integração conferidas',
     },
@@ -143,6 +144,8 @@ const pt = {
       ['F3 — Baixa do saldo anterior', 'Combinação exata de lançamentos que reduzem o saldo (exceto a integração das verbas do critério) com soma igual ao saldo inicial da competência; sem tolerância.'],
       ['F4 — Ponte', 'Esperado + (integração do critério − esperado) + integração fora do critério + (saldo inicial − baixa) + demais movimentos por classe de lote = saldo contábil (CC-3).'],
       ['Tipos de saldo', 'Real (1) e pré-lançamento (9) da mesma conta combinados: o saldo contábil é a soma dos dois (5.7).'],
+      ['B1 — Provisões × razão (Padrão B)', 'Por filial e linha da ponte (provisão do mês, baixa por férias, baixa por rescisão), o total efetivo da filial na coluna da conta × as linhas de integração das verbas da lista; o saldo é comparado só no total do grupo (8.3).'],
+      ['B3 — Saldo atual', 'Saldo atual do grupo no relatório (ATUAL) − saldo contábil; ponte de 8.4 nas parcelas PB1 a PB7.'],
     ] as [string, string][],
   },
   payrollScope: {
@@ -197,7 +200,7 @@ const pt = {
   },
   bridge: {
     title: 'Ponte do esperado ao saldo contábil (7.5)',
-    note: 'Cada parcela é a soma das linhas do Razao com o mesmo código na coluna Parcela (o detalhe por lançamento está lá); a 1ª é o esperado da aba Criterios. "Valor do motor" é o que a ferramenta calculou.',
+    note: 'Cada parcela é a soma das linhas do Razao com o mesmo código na coluna Parcela (o detalhe por lançamento está lá); a 1ª é o esperado da aba Criterios (Padrão B, 8.4: o saldo atual do grupo na aba Provisoes, e as parcelas PB somam ou subtraem os valores do relatório). "Valor do motor" é o que a ferramenta calculou.',
     cols: ['Parcela', 'Descrição', 'Valor', 'Valor do motor', 'Igual ao motor?', 'Lançamentos', 'Movimento real (1)', 'Movimento pré-lançamento (9)'],
     total: 'Σ das parcelas',
     balanceOf: (type: string) => `Saldo contábil: ${type}`,
@@ -205,6 +208,45 @@ const pt = {
     closes: 'A ponte fecha no saldo contábil (CC-3)?',
     difference: 'Diferença (esperado − contábil)',
     none: 'Nenhuma conta analisada.',
+  },
+  /** Padrão B (8.3, 8.4): the sheet Provisoes, the lines of the bridge, the parcels and the tie-outs. */
+  provision: {
+    lines: { accrual: 'Provisão do mês', vacationRelease: 'Baixa por férias', terminationRelease: 'Baixa por rescisão' } satisfies Record<ProvisionBridgeLineId, string>,
+    rows: { ANTER: 'Saldo anterior', NO_MES: 'Provisão do mês', BX_FERIAS: 'Baixa por férias', BX_RESCIS: 'Baixa por rescisão', TRANSF_ENTRADA: 'Transferência de entrada', TRANSF_SAIDA: 'Transferência de saída', ATUAL: 'Saldo atual' },
+    group: 'Grupo de Empresas',
+    branch: 'Filial',
+    parcels: {
+      current: (column: string) => `Saldo atual do relatório (${column})`,
+      opening: 'Saldo inicial da competência menos o saldo anterior do relatório',
+      accrual: 'Provisão do mês: razão menos relatório',
+      vacationRelease: 'Baixa por férias: relatório menos razão',
+      terminationRelease: 'Baixa por rescisão: relatório menos razão',
+      outside: 'Integração de verbas fora das listas',
+      unidentified: 'Integração sem verba reconhecível',
+      movement: (label: string) => `Demais movimentos da competência: ${label}`,
+      transfers: 'Transferências entre filiais (saída menos entrada)',
+    },
+    cols: {
+      report: 'Relatório',
+      level: 'Nível',
+      branch: 'Filial',
+      name: 'Nome',
+      section: 'Seção',
+      row: 'Linha do relatório',
+      rowCode: 'Código da linha',
+      column: 'Coluna',
+      amount: 'Valor',
+      line: 'Linha do arquivo',
+      branches: 'Σ das filiais',
+      branchesMatch: 'Σ das filiais = grupo? (P-5)',
+      movement: 'Saldo atual pela movimentação',
+      movementMatches: 'Saldo atual = movimentação? (P-2)',
+    },
+    tie: {
+      branches: 'Provisoes: linhas do grupo diferentes da Σ das filiais (P-5)',
+      movement: 'Provisoes: saldos atuais diferentes do saldo anterior mais a movimentação (P-2)',
+    },
+    expectedHeader: 'Esperado (folha ou saldo atual da provisão)',
   },
   trace: {
     title: 'Rastreabilidade',
@@ -250,6 +292,7 @@ const en: ReconciliationWorkpaperLabels = {
     criteria: 'Criteria',
     payrollScope: 'Payroll_Scope',
     payrollBranch: 'Payroll_Branch',
+    provisions: 'Provisions',
     integration: 'Integration',
     ledger: 'Ledger',
     bridge: 'Bridge',
@@ -338,7 +381,7 @@ const en: ReconciliationWorkpaperLabels = {
       matching: 'Accounts whose tie-out "Matches"',
       noDifference: 'No difference',
       withDifference: 'With a difference',
-      integrationErrors: 'Integration errors (F1a): keys that differ',
+      integrationErrors: 'Integration errors (F1a, B1a): keys that differ',
       missingIntegration: 'Pay items not integrated (F1c)',
       checkedLines: 'Integration lines compared',
     },
@@ -386,6 +429,8 @@ const en: ReconciliationWorkpaperLabels = {
       ['F3 — Settlement of the opening balance', 'Exact combination of entries that reduce the balance (except the integration of the pay items of the criterion) adding up to the opening balance of the period; no tolerance.'],
       ['F4 — Bridge', 'Expected + (integration of the criterion − expected) + integration outside the criterion + (opening − settlement) + other movements by batch class = book balance (CC-3).'],
       ['Balance types', 'Actual (1) and pre-entry (9) of the same account combined: the book balance is the sum of both (5.7).'],
+      ['B1 — Provisions × ledger (Padrão B)', 'By branch and line of the bridge (provision of the month, release by vacation, release by termination), the effective total of the branch in the column of the account × the integration lines of the pay items of the list; the balance is compared only in the total of the group (8.3).'],
+      ['B3 — Current balance', 'Current balance of the group in the report (ATUAL) − book balance; bridge of 8.4 in the parcels PB1 to PB7.'],
     ],
   },
   payrollScope: {
@@ -440,7 +485,7 @@ const en: ReconciliationWorkpaperLabels = {
   },
   bridge: {
     title: 'Bridge from the expected to the book balance (7.5)',
-    note: 'Each parcel is the sum of the Ledger rows with the same code in the Parcel column (the detail by entry is there); the 1st is the expected of the Criteria sheet. "Engine amount" is what the tool computed.',
+    note: 'Each parcel is the sum of the Ledger rows with the same code in the Parcel column (the detail by entry is there); the 1st is the expected of the Criteria sheet (Padrão B, 8.4: the current balance of the group in the Provisions sheet, and the PB parcels add or subtract the values of the report). "Engine amount" is what the tool computed.',
     cols: ['Parcel', 'Description', 'Amount', 'Engine amount', 'Equal to the engine?', 'Entries', 'Actual movement (1)', 'Pre-entry movement (9)'],
     total: 'Σ of the parcels',
     balanceOf: (type) => `Book balance: ${type}`,
@@ -448,6 +493,44 @@ const en: ReconciliationWorkpaperLabels = {
     closes: 'Does the bridge close at the book balance (CC-3)?',
     difference: 'Difference (expected − book)',
     none: 'No account analyzed.',
+  },
+  provision: {
+    lines: { accrual: 'Provision of the month', vacationRelease: 'Release by vacation', terminationRelease: 'Release by termination' },
+    rows: { ANTER: 'Previous balance', NO_MES: 'Provision of the month', BX_FERIAS: 'Release by vacation', BX_RESCIS: 'Release by termination', TRANSF_ENTRADA: 'Transfer in', TRANSF_SAIDA: 'Transfer out', ATUAL: 'Current balance' },
+    group: 'Group of companies',
+    branch: 'Branch',
+    parcels: {
+      current: (column) => `Current balance of the report (${column})`,
+      opening: 'Opening balance of the period less the previous balance of the report',
+      accrual: 'Provision of the month: ledger less report',
+      vacationRelease: 'Release by vacation: report less ledger',
+      terminationRelease: 'Release by termination: report less ledger',
+      outside: 'Integration of pay items outside the lists',
+      unidentified: 'Integration without a recognizable pay item',
+      movement: (label) => `Other movements of the period: ${label}`,
+      transfers: 'Transfers between branches (out less in)',
+    },
+    cols: {
+      report: 'Report',
+      level: 'Level',
+      branch: 'Branch',
+      name: 'Name',
+      section: 'Section',
+      row: 'Line of the report',
+      rowCode: 'Line code',
+      column: 'Column',
+      amount: 'Amount',
+      line: 'Line of the file',
+      branches: 'Σ of the branches',
+      branchesMatch: 'Σ of the branches = group? (P-5)',
+      movement: 'Current balance by the movement',
+      movementMatches: 'Current balance = movement? (P-2)',
+    },
+    tie: {
+      branches: 'Provisions: group lines different from the Σ of the branches (P-5)',
+      movement: 'Provisions: current balances different from the previous balance plus the movement (P-2)',
+    },
+    expectedHeader: 'Expected (payroll or current balance of the provision)',
   },
   trace: {
     title: 'Traceability',

@@ -367,10 +367,33 @@ export interface ReconciliationAccountDetail {
     settled: ReconciliationLineView[];
     runnerUp: ReconciliationLineView[] | null;
   } | null;
+  /** Padrão B (8.3): the report, the column, the lists of verbas, the group total and the board by branch. */
+  provision: ReconciliationProvisionDetail | null;
   narrative: string;
   findings: ReconciliationFinding[];
   /** Lines shown per parcel; the Razão table has all of them. */
   linesShown: number;
+}
+
+/** Lines of the bridge of Padrão B compared per branch (8.3). */
+export type ProvisionBridgeLineId = 'accrual' | 'vacationRelease' | 'terminationRelease';
+
+export const PROVISION_BRIDGE_LINE_LABELS: Record<ProvisionBridgeLineId, string> = {
+  accrual: 'Provisão do mês',
+  vacationRelease: 'Baixa por férias',
+  terminationRelease: 'Baixa por rescisão',
+};
+
+/** The provision side of a Padrão B account in its side panel (8.3): the group total and the board by branch. */
+export interface ReconciliationProvisionDetail {
+  report: 'GPER070' | 'GPER090';
+  column: string;
+  reversalMarker: string;
+  verbas: { line: ProvisionBridgeLineId; codes: string[] }[];
+  /** Group total of the report in the column (natural side, as the report prints it). */
+  group: { opening: number; accrual: number; vacationRelease: number; terminationRelease: number; transferIn: number; transferOut: number; current: number };
+  /** Branch × line of the bridge: report (effective total of the branch) × ledger (integration lines of the lists). */
+  keys: { branch: string; line: ProvisionBridgeLineId; report: number; ledger: number; difference: number; equal: boolean; lines: number }[];
 }
 
 /**
@@ -389,7 +412,7 @@ export interface ReconciliationExportOptions {
 }
 
 /** Tables of the Conciliador (section 9). */
-export type ReconciliationTableId = 'concAccounts' | 'concPayroll' | 'concIntegration' | 'concLedger' | 'concFindings';
+export type ReconciliationTableId = 'concAccounts' | 'concPayroll' | 'concProvisions' | 'concIntegration' | 'concLedger' | 'concFindings';
 
 /**
  * Filter of a table of the Conciliador (inside `conc` of the table filter, so it never collides with the fields of the
@@ -415,6 +438,8 @@ export interface ReconciliationTableFilter {
   checked?: boolean;
   /** Razão: the lines of a finding (its position in `ReconciliationSummary.findings`). */
   finding?: number;
+  /** Provisões: one report (GPER070 = vacation, GPER090 = thirteenth); Integração of Padrão B: one line of the bridge. */
+  report?: 'vacation' | 'thirteenth';
   /** Integração: keys of a situation. */
   keyStatus?: 'equal' | 'different' | 'missing' | 'zero';
   /** Achados: by severity and code. */
@@ -425,6 +450,7 @@ export interface ReconciliationTableFilter {
 export const RECONCILIATION_TABLES: { id: ReconciliationTableId; label: string }[] = [
   { id: 'concAccounts', label: 'Contas' },
   { id: 'concPayroll', label: 'Folha' },
+  { id: 'concProvisions', label: 'Provisões' },
   { id: 'concIntegration', label: 'Integração' },
   { id: 'concLedger', label: 'Razão' },
   { id: 'concFindings', label: 'Achados' },

@@ -11,6 +11,7 @@ import { payrollSpool } from '../synthetic/payrollFixture';
 import { provisionProfileFile } from '../synthetic/reconciliationProfile';
 import { ASSET_ACCOUNT, NET_ACCOUNT, VERBAS_ACCOUNT, engineCases, engineFixture, splitByType, type EngineFixture } from '../synthetic/payrollLedgerFixture';
 import { configOf, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
+import { THIRTEENTH_ACCOUNT, VACATION_ACCOUNT, VACATION_INSS_ACCOUNT, provisionCases, provisionEngineFixture, type ProvisionEngineFixture } from '../synthetic/provisionLedgerFixture';
 import { Workbook, type Value } from '../support/xlsxEval';
 
 /**
@@ -132,7 +133,7 @@ function expectTiedOut(r: Awaited<ReturnType<typeof built>>) {
       return;
     }
     expect(row[C.matches], `amarração da conta ${acc.account}`).toBe(L.matches);
-    near(row[C.expected]!, acc.expected!.amount, `esperado ${acc.account}`);
+    near(row[C.expected in row ? C.expected : L.provision.expectedHeader]!, acc.expected!.amount, `esperado ${acc.account}`);
     near(row[C.balance]!, acc.ledgerBalance, `saldo ${acc.account}`);
     near(row[C.difference]!, acc.difference, `diferença ${acc.account}`);
     for (const [t, col] of [['1', C.real], ['9', C.preEntry]] as const) {
@@ -140,9 +141,14 @@ function expectTiedOut(r: Awaited<ReturnType<typeof built>>) {
       if (v === undefined) expect(row[col]).toBe(L.notLoaded);
       else near(row[col]!, v, `saldo ${t} ${acc.account}`);
     }
-    near(row[C.settled]!, acc.settlement!.settledAmount, `baixa ${acc.account}`);
     expect(row[C.situation]).toBe(L.situations[acc.situation!]);
-    expect(row[C.settlement]).toBe(L.settlements[acc.settlement!.situation]);
+    if (acc.provision) {
+      // Padrão B: no settlement of the opening balance (F3).
+      expect([row[C.settlement], row[C.settled]]).toEqual([L.dash, L.dash]);
+    } else {
+      near(row[C.settled]!, acc.settlement!.settledAmount, `baixa ${acc.account}`);
+      expect(row[C.settlement]).toBe(L.settlements[acc.settlement!.situation]);
+    }
 
     // Ponte: every parcel, the balances, the closing and the difference equal to the engine.
     const bridge = bridgeOf(book, acc.account, L);
@@ -151,14 +157,23 @@ function expectTiedOut(r: Awaited<ReturnType<typeof built>>) {
       expect(shown, `parcela ${p.id} de ${acc.account}`).toBeDefined();
     }
     for (const x of bridge.values()) expect(x.equal, `Ponte de ${acc.account}`).toBe(L.yes);
-    expect([...bridge.keys()].filter((k) => /^P\d/.test(k))).toHaveLength(acc.bridge!.parcels.length);
+    expect([...bridge.keys()].filter((k) => /^PB?\d/.test(k))).toHaveLength(acc.bridge!.parcels.length);
   });
 
   // Integracao: the keys of the engine in order, with the payroll, the ledger, the situation and the finding.
   const keys = a.accounts.flatMap((acc) => (acc.integration?.keys ?? []).map((k) => ({ acc, k })));
   const integration = table(book, L.sheets.integration);
   const I = L.integration.cols;
-  expect(integration).toHaveLength(keys.length);
+  // …then the keys branch × line of the bridge of Padrão B (8.3).
+  const provisionKeys = a.accounts.flatMap((acc) => (acc.provision?.keys ?? []).map((k) => ({ acc, k })));
+  expect(integration).toHaveLength(keys.length + provisionKeys.length);
+  provisionKeys.forEach(({ acc, k }, i) => {
+    const row = integration[keys.length + i]!;
+    expect([row[I.account], row[I.branch], row[I.role]]).toEqual([acc.account, k.branch, L.provision.lines[k.line]]);
+    near(row[I.payroll]!, k.report, `relatório ${acc.account} ${k.branch} ${k.line}`);
+    near(row[I.ledger]!, k.ledger, `razão ${acc.account} ${k.branch} ${k.line}`);
+    expect([row[I.status], row[I.code], row[I.matchesEngine], row[I.lines]]).toEqual([L.keyStatus[k.equal ? 'equal' : 'different'], k.equal ? '' : 'B1a', L.yes, k.lines.length]);
+  });
   keys.forEach(({ acc, k }, i) => {
     const row = integration[i]!;
     expect([row[I.account], row[I.branch], row[I.verba]]).toEqual([acc.account, k.branch, k.verba]);
@@ -459,5 +474,82 @@ describe('Conciliador workpaper: blocking checks, justifications, accounts not a
       { format: 'text', fixture: preEntry },
     ]);
     expectTiedOut(r);
+  });
+});
+
+describe('workpaper of Padrão B (Phase 16, step 5)', () => {
+  async function provisionBook(change?: (f: ProvisionEngineFixture) => void, language: 'pt' | 'en' = 'pt') {
+    const fx = provisionEngineFixture();
+    change?.(fx);
+    const ingest = reconciliationWorker.configure(configOf(fx.profile), null);
+    const files = [...sessionFiles(fx), { name: 'ferias.__r', bytes: fx.vacation.bytes }, { name: 'decimo.__r', bytes: fx.thirteenth.bytes }].map((f) => ({ name: f.name, blob: new Blob([f.bytes as Uint8Array<ArrayBuffer>]) }));
+    const session = (await ingest(files, () => {}, { progressIntervalMs: 0 })).session as ModuleSession & { state: ReconciliationIngested };
+    const out = await session.export!({ scope: 0, language, confirmFailures: true, generatedAt: GENERATED }, () => {});
+    if ('blocked' in out) throw new Error('bloqueada');
+    const book = await Workbook.read(out.blob);
+    if (language === 'en') book.locale = 'en-US';
+    return { state: session.state, out, book, bytes: new Uint8Array(await out.blob.arrayBuffer()), L: RECONCILIATION_LABELS[language] };
+  }
+  const PROVISION_ACCOUNTS = [VACATION_ACCOUNT, VACATION_INSS_ACCOUNT, THIRTEENTH_ACCOUNT];
+
+  it('base without difference: every account "Confere", pattern B, expected = ATUAL of the group, the Provisoes tie out', async () => {
+    const r = await provisionBook();
+    expect(r.state.reconciliation.checks.filter((c) => c.severity === 'error' && !c.passed).map((c) => c.id)).toEqual([]);
+    expectTiedOut(r);
+    const rows = summaryRows(r.book);
+    for (const code of PROVISION_ACCOUNTS) {
+      const row = rows.find((x) => x['Conta'] === code)!;
+      const acc = r.state.analysis.accounts.find((x) => x.account === code)!;
+      expect([row['Padrão'], row['Amarração da conta'], row['Situação sugerida']], code).toEqual(['B', 'Confere', 'Sem diferença']);
+      near(row[r.L.provision.expectedHeader]!, acc.provision!.group.current, `ATUAL ${code}`);
+    }
+    // Provisoes: every group line = Σ branches (P-5), every ATUAL = ANTER + movement (P-2).
+    const P = r.L.provision.cols;
+    const provisions = table(r.book, r.L.sheets.provisions);
+    expect(provisions.length).toBeGreaterThan(0);
+    expect(new Set(provisions.map((x) => x[P.branchesMatch]).filter((v) => v !== null && v !== ''))).toEqual(new Set(['Sim']));
+    expect(new Set(provisions.map((x) => x[P.movementMatches]).filter((v) => v !== null && v !== ''))).toEqual(new Set(['Sim']));
+    expect([...r.book.sheets.keys()]).toEqual(['Resumo', 'Criterios', 'Folha_Escopo', 'Folha_Filial', 'Provisoes', 'Integracao', 'Razao', 'Ponte', 'Rastreabilidade']);
+    // Criterios: the lists of verbas of each provision account.
+    const criteria = [...r.book.sheets.get('Criterios')!.values()].map((c) => c.v);
+    expect(criteria).toContain('Provisão do mês');
+    expect(criteria).toContain('Baixa por rescisão');
+  });
+
+  it('the tie-outs of the Provisoes "Confere"; a branch amount changed in Provisoes: the Padrão B accounts Verificar, Padrão A still Confere', async () => {
+    const { book, L, state } = await provisionBook();
+    for (const label of Object.values(L.provision.tie)) expect(book.value('Resumo', `J${findRow(book, 'Resumo', label)}`), label).toBe(L.matches);
+    const h = headers(book, 'Provisoes');
+    const rows = table(book, 'Provisoes');
+    const i = rows.findIndex((x) => x['Nível'] === 'Filial' && x['Código da linha'] === 'NO_MES' && x['Valor'] !== 0);
+    book.set('Provisoes', `${h.get('Valor')}${i + 2}`, (rows[i]!['Valor'] as number) + 1);
+    const status = Object.fromEntries(summaryRows(book).map((x) => [x['Conta'] as string, x['Amarração da conta']]));
+    for (const a of state.analysis.accounts.filter((x) => x.status === 'analyzed')) expect(status[a.account], a.account).toBe(a.provision ? 'Verificar' : 'Confere');
+    expect(book.value('Resumo', `J${findRow(book, 'Resumo', L.provision.tie.branches)}`)).toBe(L.check);
+  });
+
+  for (const [name, change, code] of [
+    ['B1a (different value in a branch)', provisionCases.differentValue, 'B1a'],
+    ['B1b (verba of another account)', provisionCases.otherVerba, 'B1b'],
+    ['B1d (line without verba)', provisionCases.withoutVerba, 'B1d'],
+    ['B2 (opening different from ANTER)', provisionCases.differentOpening, 'B2'],
+  ] as const) {
+    it(`${name}: the workbook computes what the engine did, account by account`, async () => {
+      const r = await provisionBook(change);
+      expectTiedOut(r);
+      const acc = r.state.analysis.accounts.find((x) => x.account === VACATION_ACCOUNT)!;
+      expect(acc.findings.map((f) => f.code)).toContain(code);
+      const row = summaryRows(r.book).find((x) => x['Conta'] === VACATION_ACCOUNT)!;
+      expect(row['Situação sugerida']).toBe(r.L.situations[acc.situation!]);
+      near(row['Diferença (esperado − contábil)']!, acc.difference, 'diferença');
+    });
+  }
+
+  it('the English workpaper ties out too, and the same session gives the same bytes', async () => {
+    const en = await provisionBook(provisionCases.differentValue, 'en');
+    expectTiedOut(en);
+    const a = await provisionBook();
+    const b = await provisionBook();
+    expect(a.bytes).toEqual(b.bytes);
   });
 });

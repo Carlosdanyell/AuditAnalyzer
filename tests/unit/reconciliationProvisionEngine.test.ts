@@ -123,8 +123,13 @@ describe('Padrão B, base without difference (6.2)', () => {
       ['02', 'accrual'],
       ['02', 'terminationRelease'],
     ]);
-    // The account is computed but not yet shown (step 5): not analyzed, with the situation in the reason.
-    expect(r.accounts.find((a) => a.account === VACATION_ACCOUNT)).toMatchObject({ status: 'notAnalyzed', reason: expect.stringContaining('Sem diferença') });
+    // Step 5: the account is analyzed like a Padrão A account, the support side being ATUAL of the group (B3).
+    const account = r.accounts.find((a) => a.account === VACATION_ACCOUNT)!;
+    expect(account).toMatchObject({ status: 'analyzed', reason: null, situation: 'noDifference', difference: 0, integration: null, settlement: null });
+    expect(account.expected).toEqual({ amount: p.group.current, verbas: [] });
+    expect(account.ledgerBalance).toBe(p.ledgerBalance);
+    expect(account.bridge!.parcels.map((x) => x.id)).toEqual(p.bridge.parcels.map((x) => x.id));
+    expect(account.bridge!.closes).toBe(true);
   });
 
   it('transfers between branches: no finding, no entry, the balance of a branch is not compared', async () => {

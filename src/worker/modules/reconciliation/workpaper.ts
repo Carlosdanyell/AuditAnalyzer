@@ -14,7 +14,7 @@ import { brandFooter, brandLogo } from '../../export/brand';
 import type { PayrollProfileConfig } from '../../../config/reconciliationSchema';
 import type { ConfigDifference } from '../../../shared/configTools';
 import { formatDay } from '../../../shared/dates';
-import type { ReconciliationExportJustification } from '../../../shared/modules/reconciliation';
+import { PROVISION_REPORT_ROUTINES, type ReconciliationExportJustification } from '../../../shared/modules/reconciliation';
 import type { CheckResult } from '../../../shared/protocol';
 import { TraceSheet } from '../../export/common/traceability';
 import type { Language } from '../../export/labels';
@@ -23,12 +23,14 @@ import { XlsxWriter, colName, dateCell, type Cell, type CellInput, type SheetWri
 import type { ReconciliationIngested } from './ingest';
 import type { BatchClassId, CombinedLedgerLine } from './ledger';
 import { BATCH_CLASS_ORDER, type PayrollAccountResult } from './profiles/payroll/analyze';
+import { PROVISION_BRIDGE_LINES, PROVISION_LINE_ROWS, type ProvisionBridgeLine } from './profiles/payroll/provision';
+import { PROVISION_ROWS, effectiveSection, rowValues, type ProvisionRow } from './reports/provision';
 import { payrollScopes } from './profiles/payroll/expected';
 import type { IntegrationKey } from './profiles/payroll/integration';
 import { RECONCILIATION_LABELS, type ReconciliationWorkpaperLabels } from './workpaperLabels';
 
 export interface ReconciliationWorkpaperInput {
-  state: Pick<ReconciliationIngested, 'reconciliation' | 'summary' | 'profile' | 'payroll' | 'ledgers' | 'analysis'>;
+  state: Pick<ReconciliationIngested, 'reconciliation' | 'summary' | 'profile' | 'payroll' | 'ledgers' | 'analysis'> & Partial<Pick<ReconciliationIngested, 'provisions'>>;
   language: Language;
   /** Display text (local time of the user), "dd/mm/aaaa hh:mm:ss". */
   generatedAt: string;
@@ -95,8 +97,17 @@ class Layout {
 
 const col = (id: string, header: string, width: number, kind: ColKind, group: ColGroup = 'data'): Col => ({ id, header, width, kind, group });
 
-/** Code of a parcel of the bridge (7.5) in the Razao and on the Ponte; never a text Excel would read as a number or a date. */
-export function parcelCode(id: string): string {
+/**
+ * Code of a parcel of the bridge (7.5; Padrão B: 8.4, `provision`) in the Razao and on the Ponte; never a text Excel would
+ * read as a number or a date.
+ */
+export function parcelCode(id: string, provision = false): string {
+  if (provision) {
+    const fixed: Record<string, string> = { current: 'PB1', opening: 'PB2', accrual: 'PB3a', vacationRelease: 'PB3b', terminationRelease: 'PB3c', outside: 'PB4', unidentified: 'PB5', transfers: 'PB7' };
+    if (fixed[id]) return fixed[id];
+    const k = BATCH_CLASS_ORDER.indexOf(id.slice('movement:'.length) as BatchClassId);
+    return `PB6${'abcd'[k] ?? 'x'}`;
+  }
   if (id === 'expected') return 'P1';
   if (id === 'criterion') return 'P2';
   if (id === 'outside') return 'P3';
@@ -125,7 +136,7 @@ interface BridgeBlock {
   account: PayrollAccountResult;
   bar: number;
   firstParcel: number;
-  parcels: { code: string; label: string; amount: number; row: number }[];
+  parcels: { id: string; code: string; label: string; amount: number; row: number }[];
   total: number;
   types: { type: '1' | '9'; row: number; amount: number }[];
   combined: number;
@@ -139,7 +150,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
   const { analysis, profile, reconciliation, summary } = state;
   const report = state.payroll.report;
   const SHEET = L.sheets;
-  const TOTAL_STEPS = 9;
+  const TOTAL_STEPS = 10;
   let step = 0;
   const progress = () => onProgress(++step, TOTAL_STEPS);
   const YES = str(L.yes);
@@ -154,7 +165,16 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
   const scopeText = `${L.levels[profile.payrollReport.scope.level]} / ${profile.payrollReport.scope.contractType}`;
   const period = `${analysis.period.slice(4)}/${analysis.period.slice(0, 4)}`;
   const classLabel = (id: BatchClassId) => profile.ledger.batchClasses.find((c) => c.id === id)?.label ?? (id === 'other' ? L.otherClass : id);
-  const parcelLabel = (id: string) => (id.startsWith('movement:') ? L.parcels.movement(classLabel(id.slice('movement:'.length) as BatchClassId)) : L.parcels[id as 'expected' | 'criterion' | 'outside' | 'opening']);
+  const LP = L.provision;
+  const parcelLabel = (id: string, a?: PayrollAccountResult) => {
+    const movement = id.startsWith('movement:') ? classLabel(id.slice('movement:'.length) as BatchClassId) : null;
+    if (a?.provision) {
+      if (movement !== null) return LP.parcels.movement(movement);
+      return id === 'current' ? LP.parcels.current(a.provision.column) : LP.parcels[id as Exclude<keyof typeof LP.parcels, 'current' | 'movement'>];
+    }
+    return movement !== null ? L.parcels.movement(movement) : L.parcels[id as 'expected' | 'criterion' | 'outside' | 'opening'];
+  };
+  const codeOf = (a: PayrollAccountResult, id: string) => parcelCode(id, a.provision !== null);
   const rank = { P: 0, D: 1, B: 2 } as const;
   const sortedAmounts = (amounts: ReadonlyMap<string, { column: 'P' | 'D' | 'B'; amountCents: number }>) =>
     [...amounts].sort(([x, a], [y, b]) => rank[a.column] - rank[b.column] || (x < y ? -1 : x > y ? 1 : 0));
@@ -177,16 +197,36 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
   }
 
   // Criterios: the verbas of each account of Padrão A (criterion and settlement verbas).
-  const criteriaRows: { account: PayrollProfileConfig['accounts'][number]; role: 'criterion' | 'settlement'; code: string; sign: 1 | -1 | null; configured: string | null }[] = [];
+  const criteriaRows: { account: PayrollProfileConfig['accounts'][number]; role: 'criterion' | 'settlement' | ProvisionBridgeLine; code: string; sign: 1 | -1 | null; configured: string | null }[] = [];
   for (const a of profile.accounts) {
     if (a.mode === 'verbas') {
       for (const v of a.verbas) criteriaRows.push({ account: a, role: 'criterion', code: v.code, sign: v.sign, configured: v.column ?? null });
       for (const code of a.settlementVerbas ?? []) criteriaRows.push({ account: a, role: 'settlement', code, sign: null, configured: null });
     } else if (a.mode === 'netPay') criteriaRows.push({ account: a, role: 'criterion', code: a.netPayCode, sign: 1, configured: null });
+    else for (const line of PROVISION_BRIDGE_LINES) for (const code of a.verbas[line] ?? []) criteriaRows.push({ account: a, role: line, code, sign: null, configured: a.column });
   }
 
   // Integracao: the keys branch × verba of the engine, account by account.
   const keyRows = analyzed.flatMap((a) => (a.integration?.keys ?? []).map((k) => ({ a, k })));
+  // …then the keys branch × line of the bridge of the Padrão B accounts (8.3).
+  const provisionKeyRows = analyzed.flatMap((a) => (a.provision?.keys ?? []).map((k) => ({ a, k })));
+
+  // Provisoes: per report of the analysis, the effective total (8.1) of each branch and of the group, one row per line of
+  // the report and column.
+  const provisionRows: { routine: string; level: 'branch' | 'group'; branch: string; name: string; section: string; row: ProvisionRow; column: string; amount: number; line: number | null }[] = [];
+  for (const kind of ['vacation', 'thirteenth'] as const) {
+    const r = state.provisions?.[kind]?.report;
+    if (!r) continue;
+    for (const block of [...r.branchTotals, ...(r.group ? [r.group] : [])]) {
+      const section = effectiveSection(block).section;
+      for (const row of PROVISION_ROWS) {
+        const values = rowValues(section, row);
+        r.columns.forEach((column, i) =>
+          provisionRows.push({ routine: PROVISION_REPORT_ROUTINES[kind], level: block.kind === 'group' ? 'group' : 'branch', branch: block.branch ?? L.dash, name: block.name, section: section?.name ?? L.dash, row, column, amount: values[i] ?? 0, line: section?.rows[row]?.line ?? null }),
+        );
+      }
+    }
+  }
 
   // Razao: per account analyzed, the opening balance of the competence by balance type, then its lines.
   const ledgerRows: LedgerRow[] = [];
@@ -196,10 +236,10 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
       const part = view.types[t];
       if (!part) continue;
       const c = part.competenceOpening;
-      ledgerRows.push({ account: a, type: t, line: null, debit: c < 0 ? -c : 0, credit: c > 0 ? c : 0, date: analysis.competence.first, parcel: parcelCode('opening'), settled: false, checked: false, file: part.file });
+      ledgerRows.push({ account: a, type: t, line: null, debit: c < 0 ? -c : 0, credit: c > 0 ? c : 0, date: analysis.competence.first, parcel: codeOf(a, 'opening'), settled: false, checked: false, file: part.file });
     }
     const parcelOf = new Map<number, string>();
-    for (const p of a.bridge?.parcels ?? []) for (const i of p.lines) if (!parcelOf.has(i)) parcelOf.set(i, parcelCode(p.id));
+    for (const p of a.bridge?.parcels ?? []) for (const i of p.lines) if (!parcelOf.has(i)) parcelOf.set(i, codeOf(a, p.id));
     const settled = new Set(a.settlement?.settled ?? []);
     a.lines.forEach((l, i) => {
       ledgerRows.push({ account: a, type: l.balanceType, line: l, debit: l.debit, credit: l.credit, date: l.date, parcel: parcelOf.get(i) ?? '', settled: settled.has(i), checked: l.batchClass === 'integration' && l.verba !== null, file: l.file });
@@ -213,7 +253,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     for (const a of analyzed) {
       const bar = r;
       const firstParcel = r + 2;
-      const parcels = a.bridge!.parcels.map((p, i) => ({ code: parcelCode(p.id), label: parcelLabel(p.id), amount: p.amount, row: firstParcel + i }));
+      const parcels = a.bridge!.parcels.map((p, i) => ({ id: p.id, code: codeOf(a, p.id), label: parcelLabel(p.id, a), amount: p.amount, row: firstParcel + i }));
       let next = firstParcel + parcels.length;
       const total = next++;
       const types = (['1', '9'] as const).filter((t) => a.balanceByType[t] !== undefined).map((t) => ({ type: t, row: next++, amount: a.balanceByType[t]! }));
@@ -277,6 +317,27 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     ],
     branchRows.length,
   );
+  const PC = LP.cols;
+  const PROVISIONS = new Layout(
+    SHEET.provisions,
+    [
+      col('report', PC.report, 10, 'center'),
+      col('level', PC.level, 18, 'text'),
+      col('branch', PC.branch, 8, 'center'),
+      col('name', PC.name, 26, 'text'),
+      col('section', PC.section, 10, 'center'),
+      col('row', PC.row, 24, 'text'),
+      col('rowCode', PC.rowCode, 16, 'center'),
+      col('column', PC.column, 16, 'center'),
+      col('amount', PC.amount, 16, 'money'),
+      col('line', PC.line, 10, 'int'),
+      col('branches', PC.branches, 16, 'money', 'helper'),
+      col('branchesMatch', PC.branchesMatch, 14, 'center', 'helper'),
+      col('movement', PC.movement, 16, 'money', 'helper'),
+      col('movementMatches', PC.movementMatches, 14, 'center', 'helper'),
+    ],
+    provisionRows.length,
+  );
   const IC = L.integration.cols;
   const INTEGRATION = new Layout(
     SHEET.integration,
@@ -297,7 +358,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
       col('engine', IC.engine, 20, 'center'),
       col('matchesEngine', IC.matchesEngine, 12, 'center', 'helper'),
     ],
-    keyRows.length,
+    keyRows.length + provisionKeyRows.length,
   );
   const RC = L.ledger.cols;
   const LEDGER = new Layout(
@@ -363,6 +424,14 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
   const isEntry = `${R('kind')},${str(L.lineKinds.entry)}`;
   const checkedCrit = `${R('checked')},${YES}`;
   const expectedOf = (account: string) => `SUMIFS(${CRITERIA.range('contribution')},${CRITERIA.range('account')},${account})`;
+  const PV = (id: string) => PROVISIONS.range(id);
+  /** A value of the Provisoes: the group total (or a branch's) of a report, in a line and a column (8.3). */
+  const provisionOf = (routine: string, row: ProvisionRow, column: string, branch: string | null = null) =>
+    `SUMIFS(${PV('amount')},${PV('report')},${critEq(routine)},${PV('level')},${critEq(branch === null ? LP.group : LP.branch)},${branch === null ? '' : `${PV('branch')},${branch},`}${PV('rowCode')},${critEq(row)},${PV('column')},${critEq(column)})`;
+  const groupOf = (a: PayrollAccountResult, row: ProvisionRow) => provisionOf(a.provision!.report, row, a.provision!.column);
+  const parcelSum = (account: string, code: string) => `SUMIFS(${R('amount')},${R('account')},${account},${R('parcel')},${str(code)})`;
+  /** Padrão B: Σ of the ledger side of the keys = the lines of the three lists, the releases turned around (8.3). */
+  const provisionLedger = (account: string) => `(${parcelSum(account, 'PB3a')}-${parcelSum(account, 'PB3b')}-${parcelSum(account, 'PB3c')})`;
 
   // ════════ Resumo ════════
   const accountsFirst = 7;
@@ -391,7 +460,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
 
     // 1. The accounts of the profile.
     section(S.accounts);
-    const cols = [C.tickMark, C.account, C.name, C.pattern, C.expected, C.real, C.preEntry, C.balance, C.difference, C.situation, C.settlement, C.settled, C.userStatus, C.justification, C.matches];
+    const cols = [C.tickMark, C.account, C.name, C.pattern, shown.some((a) => a.provision) ? LP.expectedHeader : C.expected, C.real, C.preEntry, C.balance, C.difference, C.situation, C.settlement, C.settled, C.userStatus, C.justification, C.matches];
     sheet.row(
       cols.map((v, i) => ({ v, s: i === 12 || i === 13 ? T.head.edit : T.headSummary })),
       { height: headerHeight(cols.map((h, i) => ({ header: h, width: widths[i]! }))) },
@@ -400,6 +469,9 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     for (const j of input.justifications) if (!justificationOf.has(j.account)) justificationOf.set(j.account, j);
     const IN = (id: string) => INTEGRATION.range(id);
     const tieRange = `$J$${tiesFirst}:$J$${tiesFirst + PAYROLL_TIES - 1}`;
+    // The tie-outs of the Provisoes (P-5, P-2), right after those of the payroll: in every Padrão B account's "Confere".
+    const provisionTies = provisionRows.length > 0 ? 2 : 0;
+    const provisionTieRange = `$J$${tiesFirst + PAYROLL_TIES}:$J$${tiesFirst + PAYROLL_TIES + Math.max(provisionTies, 1) - 1}`;
     shown.forEach((a, i) => {
       const r = accountsFirst + i;
       if (sheet.nextRow !== r) throw new Error(`Resumo: linha ${sheet.nextRow} no lugar de ${r}`);
@@ -422,6 +494,36 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
         return;
       }
       const typeCell = (t: '1' | '9'): Cell => (a.balanceByType[t] === undefined ? { v: L.notLoaded, s: T.center } : { f: ledgerOf(B, `${R('balanceType')},${str(L.balanceTypes[t])}`), s: T.money });
+      if (a.provision) {
+        // Padrão B (8.3, 8.4): the support side is ATUAL of the group in the Provisoes; CC-4 by line of the bridge.
+        const listLines = ['PB3a', 'PB3b', 'PB3c'].map((c) => `COUNTIFS(${R('account')},${B},${R('parcel')},${str(c)})`).join('+');
+        const conditions = [
+          `${q(SHEET.bridge)}!$C$${block.closes}=${YES}`,
+          `COUNTIF(${q(SHEET.bridge)}!$E$${block.firstParcel}:$E$${block.difference},${NO})=0`,
+          equalMoney(`SUMIFS(${IN('ledger')},${IN('account')},${B})`, provisionLedger(B)),
+          `SUMIFS(${IN('lines')},${IN('account')},${B})=${listLines}`,
+          ...PROVISION_BRIDGE_LINES.map((line) => equalMoney(`SUMIFS(${IN('payroll')},${IN('account')},${B},${IN('role')},${str(LP.lines[line])})`, groupOf(a, PROVISION_LINE_ROWS[line]))),
+          `COUNTIFS(${IN('account')},${B},${IN('matchesEngine')},${NO})=0`,
+          `COUNTIF(${provisionTieRange},${str(L.check)})=0`,
+        ];
+        sheet.row(
+          [
+            ...base,
+            { f: groupOf(a, 'ATUAL'), s: T.money },
+            typeCell('1'),
+            typeCell('9'),
+            { f: ledgerOf(B), s: T.money },
+            { f: `ROUND(E${r}-H${r},2)`, s: T.money },
+            { v: L.situations[a.situation!], s: T.text },
+            dash,
+            dash,
+            ...user,
+            { f: matches(`AND(${conditions.join(',')})`), s: T.center },
+          ],
+          { height },
+        );
+        return;
+      }
       const conditions = [
         `${q(SHEET.bridge)}!$C$${block.closes}=${YES}`,
         `COUNTIF(${q(SHEET.bridge)}!$E$${block.firstParcel}:$E$${block.difference},${NO})=0`,
@@ -491,7 +593,18 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
         { label: S.tie.netPay(netPayCode), value: `SUMIFS(${SC('amount')},${SC('verba')},${critEq(netPayCode)},${SC('column')},"B")`, reference: reais(footer.netCents) },
         { label: S.tie.branchVerbas, value: `COUNTIF(${SC('branchesMatch')},${NO})`, reference: 0, s: T.int },
         { label: S.tie.branchTotal, value: byCompany ? `SUMIFS(${BRANCH.range('amount')}${byCompany})` : `SUM(${BRANCH.range('amount')})`, reference: { f: `SUM(${SC('amount')})` } },
-        { label: S.tie.integrationLedger, value: `SUM(${IN('ledger')})`, reference: { f: `SUMIFS(${R('amount')},${checkedCrit})` } },
+        ...(provisionTies > 0
+          ? [
+              { label: LP.tie.branches, value: `COUNTIF(${PV('branchesMatch')},${NO})`, reference: 0, s: T.int },
+              { label: LP.tie.movement, value: `COUNTIF(${PV('movementMatches')},${NO})`, reference: 0, s: T.int },
+            ]
+          : []),
+        // Padrão A only: the keys of Padrão B (and their lines, parcels PB3a to PB4) are tied in each account's "Confere".
+        {
+          label: S.tie.integrationLedger,
+          value: `SUM(${IN('ledger')})${provisionKeyRows.length > 0 ? PROVISION_BRIDGE_LINES.map((line) => `-SUMIFS(${IN('ledger')},${IN('role')},${str(LP.lines[line])})`).join('') : ''}`,
+          reference: { f: `SUMIFS(${R('amount')},${checkedCrit})${analyzed.some((a) => a.provision) ? ['PB3a', 'PB3b', 'PB3c', 'PB4'].map((c) => `-SUMIFS(${R('amount')},${checkedCrit},${R('parcel')},${str(c)})`).join('') : ''}` },
+        },
         { label: S.tie.integrationEngine, value: `COUNTIF(${IN('matchesEngine')},${NO})`, reference: 0, s: T.int },
         { label: S.tie.bridgeOpen, value: `COUNTIF(${q(SHEET.bridge)}!$C$1:$C$${bridgeLast},${NO})`, reference: 0, s: T.int },
         { label: S.tie.bridgeEngine, value: `COUNTIF(${q(SHEET.bridge)}!$E$1:$E$${bridgeLast},${NO})`, reference: 0, s: T.int },
@@ -552,14 +665,14 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
         name: a.name,
         mode: L.modes[a.mode],
         naturalSide: a.naturalSide,
-        role: L.roles[x.role],
+        role: x.role === 'criterion' || x.role === 'settlement' ? L.roles[x.role] : LP.lines[x.role],
         verba: x.code,
         description: report.descriptions.get(x.code) ?? '',
         sign: x.sign,
         configuredColumn: x.configured ?? L.dash,
-        column: found ?? L.dash,
-        columnMatches: columnMatches ? L.yes : L.no,
-        amount: { f: `SUMIFS(${SCOPE.range('amount')},${SCOPE.range('verba')},$G${r})` },
+        column: a.mode === 'provision' ? L.dash : (found ?? L.dash),
+        columnMatches: a.mode === 'provision' ? L.dash : columnMatches ? L.yes : L.no,
+        amount: a.mode === 'provision' ? null : { f: `SUMIFS(${SCOPE.range('amount')},${SCOPE.range('verba')},$G${r})` },
         contribution: x.sign === null ? null : { f: `$I${r}*$M${r}` },
       });
     }
@@ -624,6 +737,35 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
   }
   progress();
 
+  // ════════ Provisoes (only with a provision report in the analysis) ════════
+  if (provisionRows.length > 0) {
+    const sheet = dataSheet(PROVISIONS);
+    for (const x of provisionRows) {
+      const r = sheet.nextRow;
+      const same = (row: ProvisionRow) => `SUMIFS(${PV('amount')},${PV('report')},${critEq(x.routine)},${PV('level')},$B${r},${PV('branch')},$C${r},${PV('rowCode')},${critEq(row)},${PV('column')},${critEq(x.column)})`;
+      const group = x.level === 'group';
+      const current = x.row === 'ATUAL';
+      dataRow(sheet, PROVISIONS, {
+        report: x.routine,
+        level: group ? LP.group : LP.branch,
+        branch: x.branch,
+        name: x.name,
+        section: x.section,
+        row: LP.rows[x.row],
+        rowCode: x.row,
+        column: x.column,
+        amount: { v: reais(x.amount) },
+        line: x.line,
+        branches: group ? { f: `SUMIFS(${PV('amount')},${PV('report')},${critEq(x.routine)},${PV('level')},${critEq(LP.branch)},${PV('rowCode')},${critEq(x.row)},${PV('column')},${critEq(x.column)})` } : null,
+        branchesMatch: group ? { f: yesNo(equalMoney(`$I${r}`, `$K${r}`)) } : null,
+        movement: current ? { f: `${same('ANTER')}+${same('NO_MES')}-${same('BX_FERIAS')}-${same('BX_RESCIS')}+${same('TRANSF_ENTRADA')}-${same('TRANSF_SAIDA')}` } : null,
+        movementMatches: current ? { f: yesNo(equalMoney(`$I${r}`, `$M${r}`)) } : null,
+      });
+    }
+    sheet.end();
+  }
+  progress();
+
   // ════════ Integracao ════════
   {
     const sheet = dataSheet(INTEGRATION);
@@ -659,7 +801,33 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
         matchesEngine: { f: yesNo(`$L${r}=$N${r}`) },
       });
     }
-    if (keyRows.length > 0) statusRule(sheet, `O2:O${keyRows.length + 1}`, 'O2', L.yes, L.no);
+    // Padrão B (8.3): branch × line of the bridge, the report against the integration lines of the list (sign: the
+    // releases are debits in the account's natural side, turned around).
+    for (const { a, k } of provisionKeyRows) {
+      const r = sheet.nextRow;
+      const p = a.provision!;
+      const code = parcelCode(k.line, true);
+      const keyCrit = `${R('account')},$A${r},${R('branch')},$B${r},${R('parcel')},${str(code)}`;
+      const different = `$L${r}=${str(L.keyStatus.different)}`;
+      dataRow(sheet, INTEGRATION, {
+        account: a.account,
+        branch: k.branch,
+        description: `${p.report} · ${p.column}`,
+        column: L.dash,
+        role: LP.lines[k.line],
+        sign: k.line === 'accrual' ? 1 : -1,
+        payroll: { f: provisionOf(p.report, PROVISION_LINE_ROWS[k.line], p.column, `$B${r}`) },
+        ledger: { f: `$G${r}*SUMIFS(${R('amount')},${keyCrit})` },
+        difference: { f: `ROUND($I${r}-$H${r},2)` },
+        lines: { f: `COUNTIFS(${keyCrit})` },
+        status: { f: `IF(ROUND($I${r}-$H${r},2)=0,${str(L.keyStatus.equal)},${str(L.keyStatus.different)})` },
+        code: { f: `IF(${different},"B1a","")` },
+        engine: L.keyStatus[k.equal ? 'equal' : 'different'],
+        matchesEngine: { f: yesNo(`$L${r}=$N${r}`) },
+      });
+    }
+    const keyCount = keyRows.length + provisionKeyRows.length;
+    if (keyCount > 0) statusRule(sheet, `O2:O${keyCount + 1}`, 'O2', L.yes, L.no);
     sheet.end();
   }
   progress();
@@ -669,7 +837,7 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
     const sheet = dataSheet(LEDGER);
     const classOf = (id: string) => classLabel(id as BatchClassId);
     const labelOf = new Map<string, string>();
-    for (const a of analyzed) for (const p of a.bridge?.parcels ?? []) labelOf.set(parcelCode(p.id), parcelLabel(p.id));
+    for (const a of analyzed) for (const p of a.bridge?.parcels ?? []) labelOf.set(codeOf(a, p.id), parcelLabel(p.id, a));
     for (const x of ledgerRows) {
       const r = sheet.nextRow;
       const l = x.line;
@@ -726,11 +894,20 @@ export async function buildReconciliationWorkpaper(input: ReconciliationWorkpape
       for (const p of b.parcels) {
         const r = p.row;
         const of = (...more: string[]) => `SUMIFS(${R('amount')},${R('account')},${acct},${R('parcel')},${str(p.code)}${more.length ? `,${more.join(',')}` : ''})`;
-        const lines = p.code === 'P1';
+        const lines = p.code === 'P1' || p.code === 'PB1' || p.code === 'PB7';
+        const provision: Record<string, () => string> = {
+          PB1: () => groupOf(a, 'ATUAL'),
+          PB2: () => `${of()}-${groupOf(a, 'ANTER')}`,
+          PB3a: () => `${of()}-${groupOf(a, 'NO_MES')}`,
+          PB3b: () => `${of()}+${groupOf(a, 'BX_FERIAS')}`,
+          PB3c: () => `${of()}+${groupOf(a, 'BX_RESCIS')}`,
+          PB7: () => `${groupOf(a, 'TRANSF_SAIDA')}-${groupOf(a, 'TRANSF_ENTRADA')}`,
+        };
+        const formula = a.provision ? (provision[p.code]?.() ?? of()) : p.code === 'P1' ? expectedOf(acct) : p.code === 'P2' ? `${of()}-C${p1}` : of();
         sheet.row([
           { v: p.code, s: T.center },
           { v: p.label, s: T.label },
-          { f: p.code === 'P1' ? expectedOf(acct) : p.code === 'P2' ? `${of()}-C${p1}` : of(), s: T.money },
+          { f: formula, s: T.money },
           { v: reais(p.amount), s: T.money },
           compare(r),
           lines ? { v: null, s: T.int } : { f: `COUNTIFS(${R('account')},${acct},${R('parcel')},${str(p.code)},${isEntry})`, s: T.int },

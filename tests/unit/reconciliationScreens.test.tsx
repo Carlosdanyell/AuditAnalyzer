@@ -21,6 +21,7 @@ import type { ReconciliationAccountDetail, ReconciliationReconciliation, Reconci
 import { reconciliationWorker } from '../../src/worker/modules/reconciliation';
 import type { ModuleSession } from '../../src/worker/modules/types';
 import { configOf, profileWithStatuses, screenFixture, sessionFiles } from '../synthetic/reconciliationSession';
+import { VACATION_ACCOUNT, provisionCases, provisionEngineFixture } from '../synthetic/provisionLedgerFixture';
 
 const E2E_WORDS = /analisar|ajuda|configuração|painel|cancelar|nova análise|exportar planilha/i;
 
@@ -132,6 +133,31 @@ describe('side panel of an account', () => {
     expect(html).toContain('Texto do critério');
     expect(html).toContain('Fizemos a comparação do saldo da conta');
     expect(buttons(html)).toContain('Copiar o texto do critério');
+  });
+});
+
+describe('side panel of a Padrão B account (Phase 16, step 5)', () => {
+  it('the report and its column, the group total, the board by branch with the B1a, the bridge of 8.4 and the text of 8.5', async () => {
+    const fx = provisionEngineFixture();
+    provisionCases.differentValue(fx);
+    const ingest = reconciliationWorker.configure(configOf(fx.profile), null);
+    const files = [...sessionFiles(fx), { name: 'ferias.__r', bytes: fx.vacation.bytes }, { name: 'decimo.__r', bytes: fx.thirteenth.bytes }].map((f) => ({ name: f.name, blob: new Blob([f.bytes as Uint8Array<ArrayBuffer>]) }));
+    const result = await ingest(files, () => {}, { progressIntervalMs: 0 });
+    const summary = result.summary as ReconciliationSummary;
+    const index = summary.accounts.findIndex((a) => a.account === VACATION_ACCOUNT);
+    expect(summary.accounts[index]).toMatchObject({ pattern: 'B', status: 'analyzed', situation: 'integrationError' });
+    const d = (result.session as Required<Pick<ModuleSession, 'account'>>).account(index) as ReconciliationAccountDetail;
+    const html = renderToStaticMarkup(<ConcAccountDetailView detail={d} titleId="t" onCopy={noop} copied={false} />);
+    expect(html).toContain('Critério: GPER070, coluna TOTAL FERIAS (total do grupo de empresas)');
+    expect(html).toContain('Quadro por filial: relatório × razão (B1a)');
+    expect(html).toContain('Diverge');
+    expect(html).toContain('B1a · Erro');
+    for (const p of d.bridge!.parcels) expect(html).toContain(p.label);
+    expect(html).toContain('Fizemos a comparação do saldo da conta com o saldo atual da coluna TOTAL FERIAS');
+    expect(html).not.toContain('Critério: verbas da folha');
+    // The Painel row opens the Provisões of the account from the Esperado.
+    const panel = renderToStaticMarkup(<ConcPanelView summary={summary} justifications={new Map()} onOpenTable={noop} onOpenAccount={noop} />);
+    expect(panel).toContain(VACATION_ACCOUNT);
   });
 });
 

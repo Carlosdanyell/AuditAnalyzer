@@ -93,6 +93,7 @@ export function concFilterText(filter: ReconciliationTableFilter, summary: Recon
   if (filter.part === 'before') parts.push('antes da competência');
   if (filter.balanceType) parts.push(filter.balanceType === '1' ? 'real (1)' : 'pré-lançamento (9)');
   if (filter.parcel) parts.push(`parcela ${filter.parcel}`);
+  if (filter.report) parts.push(filter.report === 'vacation' ? 'GPER070' : 'GPER090');
   if (filter.settled) parts.push('baixa do saldo anterior');
   if (filter.checked) parts.push('integração conferida com a folha');
   if (filter.keyStatus) parts.push({ equal: 'confere', different: 'diverge', missing: 'sem integração', zero: 'zero na folha' }[filter.keyStatus]);

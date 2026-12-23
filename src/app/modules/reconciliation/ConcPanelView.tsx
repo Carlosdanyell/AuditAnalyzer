@@ -211,7 +211,7 @@ function AccountRow({
     <tr>
       {head}
       <td>
-        <Amount value={a.expected} label={`Esperado ${of}`} onClick={() => onOpenTable('concPayroll', { account: a.index, criterion: true })} />
+        <Amount value={a.expected} label={`Esperado ${of}`} onClick={() => (a.mode === 'provision' ? onOpenTable('concProvisions', { account: a.index }) : onOpenTable('concPayroll', { account: a.index, criterion: true }))} />
       </td>
       <td>
         <Amount value={a.balanceReal} label={`Saldo real ${of}`} onClick={() => onOpenTable('concLedger', { account: a.index, part: 'balance', balanceType: '1' })} />

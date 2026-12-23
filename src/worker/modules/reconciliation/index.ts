@@ -28,7 +28,14 @@ export const reconciliationWorker: WorkerModule = {
       const session: ModuleSession & { readonly state: ReconciliationIngested } = {
         state,
         page(_scope, table, filter, sort, offset, limit) {
-          tables ??= new ReconciliationTables(state.analysis, state.payroll.report, state.summary, state.ledgers.map((l) => l.name), batchLabels);
+          tables ??= new ReconciliationTables(
+            state.analysis,
+            state.payroll.report,
+            state.summary,
+            state.ledgers.map((l) => l.name),
+            batchLabels,
+            Object.fromEntries(Object.entries(state.provisions).map(([k, v]) => [k, v.report])),
+          );
           return tables.page(table as ReconciliationTableId, filter, sort, offset, limit);
         },
         account(index) {
